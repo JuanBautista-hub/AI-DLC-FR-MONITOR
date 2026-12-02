@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documento · AI-DLC</title>
+<script>
+  (function () {
+    try {
+      var saved = localStorage.getItem('theme');
+      var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (dark) document.documentElement.classList.add('dark');
+    } catch (e) {}
+  })();
+</script>
+<link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css">
+<link rel="stylesheet" href="/tailwind.css">
+</head>
+<body>
+<div class="flex items-center gap-3 px-4 h-14 border-b border-border bg-panel shrink-0">
+  <button id="back" class="icon-btn" title="Volver"><i class="fa-solid fa-arrow-left"></i></button>
+  <i class="fa-solid fa-file-lines text-dim"></i>
+  <div class="min-w-0">
+    <div id="fname" class="text-[13px] font-semibold truncate"></div>
+    <div id="fpath" class="text-[11px] text-dim truncate"></div>
+  </div>
+  <button id="theme" class="icon-btn ml-auto" title="Cambiar tema" aria-label="Cambiar tema">
+    <i class="fa-solid fa-sun i-sun"></i>
+    <i class="fa-solid fa-moon i-moon"></i>
+  </button>
+</div>
+<div id="doc" class="view flex-1 min-h-0"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) { if (k === 'class') e.className = v; else e.setAttribute(k, v); }
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+}
+const IMG_EXT = /\.(png|jpe?g|gif|webp|bmp|ico|svg)$/i;
+const HTML_EXT = /\.html?$/i;
+const rawUrl = (rel) => '/raw/' + String(rel).split('/').map(encodeURIComponent).join('/');
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+function inline(s) {
+  const codes = [];
+  s = esc(s).replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return '\u0000' + (codes.length - 1) + '\u0000'; });
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>').replace(/~~([^~]+)~~/g, '<del>$1</del>');
+  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => '<code>' + codes[i] + '</code>');
+}
+const RE_FENCE = /^\s*```(\S*)/, RE_HEAD = /^(#{1,6})\s+(.*)$/, RE_LIST = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+const RE_HR = /^\s*([-*_])\1\1+\s*$/, RE_SEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+const cells = (l) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+
+function md(text) {
+  const L = text.replace(/\r\n/g, '\n').split('\n'), out = [];
+  const startsBlock = (l, nx) => RE_FENCE.test(l) || RE_HEAD.test(l) || RE_LIST.test(l) || RE_HR.test(l) || /^\s*>/.test(l) || (l.includes('|') && nx !== undefined && RE_SEP.test(nx));
+  let i = 0, m;
+  while (i < L.length) {
+    const line = L[i];
+    if (/^\s*$/.test(line)) { i++; continue; }
+    if ((m = line.match(RE_FENCE))) {
+      const buf = []; i++;
+      while (i < L.length && !/^\s*```/.test(L[i])) buf.push(L[i++]);
+      i++;
+      out.push('<pre class="code' + (m[1] === 'mermaid' ? ' mm' : '') + '"><span class="lang">' + esc(m[1]) + '</span><code>' + esc(buf.join('\n')) + '</code></pre>');
+      continue;
+    }
+    if ((m = line.match(RE_HEAD))) { out.push('<h' + m[1].length + '>' + inline(m[2]) + '</h' + m[1].length + '>'); i++; continue; }
+    if (RE_HR.test(line)) { out.push('<hr>'); i++; continue; }
+    if (/^\s*>/.test(line)) {
+      const buf = [];
+      while (i < L.length && /^\s*>/.test(L[i])) buf.push(L[i++].replace(/^\s*>\s?/, ''));
+      out.push('<blockquote>' + md(buf.join('\n')) + '</blockquote>'); continue;
+    }
+    if (line.includes('|') && i + 1 < L.length && RE_SEP.test(L[i + 1])) {
+      const head = cells(line); i += 2; const rows = [];
+      while (i < L.length && L[i].includes('|') && !/^\s*$/.test(L[i])) rows.push(cells(L[i++]));
+      out.push('<table><thead><tr>' + head.map((c) => '<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>' +
+        rows.map((r) => '<tr>' + r.map((c) => '<td>' + inline(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table>');
+      continue;
+    }
+    if (RE_LIST.test(line)) {
+      const items = [];
+      while (i < L.length) {
+        const lm = L[i].match(RE_LIST);
+        if (lm) { items.push({ indent: lm[1].length, tag: /\d/.test(lm[2]) ? 'ol' : 'ul', text: lm[3] }); i++; }
+        else if (/^\s{2,}\S/.test(L[i]) && items.length && !startsBlock(L[i])) { items[items.length - 1].text += ' ' + L[i].trim(); i++; }
+        else break;
+      }
+      const stack = []; let html = '';
+      for (const it of items) {
+        while (stack.length && it.indent < stack[stack.length - 1].indent) html += '</li></' + stack.pop().tag + '>';
+        const top = stack[stack.length - 1];
+        const t = it.text.match(/^\[([ xX])\]\s+(.*)$/);
+        const body = t ? '<span>' + (t[1] === ' ' ? '☐' : '☑') + '</span> ' + inline(t[2]) : inline(it.text);
+        const cls = t ? ' class="task"' : '';
+        if (!top || it.indent > top.indent) { html += '<' + it.tag + '><li' + cls + '>' + body; stack.push({ indent: it.indent, tag: it.tag }); }
+        else html += '</li><li' + cls + '>' + body;
+      }
+      while (stack.length) html += '</li></' + stack.pop().tag + '>';
+      out.push(html); continue;
+    }
+    const buf = [];
+    while (i < L.length && !/^\s*$/.test(L[i]) && (buf.length === 0 || !startsBlock(L[i], L[i + 1]))) buf.push(L[i++].trim());
+    out.push('<p>' + inline(buf.join(' ')) + '</p>');
+  }
+  return out.join('\n');
+}
+
+function jsonHtml(text) {
+  const pretty = JSON.stringify(JSON.parse(text), null, 2);
+  return pretty.replace(/("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g,
+    (m, str, colon, bool) => str ? '<span class="' + (colon ? 'j-k' : 'j-s') + '">' + esc(str) + '</span>' + (colon || '') : '<span class="' + (bool ? 'j-b' : 'j-n') + '">' + m + '</span>');
+}
+function tableHtml(text, sep) {
+  const rows = text.replace(/\r\n/g, '\n').split('\n').filter(Boolean).slice(0, 501).map((r) => r.split(sep));
+  const [head, ...body] = rows;
+  return '<table><thead><tr>' + (head || []).map((c) => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' +
+    body.map((r) => '<tr>' + r.map((c) => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+}
+
+let mermaidReady = null, mmId = 0;
+function loadMermaid() {
+  if (!mermaidReady) mermaidReady = new Promise((resolve, reject) => {
+    const sc = document.createElement('script'); sc.src = '/vendor/mermaid.js';
+    sc.onload = () => { window.mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: document.documentElement.classList.contains('dark') ? 'dark' : 'neutral' }); resolve(window.mermaid); };
+    sc.onerror = () => { mermaidReady = null; reject(new Error('mermaid no disponible')); };
+    document.head.append(sc);
+  });
+  return mermaidReady;
+}
+async function renderMermaid(el) {
+  const blocks = [...el.querySelectorAll('pre.mm')];
+  if (!blocks.length) return;
+  let mm; try { mm = await loadMermaid(); } catch { return; }
+  for (const pre of blocks) {
+    try {
+      const { svg } = await mm.render('mm' + (++mmId), pre.querySelector('code').textContent);
+      const box = h('div', { class: 'mmd' }); box.innerHTML = svg; pre.replaceWith(box);
+    } catch { /* diagrama inválido */ }
+  }
+}
+
+const path = new URLSearchParams(location.search).get('path') || '';
+$('fname').textContent = path.split('/').pop() || 'Documento';
+$('fpath').textContent = path;
+document.title = (path.split('/').pop() || 'Documento') + ' · AI-DLC';
+
+$('back').onclick = () => { if (history.length > 1) history.back(); else location.href = '/'; };
+$('theme').onclick = () => {
+  const dark = !document.documentElement.classList.contains('dark');
+  document.documentElement.classList.toggle('dark', dark);
+  try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (e) {}
+};
+
+async function render() {
+  const doc = $('doc');
+  if (!path) { doc.innerHTML = '<div class="empty p-6">Falta el parámetro <code>path</code>.</div>'; return; }
+  if (IMG_EXT.test(path)) {
+    doc.classList.add('text-center');
+    doc.append(h('img', { class: 'pimg max-w-full rounded-lg border border-border', src: rawUrl(path) + '?t=' + Date.now(), alt: path }));
+    return;
+  }
+  if (HTML_EXT.test(path)) {
+    doc.className = 'view framed flex-1 min-h-0';
+    doc.append(h('iframe', { sandbox: '', src: rawUrl(path) + '?t=' + Date.now(), title: path }));
+    return;
+  }
+  let text;
+  try {
+    const r = await fetch('/api/file?path=' + encodeURIComponent(path), { cache: 'no-store' });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || 'HTTP ' + r.status);
+    text = data.content;
+  } catch (e) { doc.innerHTML = '<div class="empty p-6">No se pudo abrir: ' + esc(e.message) + '</div>'; return; }
+  if (/\.md$/i.test(path)) { doc.classList.add('md'); doc.innerHTML = md(text); renderMermaid(doc); return; }
+  if (/\.json$/i.test(path)) { doc.innerHTML = '<pre class="code"><code>' + jsonHtml(text) + '</code></pre>'; return; }
+  if (/\.tsv$/i.test(path)) { doc.innerHTML = tableHtml(text, '\t'); return; }
+  if (/\.csv$/i.test(path)) { doc.innerHTML = tableHtml(text, ','); return; }
+  doc.classList.add('raw'); doc.textContent = text;
+}
+render();
+</script>
+</body>
+</html>

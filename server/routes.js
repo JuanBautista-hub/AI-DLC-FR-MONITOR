@@ -1,0 +1,174 @@
+'use strict';
+// Enrutador HTTP: define endpoints y delega en los módulos de dominio.
+const { config } = require('./config');
+const { fs, path, isDir, listDir, resolveSafe, statSafe, readBuffer } = require('./lib/fs-utils');
+const { send, sameOrigin, trustedLocal, readBody } = require('./lib/http');
+const aidlc = require('./aidlc');
+const project = require('./project');
+const files = require('./files');
+const store = require('./store');
+const mcp = require('./mcp');
+const approvals = require('./approvals');
+
+const STATIC_TYPES = {
+  '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.map': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
+  '.webp': 'image/webp', '.woff': 'font/woff', '.woff2': 'font/woff2', '.json': 'application/json; charset=utf-8',
+};
+const VENDOR_TYPES = {
+  '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf',
+  '.eot': 'application/vnd.ms-fontobject', '.svg': 'image/svg+xml',
+};
+
+function sendStatus(res, err) {
+  return send(res, err.status || 500, { error: String(err.message || err) });
+}
+
+// Escritura permitida: navegador de la UI (con token) o proceso local (plugin, sin Origin).
+function canWrite(req) {
+  return trustedLocal(req) || (sameOrigin(req) && req.headers['x-viewer-token'] === config.token);
+}
+
+function servePublic(res, name) {
+  const full = path.resolve(config.publicDir, name);
+  if (!full.startsWith(config.publicDir + path.sep)) return send(res, 404, { error: 'no encontrado' });
+  const type = STATIC_TYPES[path.extname(full).toLowerCase()];
+  if (!type) return send(res, 404, { error: 'no encontrado' });
+  const st = statSafe(full);
+  if (!st || !st.isFile()) return send(res, 404, { error: 'no encontrado' });
+  return send(res, 200, readBuffer(full), type);
+}
+
+async function handle(req, res) {
+  const url = new URL(req.url, 'http://localhost');
+  const p = url.pathname;
+  try {
+    // ---- Assets estáticos ----
+    if (p === '/vendor/mermaid.js') {
+      const f = path.join(config.nodeModulesDir, 'mermaid', 'dist', 'mermaid.min.js');
+      return fs.existsSync(f) ? send(res, 200, fs.readFileSync(f), 'text/javascript; charset=utf-8') : send(res, 404, { error: 'mermaid no instalado (npm install)' });
+    }
+    if (p.startsWith('/vendor/fontawesome/')) {
+      const base = path.join(config.nodeModulesDir, '@fortawesome', 'fontawesome-free');
+      const full = path.resolve(base, p.slice('/vendor/fontawesome/'.length));
+      if (!full.startsWith(base + path.sep)) return send(res, 404, { error: 'no encontrado' });
+      const type = VENDOR_TYPES[path.extname(full).toLowerCase()];
+      const st = statSafe(full);
+      if (!type || !st || !st.isFile()) return send(res, 404, { error: 'no encontrado' });
+      return send(res, 200, readBuffer(full), type);
+    }
+    if (p === '/' || p === '/index.html') {
+      return send(res, 200, fs.readFileSync(path.join(config.publicDir, 'index.html')), 'text/html; charset=utf-8');
+    }
+    if (p === '/view' || p === '/viewer.html') {
+      return send(res, 200, fs.readFileSync(path.join(config.publicDir, 'viewer.html')), 'text/html; charset=utf-8');
+    }
+    if (/^\/[\w.-]+\.(css|js|mjs|map|svg|png|ico|webp|woff2?|json)$/.test(p)) {
+      return servePublic(res, p.slice(1));
+    }
+
+    // ---- Archivos raw ----
+    if (p.startsWith('/raw/')) return files.serveRaw(req, res, p);
+
+    // ---- MCP (Streamable HTTP) ----
+    if (p === '/mcp') return mcp.handle(req, res);
+
+    // ---- Aprobaciones, avisos y eventos (SSE) ----
+    if (p === '/api/events' && req.method === 'GET') {
+      if (!sameOrigin(req)) return send(res, 403, { error: 'origen no permitido' });
+      return store.subscribe(res);
+    }
+    if (p === '/api/notifications' && req.method === 'GET') {
+      if (!sameOrigin(req)) return send(res, 403, { error: 'origen no permitido' });
+      return send(res, 200, { notifications: store.recentNotifications(50) });
+    }
+    if (p === '/api/notify' && req.method === 'POST') {
+      if (!canWrite(req)) return send(res, 403, { error: 'no autorizado' });
+      let body;
+      try { body = JSON.parse(await readBody(req, 32 * 1024)); } catch { return send(res, 400, { error: 'JSON inválido' }); }
+      if (typeof body.message !== 'string' || !body.message.trim()) return send(res, 400, { error: 'mensaje requerido' });
+      return send(res, 200, { ok: true, notification: store.addNotification(body) });
+    }
+    if (p === '/api/approvals' && req.method === 'GET') {
+      if (!sameOrigin(req)) return send(res, 403, { error: 'origen no permitido' });
+      try { approvals.sync(); } catch { /* ignore */ }
+      return send(res, 200, { approvals: store.listApprovals(url.searchParams.get('status') || undefined) });
+    }
+    if (p === '/api/aidlc-approvals' && req.method === 'GET') {
+      if (!sameOrigin(req)) return send(res, 403, { error: 'origen no permitido' });
+      return send(res, 200, { approvals: approvals.listPending() });
+    }
+    if (p === '/api/approvals' && req.method === 'POST') {
+      if (!canWrite(req)) return send(res, 403, { error: 'no autorizado' });
+      let body;
+      try { body = JSON.parse(await readBody(req, 32 * 1024)); } catch { return send(res, 400, { error: 'JSON inválido' }); }
+      if (typeof body.title !== 'string' || !body.title.trim()) return send(res, 400, { error: 'title requerido' });
+      return send(res, 200, { ok: true, approval: store.requestApproval(body) });
+    }
+    const approvalMatch = p.match(/^\/api\/approvals\/([^/]+)$/);
+    if (approvalMatch && req.method === 'POST') {
+      if (!canWrite(req)) return send(res, 403, { error: 'no autorizado' });
+      let body;
+      try { body = JSON.parse(await readBody(req, 16 * 1024)); } catch { return send(res, 400, { error: 'JSON inválido' }); }
+      if (body.decision !== 'approved' && body.decision !== 'rejected') return send(res, 400, { error: 'decisión inválida' });
+      let id;
+      try { id = decodeURIComponent(approvalMatch[1]); } catch { id = approvalMatch[1]; }
+      const approval = store.resolveApproval(id, body.decision, body.comment, body.by || 'human');
+      return approval ? send(res, 200, { ok: true, approval }) : send(res, 404, { error: 'aprobación no encontrada' });
+    }
+
+    // ---- API AI-DLC ----
+    if (p === '/api/overview') {
+      const { space } = aidlc.spaceDir();
+      return send(res, 200, {
+        root: config.root, project: config.projectRoot, space, exists: isDir(config.root),
+        intents: aidlc.listIntents(), token: sameOrigin(req) ? config.token : null,
+      });
+    }
+    if (p === '/api/intent') {
+      const d = aidlc.intentDetail(url.searchParams.get('name'));
+      return d ? send(res, 200, d) : send(res, 404, { error: 'intent no encontrado' });
+    }
+    if (p === '/api/stage') {
+      const list = aidlc.stageFiles(url.searchParams.get('intent'), url.searchParams.get('phase'), url.searchParams.get('stage'));
+      return list ? send(res, 200, { files: list }) : send(res, 404, { error: 'etapa no encontrada' });
+    }
+    if (p === '/api/ls') {
+      const full = resolveSafe(url.searchParams.get('path') || '');
+      if (!full || !isDir(full)) return send(res, 404, { error: 'ruta inválida' });
+      const items = listDir(full).filter((e) => !e.name.startsWith('.'))
+        .map((e) => ({ name: e.name, dir: e.isDirectory() }))
+        .sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name));
+      return send(res, 200, { items });
+    }
+    if (p === '/api/file' && req.method === 'GET') {
+      const full = resolveSafe(url.searchParams.get('path') || '');
+      if (!full || !config.textExt.has(path.extname(full).toLowerCase())) return send(res, 400, { error: 'archivo no permitido' });
+      const st = statSafe(full);
+      if (!st || !st.isFile() || st.size > config.maxFile) return send(res, 400, { error: 'no es archivo o es muy grande' });
+      return send(res, 200, { content: fs.readFileSync(full, 'utf8'), mtimeMs: st.mtimeMs, editable: files.isEditable(full) });
+    }
+    if (p === '/api/file' && req.method === 'PUT') return files.saveFile(req, res, url);
+
+    // ---- Proyecto ----
+    if (p === '/api/project') return send(res, 200, project.getProjectInfo());
+    if (p === '/api/fs') {
+      if (!sameOrigin(req)) return send(res, 403, { error: 'origen no permitido' });
+      try { return send(res, 200, project.browseData(url.searchParams.get('path') || '')); }
+      catch (e) { return sendStatus(res, e); }
+    }
+    if (p === '/api/root' && req.method === 'POST') {
+      if (!sameOrigin(req) || req.headers['x-viewer-token'] !== config.token) return send(res, 403, { error: 'no autorizado' });
+      let body;
+      try { body = JSON.parse(await readBody(req, 64 * 1024)); } catch { return send(res, 400, { error: 'JSON inválido' }); }
+      try { return send(res, 200, project.applyProjectRoot(body && body.path)); }
+      catch (e) { return sendStatus(res, e); }
+    }
+
+    send(res, 404, { error: 'no encontrado' });
+  } catch (e) {
+    send(res, 500, { error: String(e.message || e) });
+  }
+}
+
+module.exports = { handle };

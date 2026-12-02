@@ -1,0 +1,24 @@
+{
+  "name": "aidlc-viewer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Visor de solo lectura de la estructura AI-DLC (intents, fases, módulos y logs)",
+  "scripts": {
+    "build:css": "tailwindcss -i ./web/tailwind.css -o ./public/tailwind.css --minify",
+    "build": "npm run build:css",
+    "prestart": "npm run build:css",
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@fortawesome/fontawesome-free": "^7.3.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "mermaid": "^12.4.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  }
+}
