@@ -66,7 +66,7 @@
         <button id="sclose"><i class="fa-solid fa-xmark"></i> Cerrar</button>
       </span></div>
       <div class="sb"><div id="flist"></div><div id="fprev" class="view raw">Selecciona un archivo.</div></div></div>
-    <div class="logs-wrap"><div class="logs-title"><i class="fa-solid fa-list-ul mr-1"></i>Registro</div><div id="logs"></div></div>
+    <div class="logs-wrap"><div class="logs-title" id="logstitle" title="Mostrar/ocultar el registro"><i class="fa-solid fa-list-ul"></i><span>Registro</span><span id="logscount" class="badge-count">0</span><i class="fa-solid fa-chevron-down chev"></i></div><div id="logs"></div></div>
   </section>
 </div>
 <div id="pickmodal"><div class="box">
@@ -101,7 +101,7 @@ function h(tag, attrs, ...kids) {
 }
 const api = async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); };
 
-const PHASES = ['inception', 'construction', 'operation'];
+const PHASES = ['initialization', 'ideation', 'inception', 'construction', 'operation'];
 const TABS = [
   ['pipeline', 'Pipeline', 'fa-diagram-project'],
   ['modules', 'Módulos', 'fa-cubes'],
@@ -341,7 +341,10 @@ const STATUS_ICON = {
   skipped: 'fa-solid fa-forward',
   pending: 'fa-regular fa-circle',
 };
-const PHASE_ICON = { inception: 'fa-lightbulb', construction: 'fa-hammer', operation: 'fa-rocket' };
+const PHASE_ICON = {
+  initialization: 'fa-gears', ideation: 'fa-lightbulb', inception: 'fa-compass',
+  construction: 'fa-hammer', operation: 'fa-rocket',
+};
 
 function stepEl(s, phase, isLast) {
   const on = sel && sel.phase === phase && sel.name === s.name;
@@ -385,14 +388,38 @@ async function showPrev(f) {
   renderFileList();
 }
 
+// Icono de Font Awesome según el tipo de archivo (y color por categoría).
+function fileIcon(name) {
+  const n = String(name || '').toLowerCase();
+  const ext = (n.match(/\.([a-z0-9]+)$/) || [])[1] || '';
+  if (ext === 'md' || ext === 'markdown') return 'fa-brands fa-markdown text-blue';
+  if (ext === 'json') return 'fa-solid fa-file-code text-yellow';
+  if (/^(ts|tsx|js|jsx|mjs|cjs)$/.test(ext)) return 'fa-solid fa-file-code text-blue';
+  if (/^(ya?ml)$/.test(ext)) return 'fa-solid fa-file-code text-green';
+  if (/^(tsv|csv)$/.test(ext)) return 'fa-solid fa-file-csv text-green';
+  if (/^(html?)$/.test(ext)) return 'fa-brands fa-html5 text-orange';
+  if (ext === 'css') return 'fa-brands fa-css3-alt text-blue';
+  if (/^(png|jpe?g|gif|webp|bmp|ico|svg)$/.test(ext)) return 'fa-solid fa-file-image text-green';
+  if (ext === 'pdf') return 'fa-solid fa-file-pdf text-red';
+  if (/^(zip|gz|tar|rar|7z)$/.test(ext)) return 'fa-solid fa-file-zipper text-dim';
+  if (/^(txt|log|trace|out)$/.test(ext)) return 'fa-solid fa-file-lines text-dim';
+  if (/^(sh|bash|ps1)$/.test(ext)) return 'fa-solid fa-file-code text-green';
+  return 'fa-solid fa-file text-dim';
+}
+const FOLDER_ICON = 'fa-solid fa-folder text-brand';
+const FOLDER_OPEN_ICON = 'fa-solid fa-folder-open text-brand';
+
 function renderFileList() {
   const box = $('flist'); box.replaceChildren();
   if (!stFiles.length) { box.append(h('div', { class: 'empty' }, 'Sin archivos todavía para esta etapa.')); return; }
   let unit = null;
   for (const f of stFiles) {
-    if (f.unit !== unit) { unit = f.unit; box.append(h('div', { class: 'g' }, unit || 'etapa')); }
+    if (f.unit !== unit) {
+      unit = f.unit;
+      box.append(h('div', { class: 'g' }, h('i', { class: 'fa-solid fa-folder-open text-brand mr-1.5' }), unit || 'etapa'));
+    }
     box.append(h('div', { class: 'f' + (/plan/i.test(f.name) ? ' plan' : '') + (prev && prev.path === f.path ? ' sel' : ''), onclick: () => showPrev(f) },
-      h('b', {}, f.name), ' ', h('small', {}, (f.size / 1024).toFixed(1) + ' KB')));
+      h('i', { class: 'ficon ' + fileIcon(f.name) }), h('b', {}, f.name), ' ', h('small', {}, (f.size / 1024).toFixed(1) + ' KB')));
   }
 }
 
@@ -426,19 +453,24 @@ function renderPipeline() {
     const steps = detail.stages[p] || [];
     const done = steps.filter((s) => s.status === 'completed').length;
     const total = steps.filter((s) => s.status !== 'skipped').length;
+    const skipped = steps.filter((s) => s.status === 'skipped').length;
+    const allSkipped = steps.length > 0 && skipped === steps.length;
     const state = detail.phaseProgress[p] || '';
     const isActive = /active|running/i.test(state);
     const hasLive = !!(detail.live && detail.live.stage && steps.some((s) => s.name === detail.live.stage));
-    const badge = isActive ? 'active' : (/complete|done/i.test(state) || (total && done === total)) ? 'done' : '';
-    v.append(h('section', { class: 'phase' + (isActive ? ' is-active' : '') },
-      h('div', { class: 'phase-head' },
+    const badge = allSkipped ? 'skipped' : isActive ? 'active' : (/complete|done/i.test(state) || (total && done === total)) ? 'done' : '';
+    const badgeText = allSkipped ? 'omitida' : (total ? done + '/' + total : '—');
+    const section = h('section', { class: 'phase' + (isActive ? ' is-active' : '') + (allSkipped ? ' all-skipped collapsed' : '') },
+      h('div', { class: 'phase-head', title: 'Plegar/expandir fase', onclick: () => section.classList.toggle('collapsed') },
         h('span', { class: 'phase-ic' }, h('i', { class: 'fa-solid ' + (PHASE_ICON[p] || 'fa-circle') })),
         h('div', { class: 'min-w-0' },
           h('div', { class: 'phase-name' }, p, hasLive ? h('span', { class: 'live-tag' }, 'en vivo') : null),
-          h('div', { class: 'phase-meta' }, state || 'Sin estado')),
-        h('span', { class: 'phase-badge ' + badge }, total ? done + '/' + total : '—')),
+          h('div', { class: 'phase-meta' }, allSkipped ? 'Todas las etapas omitidas' : (state || 'Sin estado'))),
+        h('span', { class: 'phase-badge ' + badge }, badgeText),
+        h('i', { class: 'phase-caret fa-solid fa-chevron-down' })),
       h('div', { class: 'phase-body' },
-        steps.length ? steps.map((s, i) => stepEl(s, p, i === steps.length - 1)) : h('div', { class: 'empty py-2' }, 'Sin etapas'))));
+        steps.length ? steps.map((s, i) => stepEl(s, p, i === steps.length - 1)) : h('div', { class: 'empty py-2' }, 'Sin etapas')));
+    v.append(section);
   }
   return v;
 }
@@ -513,9 +545,23 @@ async function loadDir(rel, ul) {
     const li = h('li');
     if (it.dir) {
       const sub = h('ul'); let open = false;
-      li.append(h('span', { class: 'd', onclick: async () => { open = !open; if (open) { await loadDir(childRel, sub); } else sub.replaceChildren(); } }, '▸ ' + it.name), sub);
+      const folderIc = h('i', { class: 'tree-ic ' + FOLDER_ICON });
+      const span = h('span', {
+        class: 'd',
+        onclick: async () => {
+          open = !open;
+          li.classList.toggle('open', open);
+          folderIc.className = 'tree-ic ' + (open ? FOLDER_OPEN_ICON : FOLDER_ICON);
+          if (open) { await loadDir(childRel, sub); } else { sub.replaceChildren(); }
+        },
+      },
+        h('i', { class: 'tree-caret fa-solid fa-caret-right' }),
+        folderIc,
+        ' ' + it.name);
+      li.append(span, sub);
     } else {
-      li.append(h('span', { onclick: () => openFile(childRel) }, '  ' + it.name));
+      li.append(h('span', { class: 'fnode', onclick: () => openFile(childRel) },
+        h('i', { class: 'tree-ic ' + fileIcon(it.name) }), ' ' + it.name));
     }
     ul.append(li);
   }
@@ -669,6 +715,10 @@ $('msave').onclick = async () => {
 
 function renderLogs() {
   const box = $('logs');
+  const count = $('logscount');
+  if (count) count.textContent = String(detail ? (detail.logs || []).length : 0);
+  const wrap = document.querySelector('.logs-wrap');
+  if (wrap && wrap.classList.contains('collapsed')) return; // colapsado: solo contador
   const bottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 20;
   box.replaceChildren();
   for (const l of (detail ? detail.logs : [])) {
@@ -831,9 +881,9 @@ function renderApprovals() {
             h('div', { class: 'text-dim text-xs' }, 'Revisa lo que vas a aprobar:'),
             (a.documents && a.documents.length)
               ? h('div', { class: 'flex flex-wrap gap-1.5' },
-                a.documents.map((d) => h('button', { class: 'cursor-pointer rounded border border-border bg-panel px-2 py-1 text-xs', title: d.name, onclick: () => openFile(d.path) },
-                  h('i', { class: 'fa-solid fa-file-lines' }), ' ' + d.label)))
-              : (a.questionsFile ? h('button', { class: 'cursor-pointer rounded border border-border bg-panel px-2 py-1 text-xs', onclick: () => openFile(a.questionsFile) }, h('i', { class: 'fa-solid fa-file-lines' }), ' Abrir preguntas') : null),
+                a.documents.map((d) => h('button', { class: 'inline-flex items-center gap-1.5 cursor-pointer rounded border border-border bg-panel px-2 py-1 text-xs', title: d.name, onclick: () => openFile(d.path) },
+                  h('i', { class: fileIcon(d.name) }), ' ' + d.label)))
+              : (a.questionsFile ? h('button', { class: 'inline-flex items-center gap-1.5 cursor-pointer rounded border border-border bg-panel px-2 py-1 text-xs', onclick: () => openFile(a.questionsFile) }, h('i', { class: fileIcon(a.questionsFile) }), ' Abrir preguntas') : null),
             (a.phase && a.stage)
               ? h('button', { class: 'cursor-pointer rounded border border-border bg-panel px-2 py-1 text-xs', onclick: () => openApprovalStage(a) }, h('i', { class: 'fa-solid fa-folder-tree' }), ' Ver etapa y archivos')
               : null)
@@ -929,6 +979,19 @@ document.addEventListener('keydown', (e) => {
   else if ($('apprmodal').classList.contains('on')) closeApprovals();
   else document.body.classList.remove('side-open');
 });
+
+// Registro colapsable (persistente)
+(function initLogsToggle() {
+  const wrap = document.querySelector('.logs-wrap');
+  const title = $('logstitle');
+  if (!wrap || !title) return;
+  try { if (localStorage.getItem('logsCollapsed') === '1') wrap.classList.add('collapsed'); } catch (e) {}
+  title.onclick = () => {
+    const collapsed = wrap.classList.toggle('collapsed');
+    try { localStorage.setItem('logsCollapsed', collapsed ? '1' : '0'); } catch (e) {}
+    if (!collapsed) renderLogs(); // al expandir, pinta el contenido
+  };
+})();
 
 renderTabs();
 refresh();

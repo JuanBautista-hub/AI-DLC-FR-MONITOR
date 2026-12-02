@@ -234,13 +234,20 @@ body {
   .phase { @apply bg-panel border border-border rounded-xl p-4 shadow-sm; }
   .phase.is-active { border-color: color-mix(in srgb, var(--color-brand) 50%, var(--color-border)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-brand) 18%, transparent); }
   .phase.is-active .phase-ic { @apply bg-brand text-white; }
-  .phase-head { @apply flex items-center gap-3 mb-3; }
+  .phase-head { @apply flex items-center gap-3 mb-3 cursor-pointer select-none; }
+  .phase-caret { @apply ml-1 text-dim transition-transform duration-150 shrink-0; }
+  .phase.collapsed .phase-caret { transform: rotate(-90deg); }
+  .phase.collapsed .phase-body { display: none; }
+  .phase.collapsed .phase-head { margin-bottom: 0; }
+  .phase.all-skipped { @apply opacity-80; }
+  .phase.all-skipped .phase-ic { @apply bg-panel-2 text-dim; }
   .phase-ic { @apply w-10 h-10 rounded-xl grid place-items-center bg-brand-soft text-brand text-[16px] shrink-0; }
   .phase-name { @apply text-[13px] font-semibold uppercase tracking-widest text-ink; }
   .phase-meta { @apply text-[11px] text-dim mt-0.5; }
   .phase-badge { @apply ml-auto text-[10px] font-semibold px-2 py-0.5 rounded-full border border-border text-dim bg-panel-2 shrink-0; }
   .phase-badge.active { @apply text-yellow bg-yellow-soft; border-color: color-mix(in srgb, var(--color-yellow) 45%, var(--color-border)); }
   .phase-badge.done { @apply text-green bg-green-soft; border-color: color-mix(in srgb, var(--color-green) 45%, var(--color-border)); }
+  .phase-badge.skipped { @apply text-dim bg-panel-2; border-color: var(--color-border); }
   .phase-body { @apply flex flex-col; }
   .tstep { @apply flex gap-3 px-2 rounded-lg cursor-pointer transition-colors; }
   .tstep:hover { @apply bg-panel-2; }
@@ -299,6 +306,10 @@ body {
   .tree li > span { @apply block cursor-pointer px-2 py-1 rounded-md text-[13px] transition-colors; }
   .tree li > span:hover { @apply bg-panel-2; }
   .tree .d { @apply font-semibold; }
+  .tree .tree-caret { @apply inline-block mr-1 text-dim transition-transform duration-150; }
+  .tree li.open > span .tree-caret { transform: rotate(90deg); }
+  .tree .tree-ic { @apply inline-block mr-1.5 text-center; width: 1em; }
+  #flist .f .ficon { @apply inline-block mr-1.5 text-center; width: 1em; }
 
   /* ---------- Panel de etapa ---------- */
   #stage { @apply h-[320px] border-t-2 bg-panel shrink-0 flex-col hidden; border-top-color: var(--color-brand); }
@@ -367,7 +378,12 @@ body {
 
   /* ---------- Logs ---------- */
   .logs-wrap { @apply shrink-0 border-t border-border bg-panel; }
-  .logs-title { @apply px-4 py-1.5 text-[10px] uppercase tracking-widest text-dim border-b border-border; }
+  .logs-title { @apply flex items-center gap-2 px-4 py-1.5 text-[10px] uppercase tracking-widest text-dim border-b border-border cursor-pointer select-none; }
+  .logs-title:hover { @apply bg-panel-2; }
+  .logs-title .chev { @apply ml-auto transition-transform duration-150; }
+  .logs-wrap.collapsed .logs-title .chev { transform: rotate(-90deg); }
+  .logs-wrap.collapsed #logs { display: none; }
+  .badge-count { @apply text-[10px] px-1.5 py-0.5 rounded-full bg-panel-2 border border-border text-dim normal-case tracking-normal; }
   #logs {
     @apply h-[170px] overflow-auto px-4 py-2 text-[12px];
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
