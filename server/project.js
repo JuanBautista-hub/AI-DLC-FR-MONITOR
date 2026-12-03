@@ -1,9 +1,10 @@
 'use strict';
 // Proyecto de código: escaneo de arquitectura/tecnologías y selección de la carpeta raíz.
 const { config } = require('./config');
-const { readText, isDir, listDir, expandPath, path, fs } = require('./lib/fs-utils');
+const { readText, isDir, listDir, expandPath, path } = require('./lib/fs-utils');
 const { spaceDir } = require('./aidlc');
 const watcher = require('./watcher');
+const db = require('./db');
 
 function readPkg(dir) {
   try { return JSON.parse(readText(path.join(dir, 'package.json')) || 'null'); } catch { return null; }
@@ -103,7 +104,7 @@ function applyProjectRoot(pickedPath) {
   config.root = root;
   config.projectRoot = project;
   try {
-    fs.writeFileSync(config.stateFile, JSON.stringify({ projectRoot: config.projectRoot, root: config.root }, null, 2), 'utf8');
+    db.setJSON('project.state', { projectRoot: config.projectRoot, root: config.root });
   } catch { /* si no se puede guardar, se sigue usando en memoria */ }
   watcher.restart();
   return { ok: true, project: config.projectRoot, root: config.root, space: spaceDir().space };

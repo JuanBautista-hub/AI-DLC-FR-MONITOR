@@ -108,6 +108,7 @@ const TABS = [
   ['activity', 'Actividad', 'fa-wave-square'],
   ['architecture', 'Arquitectura', 'fa-sitemap'],
   ['files', 'Archivos', 'fa-folder-tree'],
+  ['ai', 'IA', 'fa-wand-magic-sparkles'],
 ];
 let selected = null, tab = 'pipeline', detail = null, overview = null, treeRoot = null, intentFilter = '';
 const treeCache = {};
@@ -730,6 +731,276 @@ function renderLogs() {
   if (bottom) box.scrollTop = box.scrollHeight;
 }
 
+// ---------- Módulo de IA ----------
+let aiConfig = null, aiConfigLoading = false;
+const aiSelected = new Set();
+let aiPrompt = '', aiOutput = '', aiBusy = false, aiError = '', aiAbort = null;
+let aiTreeCache = {};
+const aiOpenDirs = new Set();
+let aiRefs = null;
+
+const AI_QUICK = [
+  ['Resumen', 'Resume los documentos seleccionados destacando objetivos, decisiones y estado actual.'],
+  ['Riesgos y vacíos', 'Identifica riesgos, ambigüedades, vacíos y supuestos no validados en los documentos.'],
+  ['Pendientes', 'Extrae las decisiones tomadas, los pendientes y los próximos pasos concretos.'],
+  ['Comparar', 'Compara los documentos seleccionados y señala inconsistencias o contradicciones.'],
+];
+
+function aiProviderDef(id) { return aiConfig && aiConfig.providers.find((p) => p.id === id); }
+function aiNeedsKey() { const p = aiProviderDef(aiConfig && aiConfig.provider); return !p || p.needsKey !== false; }
+function aiKeyReady() { return !!(aiConfig && (aiConfig.hasKey || !aiNeedsKey())); }
+
+async function loadAIConfig(force) {
+  if (aiConfigLoading || (aiConfig && !force)) return aiConfig;
+  aiConfigLoading = true;
+  try {
+    const d = await api('/api/ai/config');
+    aiConfig = d.config;
+    if (tab === 'ai') { lastTabKey = ''; renderView(); }
+  } catch (e) { aiError = e.message; }
+  finally { aiConfigLoading = false; }
+  return aiConfig;
+}
+
+function aiConfigHasKeyText() {
+  if (!aiConfig) return '';
+  if (!aiNeedsKey()) return 'Este proveedor no requiere clave.';
+  return aiConfig.hasKey ? 'Clave guardada en el servidor (oculta).' : 'Sin clave: guárdala para poder analizar.';
+}
+
+function updateAISelection() {
+  if (aiRefs && aiRefs.count) aiRefs.count.textContent = aiSelected.size + ' seleccionado(s)';
+}
+
+function aiTreeItem(rel, it, ul) {
+  const childRel = rel ? rel + '/' + it.name : it.name;
+  if (it.dir) {
+    const sub = h('ul', { class: 'ai-sub' });
+    const row = h('div', {
+      class: 'ai-row d' + (aiOpenDirs.has(childRel) ? ' open' : ''),
+      onclick: async () => {
+        const open = !row.classList.contains('open');
+        row.classList.toggle('open', open);
+        if (open) {
+          aiOpenDirs.add(childRel);
+          try { await aiLoadDir(childRel, sub); } catch (e) { sub.replaceChildren(h('li', { class: 'empty' }, e.message)); }
+        } else { aiOpenDirs.delete(childRel); sub.replaceChildren(); }
+      },
+    }, h('i', { class: 'fa-solid fa-caret-right ai-caret' }), h('i', { class: 'ai-ic fa-solid fa-folder text-brand' }), h('span', {}, it.name));
+    ul.append(h('li', {}, row, sub));
+    if (aiOpenDirs.has(childRel)) aiLoadDir(childRel, sub).catch(() => {});
+    return;
+  }
+  const cb = h('input', { type: 'checkbox' });
+  cb.checked = aiSelected.has(childRel);
+  cb.onchange = () => { if (cb.checked) aiSelected.add(childRel); else aiSelected.delete(childRel); updateAISelection(); };
+  ul.append(h('li', {}, h('label', { class: 'ai-row' }, cb, h('i', { class: 'ai-ic ' + fileIcon(it.name) }), h('span', {}, it.name))));
+}
+
+async function aiLoadDir(rel, ul) {
+  if (!(rel in aiTreeCache)) aiTreeCache[rel] = await api('/api/ls?path=' + encodeURIComponent(rel));
+  const data = aiTreeCache[rel];
+  ul.replaceChildren();
+  if (!data.items.length) { ul.append(h('li', { class: 'empty' }, 'Carpeta vacía')); return; }
+  for (const it of data.items) aiTreeItem(rel, it, ul);
+}
+
+function renderAIOutput(text) {
+  const el = aiRefs && aiRefs.output;
+  if (!el) return;
+  if (!text) { el.className = 'ai-output empty'; el.textContent = 'La respuesta de la IA aparecerá aquí.'; return; }
+  el.className = 'ai-output md';
+  try { el.innerHTML = md(text); renderMermaid(el); } catch { el.textContent = text; }
+}
+
+function updateAIRunUI() {
+  if (!aiRefs) return;
+  aiRefs.run.disabled = aiBusy;
+  aiRefs.stop.style.display = aiBusy ? '' : 'none';
+  aiRefs.status.textContent = aiBusy ? 'Generando respuesta...' : (aiError || '');
+  aiRefs.status.className = 'ai-status' + (aiBusy ? ' busy' : '');
+  updateAISelection();
+}
+
+async function saveAIConfig(clearKey) {
+  if (!aiRefs) return;
+  try {
+    const r = await fetch('/api/ai/config', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Viewer-Token': (overview && overview.token) || '' },
+      body: JSON.stringify({
+        provider: aiRefs.provider.value, model: aiRefs.model.value.trim(), baseUrl: aiRefs.base.value.trim(),
+        apiKey: aiRefs.key.value, clearKey: !!clearKey,
+      }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'HTTP ' + r.status);
+    aiConfig = d.config; aiRefs.key.value = '';
+    aiRefs.note.textContent = aiConfigHasKeyText();
+    aiRefs.note.className = 'ai-note ' + (aiConfig.hasKey ? 'ok' : '');
+    showToast({ message: clearKey ? 'Clave de IA eliminada' : 'Configuración de IA guardada' });
+  } catch (e) {
+    aiRefs.note.textContent = 'Error: ' + e.message;
+    aiRefs.note.className = 'ai-note err';
+  }
+}
+
+function onAIProviderChange() {
+  const p = aiProviderDef(aiRefs.provider.value);
+  if (!p) return;
+  aiRefs.model.value = p.model || '';
+  aiRefs.base.value = p.baseUrl || '';
+  aiRefs.note.textContent = 'Pulsa «Guardar» para aplicar este proveedor.';
+  aiRefs.note.className = 'ai-note';
+}
+
+function setAIPrompt(text) { aiPrompt = text; if (aiRefs && aiRefs.prompt) aiRefs.prompt.value = text; aiRefs && aiRefs.prompt && aiRefs.prompt.focus(); }
+function stopAIAnalysis() { if (aiAbort) { try { aiAbort.abort(); } catch (e) { /* ignore */ } } }
+
+// Pide al servidor los modelos que permite la clave actual y los muestra para elegir.
+async function discoverModels(selectEl) {
+  if (!aiRefs) return;
+  try {
+    const d = await api('/api/ai/models');
+    const models = d.models || [];
+    if (!models.length) { showToast({ message: 'No se encontraron modelos para esta clave.', level: 'warning' }); return; }
+    selectEl.replaceChildren(...models.map((m) => h('option', { value: m.id }, m.label && m.label !== m.id ? m.label + ' · ' + m.id : m.id)));
+    const cur = (aiRefs.model.value || '').trim();
+    if (cur && !models.some((m) => m.id === cur)) selectEl.prepend(h('option', { value: cur }, cur + ' (actual)'));
+    selectEl.style.display = '';
+    selectEl.value = cur || models[0].id;
+    if (!cur) aiRefs.model.value = selectEl.value;
+    showToast({ message: `${models.length} modelos disponibles`, level: 'info' });
+  } catch (e) {
+    showToast({ message: 'No se pudieron listar modelos: ' + e.message, level: 'error' });
+  }
+}
+
+async function runAIAnalysis() {
+  if (aiBusy) return;
+  if (!aiKeyReady()) { showToast({ message: 'Configura y guarda primero la API key.', level: 'warning' }); return; }
+  const paths = [...aiSelected];
+  const prompt = (aiPrompt || '').trim();
+  if (!paths.length) { showToast({ message: 'Selecciona al menos un documento.', level: 'warning' }); return; }
+  if (!prompt) { showToast({ message: 'Escribe qué quieres analizar.', level: 'warning' }); return; }
+
+  aiBusy = true; aiOutput = ''; aiError = ''; updateAIRunUI(); renderAIOutput('');
+  const ctrl = new AbortController(); aiAbort = ctrl;
+  let timer = null, dirty = false;
+  const schedule = () => {
+    if (timer) return;
+    timer = setTimeout(() => { timer = null; if (dirty) { dirty = false; renderAIOutput(aiOutput); } }, 140);
+  };
+  try {
+    const r = await fetch('/api/ai/analyze', {
+      method: 'POST', signal: ctrl.signal,
+      headers: { 'Content-Type': 'application/json', 'X-Viewer-Token': (overview && overview.token) || '', Accept: 'text/event-stream' },
+      body: JSON.stringify({ paths, prompt }),
+    });
+    if (!r.ok) { let d = null; try { d = await r.json(); } catch (e) { /* ignore */ } throw new Error((d && d.error) || ('HTTP ' + r.status)); }
+    const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let idx;
+      while ((idx = buf.indexOf('\n\n')) >= 0) {
+        const chunk = buf.slice(0, idx); buf = buf.slice(idx + 2);
+        for (const line of chunk.split('\n')) {
+          if (!line.startsWith('data:')) continue;
+          let msg; try { msg = JSON.parse(line.slice(5).trim()); } catch (e) { continue; }
+          if (msg.type === 'delta' && msg.text) {
+            aiOutput += msg.text; dirty = true; schedule();
+            if (aiRefs) { aiRefs.status.textContent = 'Generando respuesta...'; aiRefs.status.className = 'ai-status busy'; }
+          }
+          else if (msg.type === 'retry') {
+            if (aiRefs) { aiRefs.status.textContent = msg.text || 'Reintentando...'; aiRefs.status.className = 'ai-status busy'; }
+          }
+          else if (msg.type === 'notice') {
+            showToast({ message: msg.text, level: 'warning' });
+            if (msg.model && aiRefs) { aiRefs.model.value = msg.model; if (aiConfig) aiConfig.model = msg.model; }
+          }
+          else if (msg.type === 'error') throw new Error(msg.error || 'error del proveedor');
+        }
+      }
+    }
+  } catch (e) {
+    if (e.name === 'AbortError') aiOutput += (aiOutput ? '\n\n' : '') + '_[Análisis detenido]_';
+    else { aiError = e.message; showToast({ message: 'IA: ' + e.message, level: 'error' }); }
+  } finally {
+    if (timer) { clearTimeout(timer); timer = null; }
+    aiBusy = false; aiAbort = null;
+    renderAIOutput(aiOutput); updateAIRunUI();
+  }
+}
+
+function renderAI() {
+  const root = h('div', { class: 'ai' });
+  if (!aiConfig) {
+    loadAIConfig();
+    root.append(h('div', { class: 'empty' }, aiError ? 'Error: ' + aiError : 'Cargando configuración de IA...'));
+    return root;
+  }
+  const prov = aiProviderDef(aiConfig.provider) || aiConfig.providers[0];
+
+  const providerSelect = h('select', { onchange: onAIProviderChange });
+  for (const p of aiConfig.providers) {
+    const o = h('option', { value: p.id }, p.label);
+    if (p.id === aiConfig.provider) o.selected = true;
+    providerSelect.append(o);
+  }
+  const modelInput = h('input', { type: 'text', value: aiConfig.model || (prov && prov.model) || '', placeholder: (prov && prov.model) || 'modelo', spellcheck: 'false', autocomplete: 'off' });
+  const modelSelect = h('select', { style: 'display:none', onchange: () => { if (modelSelect.value) modelInput.value = modelSelect.value; } });
+  const baseInput = h('input', { type: 'text', value: aiConfig.baseUrl || (prov && prov.baseUrl) || '', placeholder: (prov && prov.baseUrl) || 'https://...', spellcheck: 'false', autocomplete: 'off' });
+  const keyInput = h('input', { type: 'password', value: '', placeholder: aiConfig.hasKey ? '•••••• (guardada)' : 'sk-...', spellcheck: 'false', autocomplete: 'off' });
+  const note = h('div', { class: 'ai-note ' + (aiConfig.hasKey ? 'ok' : '') }, aiConfigHasKeyText());
+
+  const configCard = h('div', { class: 'ai-card' },
+    h('h4', {}, h('i', { class: 'fa-solid fa-key' }), ' Configuración'),
+    h('div', { class: 'ai-field' }, h('label', {}, 'Proveedor'), providerSelect),
+    h('div', { class: 'ai-field' },
+      h('label', {}, 'Modelo ', h('button', { class: 'ai-link', type: 'button', onclick: () => discoverModels(modelSelect) }, 'Ver disponibles')),
+      modelInput, modelSelect),
+    h('div', { class: 'ai-field' }, h('label', {}, 'API key'), keyInput),
+    h('div', { class: 'ai-field' }, h('label', {}, 'URL base (opcional)'), baseInput),
+    h('div', { class: 'flex items-center gap-2' },
+      h('button', { class: 'btn primary', onclick: () => saveAIConfig(false) }, h('i', { class: 'fa-solid fa-floppy-disk' }), ' Guardar'),
+      aiConfig.hasKey ? h('button', { class: 'btn', onclick: () => saveAIConfig(true) }, h('i', { class: 'fa-solid fa-trash' }), ' Borrar clave') : null),
+    note);
+
+  const treeRoot = 'spaces/' + (overview ? overview.space : '');
+  const treeUl = h('ul');
+  aiLoadDir(treeRoot, treeUl).catch((e) => { treeUl.replaceChildren(h('li', { class: 'empty' }, 'Error: ' + e.message)); });
+  const countEl = h('span', { class: 'ai-count' }, aiSelected.size + ' seleccionado(s)');
+  const filesCard = h('div', { class: 'ai-card' },
+    h('h4', {}, h('i', { class: 'fa-solid fa-folder-tree' }), ' Documentos'),
+    h('div', { class: 'ai-toolbar' },
+      h('button', { class: 'btn', onclick: () => { aiTreeCache = {}; aiLoadDir(treeRoot, treeUl).catch(() => {}); } }, h('i', { class: 'fa-solid fa-rotate' }), ' Actualizar'),
+      h('button', { class: 'btn', onclick: () => { aiSelected.clear(); treeUl.querySelectorAll('input[type=checkbox]').forEach((c) => { c.checked = false; }); updateAISelection(); } }, h('i', { class: 'fa-solid fa-eraser' }), ' Limpiar'),
+      countEl),
+    h('div', { class: 'ai-tree' }, treeUl));
+
+  const promptArea = h('textarea', { placeholder: '¿Qué quieres analizar? Ej.: resume los riesgos y pendientes de estos documentos...', spellcheck: 'false' });
+  promptArea.value = aiPrompt;
+  promptArea.oninput = () => { aiPrompt = promptArea.value; };
+  const quick = h('div', { class: 'ai-quick' }, AI_QUICK.map(([label, text]) => h('button', { type: 'button', onclick: () => setAIPrompt(text) }, label)));
+  const runBtn = h('button', { class: 'btn primary', onclick: runAIAnalysis }, h('i', { class: 'fa-solid fa-wand-magic-sparkles' }), ' Analizar');
+  const stopBtn = h('button', { class: 'btn', style: 'display:none', onclick: stopAIAnalysis }, h('i', { class: 'fa-solid fa-stop' }), ' Detener');
+  const statusEl = h('span', { class: 'ai-status' }, 'Selecciona documentos, escribe una instrucción y pulsa Analizar.');
+  const output = h('div', { class: 'ai-output empty' }, 'La respuesta de la IA aparecerá aquí.');
+
+  aiRefs = { provider: providerSelect, model: modelInput, base: baseInput, key: keyInput, note, output, run: runBtn, stop: stopBtn, status: statusEl, count: countEl, prompt: promptArea };
+  if (aiOutput) renderAIOutput(aiOutput);
+  updateAIRunUI();
+
+  root.append(
+    h('div', { class: 'ai-side' }, configCard, filesCard),
+    h('div', { class: 'ai-main' },
+      h('div', { class: 'ai-prompt' }, promptArea, quick,
+        h('div', { class: 'ai-runbar' }, statusEl, h('span', { class: 'spacer' }), stopBtn, runBtn)),
+      output));
+  return root;
+}
+
 function renderTabs() {
   $('tabs').replaceChildren(...TABS.map(([k, label, icon]) => h('button', { class: k === tab ? 'on' : '', onclick: () => { tab = k; renderTabs(); renderView(); } },
     h('i', { class: 'fa-solid ' + icon }), ' ' + label)));
@@ -756,6 +1027,7 @@ function renderView() {
   const key = tab + '|' + selected;
   if (tab === 'architecture') { if (key === lastTabKey) return; lastTabKey = key; $('view').replaceChildren(renderArchitecture()); return; }
   if (tab === 'files') { if (key === lastTabKey) return; lastTabKey = key; treeRoot = 'spaces/' + overview.space; $('view').replaceChildren(renderFiles()); return; }
+  if (tab === 'ai') { if (key === lastTabKey) return; lastTabKey = key; $('view').replaceChildren(renderAI()); return; }
   lastTabKey = key;
   if (tab === 'activity') { $('view').replaceChildren(renderActivity()); return; }
   $('view').replaceChildren(tab === 'modules' ? renderModules() : renderPipeline());

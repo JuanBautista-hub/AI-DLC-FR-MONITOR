@@ -9,6 +9,7 @@ const files = require('./files');
 const store = require('./store');
 const mcp = require('./mcp');
 const approvals = require('./approvals');
+const ai = require('./ai');
 
 const STATIC_TYPES = {
   '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -115,6 +116,32 @@ async function handle(req, res) {
       try { id = decodeURIComponent(approvalMatch[1]); } catch { id = approvalMatch[1]; }
       const approval = store.resolveApproval(id, body.decision, body.comment, body.by || 'human');
       return approval ? send(res, 200, { ok: true, approval }) : send(res, 404, { error: 'aprobación no encontrada' });
+    }
+
+    // ---- Módulo de IA ----
+    if (p === '/api/ai/config' && req.method === 'GET') {
+      if (!sameOrigin(req)) return send(res, 403, { error: 'origen no permitido' });
+      return send(res, 200, { config: ai.publicConfig() });
+    }
+    if (p === '/api/ai/config' && req.method === 'POST') {
+      if (!canWrite(req)) return send(res, 403, { error: 'no autorizado' });
+      let body;
+      try { body = JSON.parse(await readBody(req, 64 * 1024)); } catch { return send(res, 400, { error: 'JSON inválido' }); }
+      try { return send(res, 200, { ok: true, config: ai.saveConfig(body || {}) }); }
+      catch (e) { return sendStatus(res, e); }
+    }
+    if (p === '/api/ai/models' && req.method === 'GET') {
+      if (!sameOrigin(req)) return send(res, 403, { error: 'origen no permitido' });
+      try { return send(res, 200, await ai.listModels()); }
+      catch (e) { return sendStatus(res, e); }
+    }
+    if (p === '/api/ai/analyze' && req.method === 'POST') {
+      if (!canWrite(req)) return send(res, 403, { error: 'no autorizado' });
+      let body;
+      try { body = JSON.parse(await readBody(req, 1024 * 1024)); } catch { return send(res, 400, { error: 'JSON inválido o demasiado grande' }); }
+      try { await ai.analyze(req, res, body || {}); }
+      catch (e) { if (!res.headersSent) sendStatus(res, e); }
+      return;
     }
 
     // ---- API AI-DLC ----

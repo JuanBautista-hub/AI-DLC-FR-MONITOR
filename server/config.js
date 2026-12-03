@@ -3,6 +3,7 @@
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const db = require('./db');
 
 const APP_DIR = path.join(__dirname, '..');
 const DEFAULT_PROJECT = path.join(APP_DIR, '..');
@@ -11,14 +12,29 @@ const STATE_FILE = path.join(APP_DIR, '.viewer-state.json');
 
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 
-function savedRoots() {
-  if (process.env.AIDLC_ROOT || process.env.PROJECT_ROOT || PROJECT_ARG) return null;
+// Importa una sola vez el estado antiguo en archivo plano a la base de datos.
+let legacyStateMigrated = false;
+function migrateLegacyState() {
+  if (legacyStateMigrated) return null;
+  legacyStateMigrated = true;
   try {
-    const saved = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
-    if (saved && saved.root && saved.projectRoot && isDir(saved.root) && isDir(saved.projectRoot)) {
-      return { root: saved.root, projectRoot: saved.projectRoot };
+    const saved = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8').replace(/^\uFEFF/, ''));
+    if (saved && saved.root && saved.projectRoot) {
+      db.setJSON('project.state', saved);
+      try { fs.renameSync(STATE_FILE, STATE_FILE + '.imported'); } catch { /* ignore */ }
+      return saved;
     }
   } catch { /* sin estado guardado */ }
+  return null;
+}
+
+function savedRoots() {
+  if (process.env.AIDLC_ROOT || process.env.PROJECT_ROOT || PROJECT_ARG) return null;
+  let saved = db.getJSON('project.state', null);
+  if (!saved) saved = migrateLegacyState();
+  if (saved && saved.root && saved.projectRoot && isDir(saved.root) && isDir(saved.projectRoot)) {
+    return { root: saved.root, projectRoot: saved.projectRoot };
+  }
   return null;
 }
 

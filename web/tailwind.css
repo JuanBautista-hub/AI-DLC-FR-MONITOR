@@ -453,6 +453,59 @@ body {
   #tabs button i { @apply mr-1.5; }
   .brand .logo i { @apply text-[14px]; }
   .btn i, #appr i { @apply text-[12px]; }
+
+  /* ---------- Módulo de IA ---------- */
+  .ai { @apply grid gap-4 items-start; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); }
+  .ai-side { @apply min-w-0; }
+  .ai-card { @apply bg-panel border border-border rounded-xl p-3.5 mb-3 shadow-sm; }
+  .ai-card h4 { @apply m-0 mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-dim; }
+  .ai-field { @apply mb-2; }
+  .ai-field label { @apply block mb-1 text-[11px] font-medium text-dim; }
+  .ai-field input, .ai-field select {
+    @apply w-full px-2.5 py-1.5 rounded-lg border border-border bg-panel-2 text-ink text-[13px];
+    font: inherit;
+  }
+  .ai-note { @apply mt-1.5 text-[11px] text-dim; }
+  .ai-note.ok { @apply text-green; }
+  .ai-note.err { @apply text-red; }
+  .ai-link {
+    @apply ml-1 inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-medium text-brand bg-brand-soft border border-transparent cursor-pointer;
+    font: inherit;
+  }
+  .ai-link:hover { @apply border-brand; }
+  .ai-toolbar { @apply flex items-center gap-2 flex-wrap; }
+  .ai-count { @apply ml-auto text-[11px] text-dim; }
+  .ai-tree { @apply mt-2 max-h-[42vh] overflow-auto rounded-lg border border-border bg-panel-2 p-1.5; }
+  .ai-tree ul { @apply list-none m-0 pl-3.5; }
+  .ai-tree > ul { @apply pl-0; }
+  .ai-tree li { @apply m-0; }
+  .ai-row { @apply flex items-center gap-1.5 px-1.5 py-1 rounded-md text-[12.5px] cursor-pointer select-none; }
+  .ai-row:hover { @apply bg-panel; }
+  .ai-row.d { @apply font-semibold; }
+  .ai-row .ai-caret { @apply w-2.5 text-[10px] text-dim transition-transform duration-150; }
+  .ai-row.open .ai-caret { transform: rotate(90deg); }
+  .ai-row .ai-ic { @apply w-4 text-center text-[12px] shrink-0; }
+  .ai-row span { @apply break-all; }
+  .ai-row input[type=checkbox] { accent-color: var(--color-brand); }
+  .ai-main { @apply flex flex-col gap-3 min-w-0; }
+  .ai-prompt { @apply bg-panel border border-border rounded-xl p-3 shadow-sm; }
+  .ai-prompt textarea {
+    @apply w-full min-h-[90px] resize-y rounded-lg border border-border bg-panel-2 text-ink p-2.5 text-[13px];
+    font: inherit;
+  }
+  .ai-quick { @apply flex flex-wrap gap-1.5 mt-2; }
+  .ai-quick button { @apply text-[11px] px-2 py-1 rounded-full border border-border bg-panel-2 text-dim cursor-pointer; font: inherit; }
+  .ai-quick button:hover { @apply text-brand bg-brand-soft; }
+  .ai-runbar { @apply flex items-center gap-2 mt-2.5 flex-wrap; }
+  .ai-runbar .spacer { @apply flex-1; }
+  .ai-status { @apply text-[11px] text-dim; }
+  .ai-status.busy { @apply text-yellow; }
+  .ai-output { @apply bg-panel border border-border rounded-xl p-4 min-h-[240px] overflow-auto; }
+  .ai-output.empty { @apply text-dim text-[13px]; }
+  @media (max-width: 900px) {
+    .ai { grid-template-columns: 1fr; }
+    .ai-tree { max-height: 34vh; }
+  }
 }
 
 /* ---------- Markdown / contenido enriquecido ---------- */
