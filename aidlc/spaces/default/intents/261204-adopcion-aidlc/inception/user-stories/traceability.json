@@ -1,0 +1,51 @@
+{
+  "stage": "user-stories",
+  "upstream_ids": [
+    "FR1.1",
+    "FR1.2",
+    "FR1.3",
+    "FR2.1",
+    "FR2.2",
+    "FR2.3",
+    "FR3.1",
+    "FR3.2",
+    "FR3.3",
+    "FR3.4",
+    "FR4.1",
+    "FR4.2",
+    "FR5.1",
+    "FR5.2",
+    "FR6.1",
+    "NFR1",
+    "NFR2",
+    "NFR3",
+    "NFR4",
+    "NFR5"
+  ],
+  "coverage": [
+    { "id": "FR1.1", "status": "N/A", "target": "requisito de proceso (GitHub Flow), no una vista del visor" },
+    { "id": "FR1.2", "status": "N/A", "target": "requisito de proceso (etapas y gates), no una vista del visor" },
+    { "id": "FR1.3", "status": "N/A", "target": "requisito de proceso (artefactos y auditoría), no una vista del visor" },
+    { "id": "FR2.1", "status": "OK", "target": "US1.1, US2.1, US3.1" },
+    { "id": "FR2.2", "status": "Deferred", "target": "code-generation" },
+    { "id": "FR2.3", "status": "Deferred", "target": "build-and-test" },
+    { "id": "FR3.1", "status": "Deferred", "target": "ci-pipeline" },
+    { "id": "FR3.2", "status": "Deferred", "target": "ci-pipeline" },
+    { "id": "FR3.3", "status": "Deferred", "target": "ci-pipeline" },
+    { "id": "FR3.4", "status": "Deferred", "target": "ci-pipeline" },
+    { "id": "FR4.1", "status": "Deferred", "target": "code-generation" },
+    { "id": "FR4.2", "status": "Deferred", "target": "code-generation" },
+    { "id": "FR5.1", "status": "OK", "target": "US1.1, US1.2, US2.1, US2.2, US3.1, US3.2" },
+    { "id": "FR5.2", "status": "N/A", "target": "capacidad existente del visor (terminal y MCP); sin delta en este cambio" },
+    { "id": "FR6.1", "status": "N/A", "target": "métrica de proceso (lead time); no es una vista del visor" },
+    { "id": "NFR1", "status": "Deferred", "target": "ci-pipeline" },
+    { "id": "NFR2", "status": "N/A", "target": "métrica de proceso (lead time); no es una vista del visor" },
+    { "id": "NFR3", "status": "Deferred", "target": "ci-pipeline" },
+    { "id": "NFR4", "status": "N/A", "target": "restricción de despliegue local-first; no es una historia" },
+    { "id": "NFR5", "status": "N/A", "target": "convención de estilo, verificada en CI; no es una historia" }
+  ],
+  "reverse": [
+    { "id": "US4.1", "status": "N/A", "target": "historia Should (feed de actividad) sin requisito FR/NFR específico; extiende la observabilidad del visor" },
+    { "id": "US5.1", "status": "N/A", "target": "historia Could (toasts) sin requisito FR/NFR específico; extra de UX" }
+  ]
+}
