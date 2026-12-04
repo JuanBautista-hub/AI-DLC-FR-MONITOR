@@ -5,6 +5,7 @@ const { config } = require('./config');
 const { isDir } = require('./lib/fs-utils');
 const { handle } = require('./routes');
 const watcher = require('./watcher');
+const agent = require('./agent');
 
 function createServer() {
   return http.createServer((req, res) => { handle(req, res); });
@@ -23,7 +24,7 @@ function start() {
     }
     watcher.start();
   });
-  server.on('close', () => watcher.stop());
+  server.on('close', () => { watcher.stop(); agent.shutdown(); });
   return server;
 }
 

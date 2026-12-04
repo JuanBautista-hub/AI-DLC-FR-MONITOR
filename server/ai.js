@@ -16,6 +16,7 @@ const PROVIDERS = {
   gemini: { label: 'Google Gemini', style: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-flash-latest', models: ['gemini-flash-latest', 'gemini-3.8-flash'] },
   anthropic: { label: 'Anthropic (Claude)', style: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-3-5-sonnet-latest', models: ['claude-3-5-sonnet-latest', 'claude-3-5-haiku-latest'] },
   deepseek: { label: 'DeepSeek', style: 'openai', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', models: ['deepseek-chat', 'deepseek-reasoner'] },
+  minimax: { label: 'MiniMax', style: 'openai', baseUrl: 'https://api.minimax.io/v1', model: 'MiniMax-M4', models: ['MiniMax-M4', 'MiniMax-M3.1-Flash', 'MiniMax-M3'] },
   groq: { label: 'Groq', style: 'openai', baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', models: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'] },
   openrouter: { label: 'OpenRouter', style: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini', models: ['openai/gpt-4o-mini', 'anthropic/claude-3.5-sonnet'] },
   ollama: { label: 'Ollama (local)', style: 'openai', baseUrl: 'http://127.0.0.1:11434/v1', model: 'llama3.1', models: ['llama3.1', 'qwen2.5'], needsKey: false },
@@ -233,8 +234,11 @@ function providerError(status, text, label) {
       : `${name}: la API key no es válida o no tiene permisos (HTTP ${status}). Vuelve a guardarla en la pestaña IA.`);
   }
   if (status === 402) {
-    return new Error(`${label || 'Proveedor'}: la API no tiene créditos o facturación activa (HTTP 402). ` +
-      'La suscripción de la app Gemini no cubre la API: añade créditos de prepago o facturación en Google AI Studio / Google Cloud para el proyecto de la API key.');
+    const name = label || 'Proveedor';
+    const hint = /gemini|google/i.test(name)
+      ? 'La suscripción de la app Gemini no cubre la API: añade créditos de prepago o facturación en Google AI Studio / Google Cloud para el proyecto de la API key.'
+      : `Recarga saldo o activa la facturación en el panel de ${name} para la cuenta de la API key.`;
+    return new Error(`${name}: la API no tiene créditos o facturación activa (HTTP 402). ${hint}`);
   }
   if (status === 403) return new Error(`${label || 'Proveedor'}: acceso denegado (HTTP 403). Revisa la clave y los permisos del modelo.`);
   if (status === 429) return new Error(`${label || 'Proveedor'}: límite de peticiones alcanzado (HTTP 429). Espera un momento y vuelve a intentar.`);

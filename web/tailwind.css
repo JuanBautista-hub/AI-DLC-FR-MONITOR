@@ -230,7 +230,7 @@ body {
   .step.sel { outline: 2px solid var(--color-brand); outline-offset: 1px; }
 
   /* ---------- Timeline (Inception / Construction / Operation) ---------- */
-  .timeline { @apply grid grid-cols-1 gap-4 items-start lg:grid-cols-3; }
+  .timeline { @apply flex flex-col gap-4; }
   .phase { @apply bg-panel border border-border rounded-xl p-4 shadow-sm; }
   .phase.is-active { border-color: color-mix(in srgb, var(--color-brand) 50%, var(--color-border)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-brand) 18%, transparent); }
   .phase.is-active .phase-ic { @apply bg-brand text-white; }
@@ -242,13 +242,48 @@ body {
   .phase.all-skipped { @apply opacity-80; }
   .phase.all-skipped .phase-ic { @apply bg-panel-2 text-dim; }
   .phase-ic { @apply w-10 h-10 rounded-xl grid place-items-center bg-brand-soft text-brand text-[16px] shrink-0; }
-  .phase-name { @apply text-[13px] font-semibold uppercase tracking-widest text-ink; }
+  .phase-name { @apply text-[14px] font-semibold text-ink; }
+  .phase-en { @apply ml-2 text-[11px] font-normal text-dim; }
   .phase-meta { @apply text-[11px] text-dim mt-0.5; }
   .phase-badge { @apply ml-auto text-[10px] font-semibold px-2 py-0.5 rounded-full border border-border text-dim bg-panel-2 shrink-0; }
   .phase-badge.active { @apply text-yellow bg-yellow-soft; border-color: color-mix(in srgb, var(--color-yellow) 45%, var(--color-border)); }
   .phase-badge.done { @apply text-green bg-green-soft; border-color: color-mix(in srgb, var(--color-green) 45%, var(--color-border)); }
   .phase-badge.skipped { @apply text-dim bg-panel-2; border-color: var(--color-border); }
   .phase-body { @apply flex flex-col; }
+
+  /* Tarjetas de etapas (español + inglés) en filas */
+  .stage-cards { @apply flex flex-col gap-1.5; }
+  .stcard {
+    @apply flex items-center gap-2.5 px-3 py-2 rounded-lg border border-border cursor-pointer transition-colors duration-150 min-w-0 overflow-hidden;
+    background: color-mix(in srgb, var(--color-panel-2) 55%, transparent);
+  }
+  .stcard:hover { @apply bg-panel-2; }
+  .stcard.sel { outline: 2px solid var(--color-brand); outline-offset: 1px; }
+  .stcard.is-live { border-color: color-mix(in srgb, var(--color-yellow) 50%, var(--color-border)); }
+  .stcard-ic { @apply w-7 h-7 rounded-md grid place-items-center bg-panel text-dim shrink-0 text-[11px] border border-border; }
+  .stcard-ic.is-live { animation: pulse 1.4s ease-in-out infinite; }
+  .stcard-main { @apply flex-1 min-w-0 flex flex-col gap-0.5; }
+  .stcard-names { @apply flex items-baseline gap-2 min-w-0; }
+  .stcard-es { @apply text-[12px] font-semibold text-ink leading-tight whitespace-nowrap overflow-hidden text-ellipsis; }
+  .stcard-en { @apply text-[10px] text-dim leading-tight whitespace-nowrap overflow-hidden text-ellipsis shrink-0; }
+  .stcard-badge { @apply text-[8px] font-semibold px-1.5 py-0.5 rounded-full border border-border text-dim bg-panel shrink-0 uppercase tracking-wide leading-tight whitespace-nowrap; }
+  .stcard-badge.completed { @apply text-green bg-green-soft; border-color: color-mix(in srgb, var(--color-green) 45%, var(--color-border)); }
+  .stcard-badge.running { @apply text-yellow bg-yellow-soft; border-color: color-mix(in srgb, var(--color-yellow) 45%, var(--color-border)); }
+  .stcard-badge.awaiting, .stcard-badge.revising { @apply text-orange bg-orange-soft; border-color: color-mix(in srgb, var(--color-orange) 45%, var(--color-border)); }
+  .stcard-badge.skipped { @apply opacity-70; }
+  .stcard-badge.is-live { @apply bg-yellow-soft; border-color: color-mix(in srgb, var(--color-yellow) 45%, var(--color-border)); }
+  .stcard-desc { @apply text-[10px] text-dim leading-snug m-0 whitespace-nowrap overflow-hidden text-ellipsis; }
+  .stcard-desc.en { @apply italic opacity-80; }
+  .stcard-side { @apply flex items-center gap-2 shrink-0 min-w-0; }
+  .stcard-side code { @apply text-[9px] text-dim bg-panel px-1.5 py-0.5 rounded border border-border whitespace-nowrap overflow-hidden text-ellipsis; max-width: 130px; }
+  .stcard-meta { @apply text-[9px] text-dim whitespace-nowrap shrink-0; }
+  .stcard.st-completed .stcard-ic { @apply text-green bg-green-soft border-transparent; }
+  .stcard.st-running .stcard-ic { @apply text-yellow bg-yellow-soft border-transparent; }
+  .stcard.st-awaiting .stcard-ic, .stcard.st-revising .stcard-ic { @apply text-orange bg-orange-soft border-transparent; }
+  .stcard.st-skipped { @apply opacity-60; }
+  .stcard.st-skipped .stcard-es { @apply text-dim line-through; }
+  .stcard.st-declared .stcard-es { @apply text-dim; }
+
   .tstep { @apply flex gap-3 px-2 rounded-lg cursor-pointer transition-colors; }
   .tstep:hover { @apply bg-panel-2; }
   .tstep.sel { @apply bg-brand-soft; }
@@ -506,6 +541,41 @@ body {
     .ai { grid-template-columns: 1fr; }
     .ai-tree { max-height: 34vh; }
   }
+
+  /* ---------- Terminal de agente (PTY) ---------- */
+  .term { @apply flex flex-col gap-2 min-w-0; height: 100%; min-height: 340px; }
+  .term-bar { @apply flex items-center gap-2 flex-wrap bg-panel border border-border rounded-xl px-3 py-2; }
+  .term-bar .spacer { @apply flex-1; }
+  .term-cmd {
+    @apply min-w-[150px] flex-1 max-w-[300px] px-2.5 py-1.5 rounded-lg border border-border bg-panel-2 text-ink text-[13px];
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .term-status { @apply text-[11px] text-dim; }
+  .term-status.on { @apply text-green; }
+  .term-status.err { @apply text-red; }
+  .term-cwd {
+    @apply text-[11px] text-dim truncate max-w-[40%];
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .term-mount { @apply flex-1 min-h-0 rounded-xl border border-border overflow-hidden bg-panel; }
+  .term-mount .xterm { height: 100%; padding: 6px; }
+  .term-mount .xterm-viewport { overflow-y: auto !important; }
+  .term-help { @apply text-[11px] text-dim; }
+  .term-help code {
+    @apply px-1 py-0.5 rounded bg-panel-2 border border-border;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .term-files { @apply flex items-center gap-1.5 flex-wrap bg-panel border border-border rounded-xl px-3 py-1.5; }
+  .term-files-label { @apply text-[11px] text-dim mr-0.5 whitespace-nowrap; }
+  .term-file-item { @apply inline-flex items-stretch rounded-full border border-border bg-panel-2 overflow-hidden max-w-[320px]; }
+  .term-file-open {
+    @apply inline-flex items-center gap-1 px-2.5 py-1 text-[11px] text-ink bg-transparent border-0 cursor-pointer truncate;
+    font: inherit; min-width: 0;
+  }
+  .term-file-open:hover { @apply text-brand bg-brand-soft; }
+  .term-file-ai { @apply inline-flex items-center px-2 py-1 text-[11px] text-dim bg-transparent border-0 border-l border-border cursor-pointer;
+    font: inherit; }
+  .term-file-ai:hover { @apply text-brand bg-brand-soft; }
 }
 
 /* ---------- Markdown / contenido enriquecido ---------- */

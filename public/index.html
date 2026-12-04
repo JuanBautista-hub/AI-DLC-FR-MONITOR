@@ -15,6 +15,7 @@
 </script>
 <link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css">
 <link rel="stylesheet" href="/tailwind.css">
+<link rel="stylesheet" href="/vendor/xterm/xterm.css">
 </head>
 <body>
 <header>
@@ -89,6 +90,8 @@
       <button id="mcancel" style="display:none"><i class="fa-solid fa-ban"></i> Cancelar</button> <button id="mclose"><i class="fa-solid fa-xmark"></i> Cerrar</button></span></div>
   <div id="mbody" class="view"></div><textarea id="medtxt" spellcheck="false" style="display:none"></textarea></div></div>
 
+<script src="/vendor/xterm/xterm.js"></script>
+<script src="/vendor/xterm/addon-fit.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 function h(tag, attrs, ...kids) {
@@ -109,6 +112,8 @@ const TABS = [
   ['architecture', 'Arquitectura', 'fa-sitemap'],
   ['files', 'Archivos', 'fa-folder-tree'],
   ['ai', 'IA', 'fa-wand-magic-sparkles'],
+  ['terminal', 'Terminal', 'fa-terminal'],
+  ['config', 'Configuración API', 'fa-key'],
 ];
 let selected = null, tab = 'pipeline', detail = null, overview = null, treeRoot = null, intentFilter = '';
 const treeCache = {};
@@ -347,18 +352,95 @@ const PHASE_ICON = {
   construction: 'fa-hammer', operation: 'fa-rocket',
 };
 
-function stepEl(s, phase, isLast) {
+const PHASE_I18N = {
+  initialization: { en: 'Initialization', es: 'Inicialización' },
+  ideation: { en: 'Ideation', es: 'Ideación' },
+  inception: { en: 'Inception', es: 'Incepción' },
+  construction: { en: 'Construction', es: 'Construcción' },
+  operation: { en: 'Operation', es: 'Operación' },
+};
+
+// Nombre y descripción de cada etapa en español e inglés (según su definición).
+const STAGE_I18N = {
+  // Inicialización
+  'workspace-scaffold': { en: 'Workspace Scaffold', es: 'Andamiaje del espacio', den: 'Creates the intent record and required phase folders.', des: 'Crea el registro del intent y las carpetas de fase necesarias.' },
+  'workspace-detection': { en: 'Workspace Detection', es: 'Detección del espacio', den: 'Scans and classifies the workspace.', des: 'Analiza y clasifica el espacio de trabajo.' },
+  'state-init': { en: 'State Initialization', es: 'Inicialización del estado', den: 'Creates the full state file and determines routing.', des: 'Crea el archivo de estado completo y define el enrutamiento.' },
+  // Ideación
+  'intent-capture': { en: 'Intent Capture & Framing', es: 'Captura y encuadre del intent', den: "Establishes the initiative's foundation.", des: 'Establece la base de la iniciativa.' },
+  'market-research': { en: 'Market Research & Competitive Analysis', es: 'Investigación de mercado y análisis competitivo', den: 'Analyzes external positioning and build-vs-buy decisions.', des: 'Analiza el posicionamiento externo y las decisiones de compra vs. construir.' },
+  feasibility: { en: 'Feasibility & Constraint Analysis', es: 'Análisis de viabilidad y restricciones', den: 'Assesses integration constraints and technical risk.', des: 'Evalúa las restricciones de integración y el riesgo técnico.' },
+  'scope-definition': { en: 'Scope Definition & Prioritization', es: 'Definición y priorización del alcance', den: 'Defines the scope boundary and prioritized backlog.', des: 'Define el límite del alcance y el backlog priorizado.' },
+  'team-formation': { en: 'Team Formation & Mob Planning', es: 'Formación de equipo y planificación mob', den: 'Defines team composition and capacity.', des: 'Define la composición y capacidad del equipo.' },
+  'rough-mockups': { en: 'Rough Mockups & Concept Visualization', es: 'Bocetos y visualización de concepto', den: 'Produces UI mockups or system interaction diagrams.', des: 'Produce bocetos de UI o diagramas de interacción del sistema.' },
+  'approval-handoff': { en: 'Initiative Approval & Handoff', es: 'Aprobación y entrega de la iniciativa', den: 'Compiles Ideation artifacts into an initiative brief for approval.', des: 'Compila los artefactos de Ideación en un resumen para aprobación.' },
+  // Incepción
+  'reverse-engineering': { en: 'Reverse Engineering', es: 'Ingeniería inversa', den: 'Analyzes an existing brownfield project.', des: 'Analiza un proyecto existente (brownfield).' },
+  'practices-discovery': { en: 'Practices Discovery', es: 'Descubrimiento de prácticas', den: 'Discovers practices and conventions from evidence.', des: 'Descubre las prácticas y convenciones a partir de la evidencia.' },
+  'requirements-analysis': { en: 'Requirements Analysis', es: 'Análisis de requisitos', den: 'Analyzes requirements, depth scaled to complexity.', des: 'Analiza los requisitos con profundidad según la complejidad.' },
+  'user-stories': { en: 'User Stories', es: 'Historias de usuario', den: 'Writes stories for personas and business logic.', des: 'Redacta historias para personas y lógica de negocio.' },
+  'refined-mockups': { en: 'Refined Mockups & UX Design', es: 'Bocetos refinados y diseño UX', den: 'Refines the UI or interaction diagrams.', des: 'Refina la UI o los diagramas de interacción.' },
+  'domain-design': { en: 'Domain Design', es: 'Diseño de dominio', den: 'Designs new components and logical building blocks.', des: 'Diseña componentes y bloques lógicos nuevos.' },
+  'units-generation': { en: 'Units Generation', es: 'Generación de unidades', den: 'Produces the dependency DAG between units.', des: 'Genera el DAG de dependencias entre unidades.' },
+  'contract-design': { en: 'Contract Design', es: 'Diseño de contratos', den: 'Defines inter-unit contracts and public APIs.', des: 'Define contratos entre unidades y APIs públicas.' },
+  'delivery-planning': { en: 'Delivery Planning', es: 'Planificación de entrega', den: 'Produces the detailed Construction and Operation plan.', des: 'Produce el plan detallado de construcción y operación.' },
+  // Construcción
+  'functional-design': { en: 'Functional Design', es: 'Diseño funcional', den: 'Designs data models, rules and business logic.', des: 'Diseña modelos de datos, reglas y lógica de negocio.' },
+  'nfr-requirements': { en: 'NFR Requirements', es: 'Requisitos no funcionales', den: 'Defines performance, security and scalability requirements.', des: 'Define requisitos de rendimiento, seguridad y escalabilidad.' },
+  'nfr-design': { en: 'NFR Design', es: 'Diseño no funcional', den: 'Designs the patterns that meet the NFRs.', des: 'Diseña los patrones que cumplen los NFR.' },
+  'infrastructure-design': { en: 'Infrastructure Design', es: 'Diseño de infraestructura', den: 'Maps services and deployment architecture.', des: 'Mapea los servicios y la arquitectura de despliegue.' },
+  'code-generation': { en: 'Code Generation', es: 'Generación de código', den: 'Implements the code for each unit.', des: 'Implementa el código de cada unidad.' },
+  'build-and-test': { en: 'Build and Test', es: 'Compilación y pruebas', den: 'Builds and runs the project tests.', des: 'Compila y ejecuta las pruebas del proyecto.' },
+  'ci-pipeline': { en: 'CI Pipeline', es: 'Pipeline de integración continua', den: 'Creates or adjusts the CI pipeline.', des: 'Crea o ajusta el pipeline de integración continua.' },
+  // Operación
+  'deployment-pipeline': { en: 'Deployment Pipeline Configuration', es: 'Configuración del pipeline de despliegue', den: 'Creates or adjusts the CD pipeline.', des: 'Crea o ajusta el pipeline de despliegue continuo.' },
+  'environment-provisioning': { en: 'Environment Provisioning', es: 'Aprovisionamiento de entornos', den: 'Provisions or validates the environments.', des: 'Aprovisiona o valida los entornos.' },
+  'deployment-execution': { en: 'Deployment Execution', es: 'Ejecución del despliegue', den: 'Executes the deployment once pipeline and environment are ready.', des: 'Ejecuta el despliegue cuando el pipeline y el entorno están listos.' },
+  'observability-setup': { en: 'Observability Setup', es: 'Configuración de observabilidad', den: 'Configures monitoring, dashboards, alarms and tracing.', des: 'Configura monitoreo, tableros, alarmas y trazas.' },
+  'incident-response': { en: 'Incident Response & Runbook Generation', es: 'Respuesta a incidentes y runbooks', den: 'Generates runbooks and incident procedures.', des: 'Genera runbooks y procedimientos de incidentes.' },
+  'performance-validation': { en: 'Performance Validation & Load Testing', es: 'Validación de rendimiento y pruebas de carga', den: 'Validates NFR targets under load.', des: 'Valida los objetivos NFR bajo carga.' },
+  'feedback-optimization': { en: 'Continuous Feedback & Optimization', es: 'Retroalimentación y optimización continua', den: 'Continuously monitors and optimizes operation.', des: 'Monitorea y optimiza la operación de forma continua.' },
+};
+
+const STATUS_I18N = {
+  completed: { en: 'Completed', es: 'Completada' },
+  running: { en: 'Running', es: 'En curso' },
+  awaiting: { en: 'Awaiting approval', es: 'Esperando aprobación' },
+  revising: { en: 'Revising', es: 'En revisión' },
+  skipped: { en: 'Skipped', es: 'Omitida' },
+  pending: { en: 'Pending', es: 'Pendiente' },
+  declared: { en: 'Declared', es: 'Declarada' },
+};
+
+function stageInfo(name) {
+  return STAGE_I18N[name] || { en: name, es: name, den: '', des: '' };
+}
+
+function stageCard(s, phase) {
   const on = sel && sel.phase === phase && sel.name === s.name;
+  const info = stageInfo(s.name);
+  const status = s.live ? 'running' : s.status;
+  const stLabel = STATUS_I18N[status] || STATUS_I18N.pending;
   const icon = STATUS_ICON[s.status] || STATUS_ICON.pending;
   const meta = s.live ? ('En vivo' + (s.liveUnit ? ' · ' + s.liveUnit : ''))
-    : (s.status === 'declared' ? 'declarado en el estado' : s.status);
-  return h('div', { class: 'tstep st-' + s.status + (on ? ' sel' : ''), title: meta + ' · clic para ver detalle', onclick: () => selectStage(phase, s.name) },
-    h('div', { class: 'rail' },
-      h('span', { class: 'marker' }, h('i', { class: icon })),
-      isLast ? null : h('span', { class: 'line' })),
-    h('div', { class: 'tcontent' },
-      h('div', { class: 'name' }, s.name, s.live ? h('span', { class: 'live-tag' }, 'en vivo') : null),
-      h('div', { class: 'meta' }, meta)));
+    : (s.status === 'declared' ? 'declarado en el estado' : '');
+  const badgeText = s.live ? 'En vivo' : stLabel.es;
+  return h('div', {
+    class: 'stcard st-' + s.status + (on ? ' sel' : '') + (s.live ? ' is-live' : ''),
+    title: info.es + ' · ' + info.en + ' · clic para ver detalle',
+    onclick: () => selectStage(phase, s.name),
+  },
+    h('span', { class: 'stcard-ic' + (s.live ? ' is-live' : '') }, h('i', { class: 'fa-solid ' + icon })),
+    h('div', { class: 'stcard-main' },
+      h('div', { class: 'stcard-names' },
+        h('span', { class: 'stcard-es' }, info.es),
+        h('span', { class: 'stcard-en' }, info.en)),
+      info.des ? h('p', { class: 'stcard-desc', title: info.des }, info.des) : null,
+      info.den ? h('p', { class: 'stcard-desc en', title: info.den }, info.den) : null),
+    h('div', { class: 'stcard-side' },
+      h('span', { class: 'stcard-badge ' + status + (s.live ? ' is-live' : ''), title: stLabel.en }, badgeText),
+      h('code', { title: s.name }, s.name),
+      meta ? h('span', { class: 'stcard-meta' }, meta) : null));
 }
 
 function selectStage(phase, name) {
@@ -461,16 +543,17 @@ function renderPipeline() {
     const hasLive = !!(detail.live && detail.live.stage && steps.some((s) => s.name === detail.live.stage));
     const badge = allSkipped ? 'skipped' : isActive ? 'active' : (/complete|done/i.test(state) || (total && done === total)) ? 'done' : '';
     const badgeText = allSkipped ? 'omitida' : (total ? done + '/' + total : '—');
+    const names = PHASE_I18N[p] || { en: p, es: p };
     const section = h('section', { class: 'phase' + (isActive ? ' is-active' : '') + (allSkipped ? ' all-skipped collapsed' : '') },
       h('div', { class: 'phase-head', title: 'Plegar/expandir fase', onclick: () => section.classList.toggle('collapsed') },
         h('span', { class: 'phase-ic' }, h('i', { class: 'fa-solid ' + (PHASE_ICON[p] || 'fa-circle') })),
         h('div', { class: 'min-w-0' },
-          h('div', { class: 'phase-name' }, p, hasLive ? h('span', { class: 'live-tag' }, 'en vivo') : null),
+          h('div', { class: 'phase-name' }, names.es, h('span', { class: 'phase-en' }, names.en), hasLive ? h('span', { class: 'live-tag' }, 'en vivo') : null),
           h('div', { class: 'phase-meta' }, allSkipped ? 'Todas las etapas omitidas' : (state || 'Sin estado'))),
         h('span', { class: 'phase-badge ' + badge }, badgeText),
         h('i', { class: 'phase-caret fa-solid fa-chevron-down' })),
       h('div', { class: 'phase-body' },
-        steps.length ? steps.map((s, i) => stepEl(s, p, i === steps.length - 1)) : h('div', { class: 'empty py-2' }, 'Sin etapas')));
+        steps.length ? h('div', { class: 'stage-cards' }, steps.map((s) => stageCard(s, p))) : h('div', { class: 'empty py-2' }, 'Sin etapas')));
     v.append(section);
   }
   return v;
@@ -737,7 +820,7 @@ const aiSelected = new Set();
 let aiPrompt = '', aiOutput = '', aiBusy = false, aiError = '', aiAbort = null;
 let aiTreeCache = {};
 const aiOpenDirs = new Set();
-let aiRefs = null;
+let aiRefs = null, aiCfgRefs = null;
 
 const AI_QUICK = [
   ['Resumen', 'Resume los documentos seleccionados destacando objetivos, decisiones y estado actual.'],
@@ -756,7 +839,7 @@ async function loadAIConfig(force) {
   try {
     const d = await api('/api/ai/config');
     aiConfig = d.config;
-    if (tab === 'ai') { lastTabKey = ''; renderView(); }
+    if (tab === 'ai' || tab === 'config') { lastTabKey = ''; renderView(); }
   } catch (e) { aiError = e.message; }
   finally { aiConfigLoading = false; }
   return aiConfig;
@@ -794,7 +877,9 @@ function aiTreeItem(rel, it, ul) {
   const cb = h('input', { type: 'checkbox' });
   cb.checked = aiSelected.has(childRel);
   cb.onchange = () => { if (cb.checked) aiSelected.add(childRel); else aiSelected.delete(childRel); updateAISelection(); };
-  ul.append(h('li', {}, h('label', { class: 'ai-row' }, cb, h('i', { class: 'ai-ic ' + fileIcon(it.name) }), h('span', {}, it.name))));
+  const name = h('span', { class: 'ai-name', title: 'Ver documento', style: 'cursor:pointer;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-flex;align-items:center;gap:6px', onclick: () => openFile(childRel) },
+    h('i', { class: 'ai-ic ' + fileIcon(it.name) }), it.name);
+  ul.append(h('li', {}, h('div', { class: 'ai-row' }, cb, name)));
 }
 
 async function aiLoadDir(rel, ul) {
@@ -823,34 +908,35 @@ function updateAIRunUI() {
 }
 
 async function saveAIConfig(clearKey) {
-  if (!aiRefs) return;
+  if (!aiCfgRefs) return;
   try {
     const r = await fetch('/api/ai/config', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Viewer-Token': (overview && overview.token) || '' },
       body: JSON.stringify({
-        provider: aiRefs.provider.value, model: aiRefs.model.value.trim(), baseUrl: aiRefs.base.value.trim(),
-        apiKey: aiRefs.key.value, clearKey: !!clearKey,
+        provider: aiCfgRefs.provider.value, model: aiCfgRefs.model.value.trim(), baseUrl: aiCfgRefs.base.value.trim(),
+        apiKey: aiCfgRefs.key.value, clearKey: !!clearKey,
       }),
     });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || 'HTTP ' + r.status);
-    aiConfig = d.config; aiRefs.key.value = '';
-    aiRefs.note.textContent = aiConfigHasKeyText();
-    aiRefs.note.className = 'ai-note ' + (aiConfig.hasKey ? 'ok' : '');
+    aiConfig = d.config; aiCfgRefs.key.value = '';
+    aiCfgRefs.note.textContent = aiConfigHasKeyText();
+    aiCfgRefs.note.className = 'ai-note ' + (aiConfig.hasKey ? 'ok' : '');
     showToast({ message: clearKey ? 'Clave de IA eliminada' : 'Configuración de IA guardada' });
   } catch (e) {
-    aiRefs.note.textContent = 'Error: ' + e.message;
-    aiRefs.note.className = 'ai-note err';
+    aiCfgRefs.note.textContent = 'Error: ' + e.message;
+    aiCfgRefs.note.className = 'ai-note err';
   }
 }
 
 function onAIProviderChange() {
-  const p = aiProviderDef(aiRefs.provider.value);
+  if (!aiCfgRefs) return;
+  const p = aiProviderDef(aiCfgRefs.provider.value);
   if (!p) return;
-  aiRefs.model.value = p.model || '';
-  aiRefs.base.value = p.baseUrl || '';
-  aiRefs.note.textContent = 'Pulsa «Guardar» para aplicar este proveedor.';
-  aiRefs.note.className = 'ai-note';
+  aiCfgRefs.model.value = p.model || '';
+  aiCfgRefs.base.value = p.baseUrl || '';
+  aiCfgRefs.note.textContent = 'Pulsa «Guardar» para aplicar este proveedor.';
+  aiCfgRefs.note.className = 'ai-note';
 }
 
 function setAIPrompt(text) { aiPrompt = text; if (aiRefs && aiRefs.prompt) aiRefs.prompt.value = text; aiRefs && aiRefs.prompt && aiRefs.prompt.focus(); }
@@ -858,17 +944,17 @@ function stopAIAnalysis() { if (aiAbort) { try { aiAbort.abort(); } catch (e) { 
 
 // Pide al servidor los modelos que permite la clave actual y los muestra para elegir.
 async function discoverModels(selectEl) {
-  if (!aiRefs) return;
+  if (!aiCfgRefs) return;
   try {
     const d = await api('/api/ai/models');
     const models = d.models || [];
     if (!models.length) { showToast({ message: 'No se encontraron modelos para esta clave.', level: 'warning' }); return; }
     selectEl.replaceChildren(...models.map((m) => h('option', { value: m.id }, m.label && m.label !== m.id ? m.label + ' · ' + m.id : m.id)));
-    const cur = (aiRefs.model.value || '').trim();
+    const cur = (aiCfgRefs.model.value || '').trim();
     if (cur && !models.some((m) => m.id === cur)) selectEl.prepend(h('option', { value: cur }, cur + ' (actual)'));
     selectEl.style.display = '';
     selectEl.value = cur || models[0].id;
-    if (!cur) aiRefs.model.value = selectEl.value;
+    if (!cur) aiCfgRefs.model.value = selectEl.value;
     showToast({ message: `${models.length} modelos disponibles`, level: 'info' });
   } catch (e) {
     showToast({ message: 'No se pudieron listar modelos: ' + e.message, level: 'error' });
@@ -917,7 +1003,7 @@ async function runAIAnalysis() {
           }
           else if (msg.type === 'notice') {
             showToast({ message: msg.text, level: 'warning' });
-            if (msg.model && aiRefs) { aiRefs.model.value = msg.model; if (aiConfig) aiConfig.model = msg.model; }
+            if (msg.model) { if (aiCfgRefs && aiCfgRefs.model) aiCfgRefs.model.value = msg.model; if (aiConfig) aiConfig.model = msg.model; }
           }
           else if (msg.type === 'error') throw new Error(msg.error || 'error del proveedor');
         }
@@ -933,13 +1019,7 @@ async function runAIAnalysis() {
   }
 }
 
-function renderAI() {
-  const root = h('div', { class: 'ai' });
-  if (!aiConfig) {
-    loadAIConfig();
-    root.append(h('div', { class: 'empty' }, aiError ? 'Error: ' + aiError : 'Cargando configuración de IA...'));
-    return root;
-  }
+function buildAIConfigCard() {
   const prov = aiProviderDef(aiConfig.provider) || aiConfig.providers[0];
 
   const providerSelect = h('select', { onchange: onAIProviderChange });
@@ -954,7 +1034,9 @@ function renderAI() {
   const keyInput = h('input', { type: 'password', value: '', placeholder: aiConfig.hasKey ? '•••••• (guardada)' : 'sk-...', spellcheck: 'false', autocomplete: 'off' });
   const note = h('div', { class: 'ai-note ' + (aiConfig.hasKey ? 'ok' : '') }, aiConfigHasKeyText());
 
-  const configCard = h('div', { class: 'ai-card' },
+  aiCfgRefs = { provider: providerSelect, model: modelInput, base: baseInput, key: keyInput, note };
+
+  return h('div', { class: 'ai-card' },
     h('h4', {}, h('i', { class: 'fa-solid fa-key' }), ' Configuración'),
     h('div', { class: 'ai-field' }, h('label', {}, 'Proveedor'), providerSelect),
     h('div', { class: 'ai-field' },
@@ -966,6 +1048,26 @@ function renderAI() {
       h('button', { class: 'btn primary', onclick: () => saveAIConfig(false) }, h('i', { class: 'fa-solid fa-floppy-disk' }), ' Guardar'),
       aiConfig.hasKey ? h('button', { class: 'btn', onclick: () => saveAIConfig(true) }, h('i', { class: 'fa-solid fa-trash' }), ' Borrar clave') : null),
     note);
+}
+
+function renderConfig() {
+  const root = h('div', { class: 'ai' });
+  if (!aiConfig) {
+    loadAIConfig();
+    root.append(h('div', { class: 'empty' }, aiError ? 'Error: ' + aiError : 'Cargando configuración de IA...'));
+    return root;
+  }
+  root.append(h('div', { class: 'ai-side' }, buildAIConfigCard()));
+  return root;
+}
+
+function renderAI() {
+  const root = h('div', { class: 'ai' });
+  if (!aiConfig) {
+    loadAIConfig();
+    root.append(h('div', { class: 'empty' }, aiError ? 'Error: ' + aiError : 'Cargando configuración de IA...'));
+    return root;
+  }
 
   const treeRoot = 'spaces/' + (overview ? overview.space : '');
   const treeUl = h('ul');
@@ -988,18 +1090,222 @@ function renderAI() {
   const statusEl = h('span', { class: 'ai-status' }, 'Selecciona documentos, escribe una instrucción y pulsa Analizar.');
   const output = h('div', { class: 'ai-output empty' }, 'La respuesta de la IA aparecerá aquí.');
 
-  aiRefs = { provider: providerSelect, model: modelInput, base: baseInput, key: keyInput, note, output, run: runBtn, stop: stopBtn, status: statusEl, count: countEl, prompt: promptArea };
+  aiRefs = { output, run: runBtn, stop: stopBtn, status: statusEl, count: countEl, prompt: promptArea };
   if (aiOutput) renderAIOutput(aiOutput);
   updateAIRunUI();
 
   root.append(
-    h('div', { class: 'ai-side' }, configCard, filesCard),
+    h('div', { class: 'ai-side' }, filesCard),
     h('div', { class: 'ai-main' },
       h('div', { class: 'ai-prompt' }, promptArea, quick,
         h('div', { class: 'ai-runbar' }, statusEl, h('span', { class: 'spacer' }), stopBtn, runBtn)),
       output));
   return root;
 }
+
+// ---------- Terminal de agente (PTY) ----------
+let termUI = null;
+let agentInfo = { available: true, running: false, cwd: '' };
+let agentFiles = [];
+let termFitTimer = null;
+let agentInputChain = Promise.resolve();
+const AI_REVIEW_EXT = /\.(md|markdown|txt|json|ya?ml|csv|tsv|xml|html?|css|m?js|cjs|tsx?|jsx|sql|sh|ps1|py|env)$/i;
+
+function termTheme() {
+  return isDark()
+    ? {
+      background: '#0b0f15', foreground: '#e6edf3', cursor: '#8b9dff', cursorAccent: '#0b0f15',
+      selectionBackground: '#26477a', black: '#0b0f15', red: '#f87171', green: '#4ade80',
+      yellow: '#fbbf24', blue: '#60a5fa', magenta: '#c4b5fd', cyan: '#22d3ee', white: '#e6edf3',
+      brightBlack: '#5b6675', brightRed: '#fca5a5', brightGreen: '#86efac', brightYellow: '#fde047',
+      brightBlue: '#93c5fd', brightMagenta: '#ddd6fe', brightCyan: '#67e8f9', brightWhite: '#ffffff',
+    }
+    : {
+      background: '#ffffff', foreground: '#101828', cursor: '#4f46e5', cursorAccent: '#ffffff',
+      selectionBackground: '#c7d2fe', black: '#101828', red: '#dc2626', green: '#15803d',
+      yellow: '#b45309', blue: '#2563eb', magenta: '#7c3aed', cyan: '#0e7490', white: '#475467',
+      brightBlack: '#667085', brightRed: '#ef4444', brightGreen: '#16a34a', brightYellow: '#d97706',
+      brightBlue: '#3b82f6', brightMagenta: '#8b5cf6', brightCyan: '#0891b2', brightWhite: '#101828',
+    };
+}
+
+function buildTerminal() {
+  let savedCmd = 'opencode';
+  try { savedCmd = localStorage.getItem('agentCmd') || 'opencode'; } catch (e) { /* ignore */ }
+  const cmdInput = h('input', { class: 'term-cmd', type: 'text', value: savedCmd, placeholder: 'opencode', spellcheck: 'false', autocomplete: 'off' });
+  const startBtn = h('button', { class: 'btn primary', onclick: startAgent }, h('i', { class: 'fa-solid fa-play' }), ' Iniciar');
+  const stopBtn = h('button', { class: 'btn', onclick: stopAgent }, h('i', { class: 'fa-solid fa-stop' }), ' Detener');
+  const clearBtn = h('button', { class: 'btn', onclick: () => { if (termUI && termUI.term) termUI.term.reset(); } }, h('i', { class: 'fa-solid fa-eraser' }), ' Limpiar');
+  const statusEl = h('span', { class: 'term-status' }, 'detenido');
+  const cwdEl = h('span', { class: 'term-cwd' }, '');
+  const filesEl = h('div', { class: 'term-files', style: 'display:none' });
+  const mount = h('div', { class: 'term-mount' });
+  const help = h('div', { class: 'term-help' }, 'Consejo: escribe ', h('code', {}, 'opencode'), ' o ', h('code', {}, 'kiro'), ' y pulsa Iniciar para ejecutar el agente dentro del proyecto.');
+  const root = h('div', { class: 'term' },
+    filesEl,
+    h('div', { class: 'term-bar' },
+      h('i', { class: 'fa-solid fa-terminal text-dim' }),
+      cmdInput, startBtn, stopBtn, clearBtn,
+      h('span', { class: 'spacer' }), cwdEl, statusEl),
+    mount, help);
+  termUI = { root, filesEl, mount, cmdInput, startBtn, stopBtn, statusEl, cwdEl, term: null, fit: null, loaded: false };
+  return root;
+}
+
+function ensureTerm() {
+  if (!termUI || termUI.term) return;
+  if (typeof Terminal === 'undefined') {
+    termUI.statusEl.textContent = 'xterm.js no disponible';
+    return;
+  }
+  const term = new Terminal({
+    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Cascadia Mono", monospace',
+    fontSize: 13, lineHeight: 1.15, cursorBlink: true, scrollback: 8000,
+    convertEol: false, allowProposedApi: true, theme: termTheme(),
+  });
+  const fit = new FitAddon.FitAddon();
+  term.loadAddon(fit);
+  term.open(termUI.mount);
+  term.onData((data) => sendAgentInput(data));
+  termUI.term = term;
+  termUI.fit = fit;
+  loadAgent();
+}
+
+function fitTerm(sendResize) {
+  if (!termUI || !termUI.term || !termUI.fit) return;
+  try { termUI.fit.fit(); } catch (e) { return; }
+  if (sendResize) {
+    sendAgentJSON('/api/agent/resize', { cols: termUI.term.cols, rows: termUI.term.rows });
+  }
+}
+
+function scheduleTermFit() {
+  if (termFitTimer) clearTimeout(termFitTimer);
+  termFitTimer = setTimeout(() => { termFitTimer = null; if (tab === 'terminal') fitTerm(true); }, 150);
+}
+
+function applyTermTheme() { if (termUI && termUI.term) termUI.term.options.theme = termTheme(); }
+
+function agentToken() { return (overview && overview.token) || ''; }
+function sendAgentJSON(url, payload) {
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Viewer-Token': agentToken() },
+    body: JSON.stringify(payload || {}),
+  }).then(async (r) => {
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'HTTP ' + r.status);
+    return d;
+  });
+}
+
+function updateAgentUI() {
+  if (!termUI) return;
+  const running = !!(agentInfo && agentInfo.running);
+  const available = !agentInfo || agentInfo.available !== false;
+  termUI.statusEl.textContent = !available ? 'node-pty no disponible' : (running ? 'ejecutando · pid ' + agentInfo.pid : 'detenido');
+  termUI.statusEl.className = 'term-status' + (running ? ' on' : (available ? '' : ' err'));
+  termUI.cwdEl.textContent = agentInfo && agentInfo.cwd ? agentInfo.cwd : '';
+  if (termUI.startBtn) termUI.startBtn.disabled = running || !available;
+  if (termUI.stopBtn) termUI.stopBtn.disabled = !running;
+}
+
+function renderAgentFiles() {
+  if (!termUI || !termUI.filesEl) return;
+  const el = termUI.filesEl;
+  if (!agentFiles || !agentFiles.length) { el.style.display = 'none'; el.replaceChildren(); return; }
+  el.style.display = '';
+  el.replaceChildren(
+    h('span', { class: 'term-files-label' }, h('i', { class: 'fa-solid fa-paperclip' }), ' Archivos:'),
+    ...agentFiles.map((f) => h('span', { class: 'term-file-item' },
+      h('button', { class: 'term-file-open', title: 'Abrir ' + f.path + ' en la web', onclick: () => openFile(f.path) },
+        h('i', { class: fileIcon(f.name) }), ' ' + f.name),
+      AI_REVIEW_EXT.test(f.name)
+        ? h('button', { class: 'term-file-ai', title: 'Revisar este archivo con la IA', onclick: () => reviewWithAI(f.path) },
+          h('i', { class: 'fa-solid fa-wand-magic-sparkles' }))
+        : null)),
+  );
+}
+
+// Añade el archivo a la selección de IA, abre la pestaña y deja listo el análisis.
+function reviewWithAI(rel) {
+  aiSelected.clear();
+  aiSelected.add(rel);
+  if (!aiPrompt || !aiPrompt.trim()) {
+    aiPrompt = 'Revisa este documento y destaca objetivos, decisiones, riesgos, vacíos y próximos pasos.';
+  }
+  tab = 'ai';
+  lastTabKey = '';
+  renderTabs();
+  renderView();
+  showToast({ message: 'Archivo seleccionado para la IA. Pulsa «Analizar».', level: 'info' });
+}
+
+async function loadAgent() {
+  try {
+    const d = await api('/api/agent');
+    agentInfo = d.info || {};
+    agentFiles = d.files || [];
+    if (termUI && termUI.term && d.buffer) termUI.term.write(d.buffer);
+    updateAgentUI();
+    renderAgentFiles();
+  } catch (e) {
+    if (termUI) termUI.statusEl.textContent = 'error: ' + e.message;
+  }
+}
+
+async function startAgent() {
+  if (!termUI) return;
+  const command = termUI.cmdInput.value;
+  try { localStorage.setItem('agentCmd', command); } catch (e) { /* ignore */ }
+  fitTerm(false);
+  if (termUI.term) termUI.term.reset();
+  try {
+    const d = await sendAgentJSON('/api/agent/start', {
+      command,
+      cols: termUI.term ? termUI.term.cols : 100,
+      rows: termUI.term ? termUI.term.rows : 30,
+    });
+    agentInfo = d.info || {};
+    agentFiles = [];
+    updateAgentUI();
+    renderAgentFiles();
+    if (termUI.term) termUI.term.focus();
+  } catch (e) {
+    showToast({ message: 'Terminal: ' + e.message, level: 'error' });
+  }
+}
+
+async function stopAgent() {
+  try {
+    const d = await sendAgentJSON('/api/agent/stop', {});
+    agentInfo = d.info || {};
+    updateAgentUI();
+  } catch (e) {
+    showToast({ message: 'Terminal: ' + e.message, level: 'error' });
+  }
+}
+
+function sendAgentInput(data) {
+  if (!agentInfo || !agentInfo.running) return;
+  agentInputChain = agentInputChain
+    .then(() => sendAgentJSON('/api/agent/input', { data }))
+    .catch(() => {});
+}
+
+function renderTerminal() {
+  const root = termUI ? termUI.root : buildTerminal();
+  requestAnimationFrame(() => {
+    ensureTerm();
+    fitTerm(false);
+    updateAgentUI();
+    if (termUI && termUI.term) termUI.term.focus();
+  });
+  return root;
+}
+
+window.addEventListener('resize', scheduleTermFit);
 
 function renderTabs() {
   $('tabs').replaceChildren(...TABS.map(([k, label, icon]) => h('button', { class: k === tab ? 'on' : '', onclick: () => { tab = k; renderTabs(); renderView(); } },
@@ -1016,6 +1322,8 @@ function renderEmpty() {
     h('button', { style: 'font:inherit;cursor:pointer;padding:8px 18px;background:var(--green);color:#fff;border:0;border-radius:5px', onclick: openPicker }, 'Seleccionar carpeta del proyecto'));
 }
 function renderView() {
+  if (tab === 'config') { const key = 'config|' + selected; if (key === lastTabKey) return; lastTabKey = key; $('view').replaceChildren(renderConfig()); return; }
+  if (tab === 'terminal') { const key = 'terminal'; if (key === lastTabKey) return; lastTabKey = key; $('view').replaceChildren(renderTerminal()); return; }
   if (!detail) {
     if (lastTabKey !== 'empty') {
       lastTabKey = 'empty';
@@ -1216,6 +1524,16 @@ function connectEvents() {
       const added = incoming.filter((a) => !before.has(a.id));
       // Para AI-DLC el toast lo emite el flujo de eventos del motor (activity), evitando duplicados.
       if (added.length && src !== 'aidlc') showToast({ message: 'Nueva aprobación: ' + (added[0].title || 'AI-DLC'), level: 'warning' });
+    } else if (msg.type === 'agent') {
+      if (msg.event === 'data') {
+        if (termUI && termUI.term && msg.data) termUI.term.write(msg.data);
+      } else if (msg.event === 'state') {
+        agentInfo = msg.info || {};
+        updateAgentUI();
+      } else if (msg.event === 'files') {
+        agentFiles = msg.files || [];
+        renderAgentFiles();
+      }
     } else if (msg.type === 'change') {
       scheduleRefresh();
     }
@@ -1241,6 +1559,7 @@ $('theme').onclick = () => {
   const dark = !isDark();
   document.documentElement.classList.toggle('dark', dark);
   try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (e) {}
+  applyTermTheme();
 };
 $('menu').onclick = () => document.body.classList.toggle('side-open');
 $('intentSearch').addEventListener('input', (e) => { intentFilter = e.target.value; renderIntents(); });

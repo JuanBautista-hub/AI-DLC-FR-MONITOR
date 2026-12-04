@@ -10,6 +10,7 @@ const store = require('./store');
 const mcp = require('./mcp');
 const approvals = require('./approvals');
 const ai = require('./ai');
+const agent = require('./agent');
 
 const STATIC_TYPES = {
   '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -48,6 +49,17 @@ async function handle(req, res) {
     if (p === '/vendor/mermaid.js') {
       const f = path.join(config.nodeModulesDir, 'mermaid', 'dist', 'mermaid.min.js');
       return fs.existsSync(f) ? send(res, 200, fs.readFileSync(f), 'text/javascript; charset=utf-8') : send(res, 404, { error: 'mermaid no instalado (npm install)' });
+    }
+    if (p.startsWith('/vendor/xterm/')) {
+      const files = {
+        '/vendor/xterm/xterm.js': { f: path.join(config.nodeModulesDir, '@xterm', 'xterm', 'lib', 'xterm.js'), t: 'text/javascript; charset=utf-8' },
+        '/vendor/xterm/xterm.css': { f: path.join(config.nodeModulesDir, '@xterm', 'xterm', 'css', 'xterm.css'), t: 'text/css; charset=utf-8' },
+        '/vendor/xterm/addon-fit.js': { f: path.join(config.nodeModulesDir, '@xterm', 'addon-fit', 'lib', 'addon-fit.js'), t: 'text/javascript; charset=utf-8' },
+      };
+      const item = files[p];
+      if (!item) return send(res, 404, { error: 'no encontrado' });
+      try { return send(res, 200, fs.readFileSync(item.f), item.t); }
+      catch { return send(res, 404, { error: 'xterm no instalado (npm install)' }); }
     }
     if (p.startsWith('/vendor/fontawesome/')) {
       const base = path.join(config.nodeModulesDir, '@fortawesome', 'fontawesome-free');
@@ -142,6 +154,40 @@ async function handle(req, res) {
       try { await ai.analyze(req, res, body || {}); }
       catch (e) { if (!res.headersSent) sendStatus(res, e); }
       return;
+    }
+
+    // ---- Terminal de agente (PTY) ----
+    if (p === '/api/agent' && req.method === 'GET') {
+      if (!sameOrigin(req)) return send(res, 403, { error: 'origen no permitido' });
+      return send(res, 200, { info: agent.info(), buffer: agent.getBuffer(), files: agent.getFiles() });
+    }
+    if (p === '/api/agent/files' && req.method === 'GET') {
+      if (!sameOrigin(req)) return send(res, 403, { error: 'origen no permitido' });
+      return send(res, 200, { files: agent.getFiles() });
+    }
+    if (p === '/api/agent/start' && req.method === 'POST') {
+      if (!canWrite(req)) return send(res, 403, { error: 'no autorizado' });
+      let body;
+      try { body = JSON.parse(await readBody(req, 64 * 1024)); } catch { return send(res, 400, { error: 'JSON inválido' }); }
+      try { return send(res, 200, { ok: true, info: agent.start(body || {}) }); }
+      catch (e) { return sendStatus(res, e); }
+    }
+    if (p === '/api/agent/input' && req.method === 'POST') {
+      if (!canWrite(req)) return send(res, 403, { error: 'no autorizado' });
+      let body;
+      try { body = JSON.parse(await readBody(req, 256 * 1024)); } catch { return send(res, 400, { error: 'JSON inválido' }); }
+      try { agent.write(body && body.data); return send(res, 200, { ok: true }); }
+      catch (e) { return sendStatus(res, e); }
+    }
+    if (p === '/api/agent/resize' && req.method === 'POST') {
+      if (!canWrite(req)) return send(res, 403, { error: 'no autorizado' });
+      let body;
+      try { body = JSON.parse(await readBody(req, 4 * 1024)); } catch { return send(res, 400, { error: 'JSON inválido' }); }
+      return send(res, 200, { info: agent.resize(body && body.cols, body && body.rows) });
+    }
+    if (p === '/api/agent/stop' && req.method === 'POST') {
+      if (!canWrite(req)) return send(res, 403, { error: 'no autorizado' });
+      return send(res, 200, { ok: true, info: agent.stop() });
     }
 
     // ---- API AI-DLC ----
