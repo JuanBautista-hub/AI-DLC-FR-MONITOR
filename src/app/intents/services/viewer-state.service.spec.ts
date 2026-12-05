@@ -1,0 +1,203 @@
+import { TestBed } from '@angular/core/testing';
+import { Observable, Subject } from 'rxjs';
+
+import { adaptIntentDetail, type IntentDetail, type IntentView, type ViewerEvent } from '../models/intent-view.models';
+import { ViewerDataService, ViewerProblemError } from './viewer-data.service';
+import { ViewerStateService } from './viewer-state.service';
+
+class FakeViewerDataService {
+  readonly intentsSubject = new Subject<IntentView[]>();
+  readonly detailSubject = new Subject<IntentDetail>();
+  readonly eventsSubject = new Subject<ViewerEvent>();
+
+  intentsCalls = 0;
+  detailCalls = 0;
+  lastDetailId = '';
+
+  getIntents(): Observable<IntentView[]> {
+    this.intentsCalls += 1;
+    return this.intentsSubject.asObservable();
+  }
+
+  getIntentState(id: string): Observable<IntentDetail> {
+    this.detailCalls += 1;
+    this.lastDetailId = id;
+    return this.detailSubject.asObservable();
+  }
+
+  subscribeEvents(): Observable<ViewerEvent> {
+    return this.eventsSubject.asObservable();
+  }
+}
+
+function intent(id: string, available = true): IntentView {
+  return {
+    id,
+    slug: id,
+    title: id,
+    status: 'running',
+    active: false,
+    current: '',
+    scope: '',
+    progress: { done: 0, total: 0, percent: 0 },
+    available,
+  };
+}
+
+function detail(stageName: string): IntentDetail {
+  return adaptIntentDetail({
+    dirName: '261204-adopcion-aidlc',
+    stages: { construction: [{ name: stageName, status: 'running' }] },
+    live: { stage: stageName },
+  });
+}
+
+describe('ViewerStateService', () => {
+  let service: ViewerStateService;
+  let data: FakeViewerDataService;
+
+  beforeEach(() => {
+    data = new FakeViewerDataService();
+    TestBed.configureTestingModule({
+      providers: [ViewerStateService, { provide: ViewerDataService, useValue: data }],
+    });
+    service = TestBed.inject(ViewerStateService);
+  });
+
+  afterEach(() => {
+    service.ngOnDestroy();
+  });
+
+  it('arranca sin datos y sin error', () => {
+    expect(service.intents()).toEqual([]);
+    expect(service.selected()).toBeNull();
+    expect(service.status()).toBe('idle');
+    expect(service.error()).toBeNull();
+  });
+
+  it('muestra carga y luego los intents con su estado real', () => {
+    service.loadIntents();
+    expect(service.status()).toBe('loading');
+
+    data.intentsSubject.next([intent('261204-adopcion-aidlc')]);
+
+    expect(service.intents().length).toBe(1);
+    expect(service.status()).toBe('success');
+    expect(service.error()).toBeNull();
+  });
+
+  it('deriva el estado vacío cuando no hay intents', () => {
+    service.loadIntents();
+    data.intentsSubject.next([]);
+    expect(service.status()).toBe('empty');
+  });
+
+  it('deriva el estado parcial cuando algún intent no está disponible', () => {
+    service.loadIntents();
+    data.intentsSubject.next([intent('261204-ok'), intent('261204-roto', false)]);
+    expect(service.status()).toBe('partial');
+  });
+
+  it('expone el error de carga sin romper el estado', () => {
+    service.loadIntents();
+    data.intentsSubject.error(
+      new ViewerProblemError({ type: 'about:blank', title: 'No se pudo conectar con la API', status: 0 }),
+    );
+
+    expect(service.status()).toBe('error');
+    expect(service.error()).toContain('No se pudo conectar');
+  });
+
+  it('carga el detalle del intent seleccionado', () => {
+    service.select('261204-adopcion-aidlc');
+
+    expect(service.selectedId()).toBe('261204-adopcion-aidlc');
+    expect(service.detailStatus()).toBe('loading');
+    expect(data.lastDetailId).toBe('261204-adopcion-aidlc');
+
+    data.detailSubject.next(detail('code-generation'));
+
+    expect(service.selected()?.activeStage).toBe('code-generation');
+    expect(service.detailStatus()).toBe('success');
+  });
+
+  it('refresca lista y detalle al recibir un evento SSE de cambio', () => {
+    service.loadIntents();
+    data.intentsSubject.next([intent('261204-adopcion-aidlc')]);
+    service.select('261204-adopcion-aidlc');
+    data.detailSubject.next(detail('domain-design'));
+    service.connectEvents();
+
+    const intentsBefore = data.intentsCalls;
+    const detailBefore = data.detailCalls;
+
+    data.eventsSubject.next({ type: 'change', time: '2026-12-05T00:00:00Z' });
+
+    expect(data.intentsCalls).toBe(intentsBefore + 1);
+    expect(data.detailCalls).toBe(detailBefore + 1);
+  });
+
+  it('refresca en segundo plano sin volver al estado de carga', () => {
+    service.loadIntents();
+    data.intentsSubject.next([intent('261204-adopcion-aidlc')]);
+    service.connectEvents();
+
+    data.eventsSubject.next({ type: 'change' });
+    expect(service.status()).toBe('success');
+
+    data.intentsSubject.next([intent('261204-adopcion-aidlc'), intent('261205-otro')]);
+    expect(service.intents().length).toBe(2);
+  });
+
+  it('ignora eventos SSE que no afectan a los intents', () => {
+    service.loadIntents();
+    service.connectEvents();
+    const intentsBefore = data.intentsCalls;
+
+    data.eventsSubject.next({ type: 'approval' });
+
+    expect(data.intentsCalls).toBe(intentsBefore);
+  });
+
+  it('no duplica la suscripción SSE si se conecta dos veces', () => {
+    service.loadIntents();
+    service.connectEvents();
+    service.connectEvents();
+
+    const intentsBefore = data.intentsCalls;
+    data.eventsSubject.next({ type: 'sync', source: 'aidlc' });
+
+    expect(data.intentsCalls).toBe(intentsBefore + 1);
+  });
+
+  it('refleja el estado reconciliado del audit y no el declarado', () => {
+    service.select('261204-adopcion-aidlc');
+    data.detailSubject.next(
+      adaptIntentDetail({
+        dirName: '261204-adopcion-aidlc',
+        current: 'code-generation',
+        stages: {
+          construction: [
+            { name: 'domain-design', status: 'running' },
+            { name: 'code-generation', status: 'declared' },
+          ],
+        },
+        live: { stage: 'domain-design', phase: 'construction', stateCurrent: 'code-generation', mismatch: true },
+      }),
+    );
+
+    expect(service.selected()?.activeStage).toBe('domain-design');
+    expect(service.selected()?.mismatch).toBeTrue();
+  });
+
+  it('actualiza la etapa activa al refrescar por SSE', () => {
+    service.select('261204-adopcion-aidlc');
+    data.detailSubject.next(detail('code-generation'));
+    service.connectEvents();
+
+    data.eventsSubject.next({ type: 'change' });
+    data.detailSubject.next(detail('domain-design'));
+
+    expect(service.selected()?.activeStage).toBe('domain-design');
+  });
+});

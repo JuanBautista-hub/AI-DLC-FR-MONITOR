@@ -1,0 +1,16 @@
+@import '@angular/cdk/overlay-prebuilt.css';
+
+:root {
+  color-scheme: light dark;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+app-root {
+  display: block;
+  min-height: 100%;
+}

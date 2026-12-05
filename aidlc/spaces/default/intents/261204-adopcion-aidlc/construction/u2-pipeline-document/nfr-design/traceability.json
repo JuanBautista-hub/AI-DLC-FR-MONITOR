@@ -1,0 +1,10 @@
+{
+  "stage": "nfr-design",
+  "unit": "u2-pipeline-document",
+  "upstream_ids": ["NFR4.2", "NFR4.3", "NFR4.4"],
+  "coverage": [
+    { "id": "NFR4.2", "status": "OK", "target": "performance-design.md (carga bajo demanda, render incremental, SSE)" },
+    { "id": "NFR4.3", "status": "OK", "target": "security-design.md (sanitización, CSP, rutas confinadas)" },
+    { "id": "NFR4.4", "status": "OK", "target": "security-design.md (errores RFC 9457 sin internos)" }
+  ]
+}

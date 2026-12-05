@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @source "../public/index.html";
+@source "../src/**/*.html";
+@source "../src/**/*.ts";
 
 /* ---------- Tokens de color (claro) ---------- */
 @theme {

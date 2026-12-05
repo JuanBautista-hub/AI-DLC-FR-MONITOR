@@ -1,0 +1,31 @@
+**Reviewer:** aidlc-architecture-reviewer-agent
+
+### Review
+
+**Verdict:** NOT-READY
+**Reviewer:** aidlc-architecture-reviewer-agent
+**Date:** 2026-12-05T18:23:47Z
+**Iteration:** 1
+**Verdict Dictated:** no
+
+### Findings
+
+| ID | Severity | Location | Finding | Required action | Status |
+|---|---|---|---|---|---|
+| R-01 | Major | aidlc/spaces/default/intents/261204-adopcion-aidlc/construction/u4-activity-toasts/nfr-requirements/security-requirements.md > encabezado «NFR4.3, NFR4.4»; performance-requirements.md > línea 3 «NFR4.2»; tech-stack-decisions.md > encabezados NFR5.1 y NFR5.2 | Los IDs derivados no heredan del NFR de inception que les corresponde. En requirements.md, NFR4 es «Local-first» (sin contenedores ni CI/CD de despliegue) y NFR5 es «Mantenibilidad» (textos en español y CommonJS con 'use strict'); sin embargo rendimiento se etiqueta NFR4.2, seguridad NFR4.3/NFR4.4 y stack/pruebas NFR5.1/NFR5.2. Además NFR5 exige CommonJS con 'use strict', lo que entra en conflicto con la elección Angular/TypeScript de NFR5.1. traceability.json marca NFR4 y NFR5 como «OK», pero el contenido real de esas dos NFR de inception no queda cubierto. | Reasignar los IDs a los NFR de inception correctos o documentar el origen de los requisitos de rendimiento, seguridad y stack (no provienen de NFR4/NFR5); reconciliar la NFR de mantenibilidad (CommonJS vs módulos Angular/TypeScript) y corregir las coberturas NFR4/NFR5 en traceability.json. | New |
+| R-02 | Major | aidlc/spaces/default/intents/261204-adopcion-aidlc/construction/u4-activity-toasts/nfr-requirements/tech-stack-decisions.md > NFR5.1 — Frontend y NFR5.2 — Pruebas | Las decisiones de stack (Angular standalone, CDK Overlay, Tailwind) no llevan justificación ni alternativas descartadas, y no reconocen la divergencia con technology-stack.md, que declara «HTML5 sin framework», ausencia de TypeScript y de bundler. Tampoco se explica por qué CDK Overlay frente a otras opciones ni cómo encaja con la restricción de mantenibilidad CommonJS/'use strict'. | Añadir para cada tecnología su justificación y al menos una alternativa considerada; señalar que la adopción de Angular/TypeScript es el cambio de alcance aprobado en requirements.md; y explicar la relación con la restricción CommonJS/'use strict' (p. ej. tipo de módulos del código Angular). | New |
+| R-03 | Major | aidlc/spaces/default/intents/261204-adopcion-aidlc/construction/u4-activity-toasts/nfr-requirements/tech-stack-decisions.md > NFR5.2 — Pruebas (y NFR5.1) | No se define la integración de build/servicio/pruebas del frontend Angular. technology-stack.md dice que el único build es Tailwind (`npm run build:css`) y que no hay runner de pruebas; aun así el artefacto fija TestBed (Karma/Jasmine) + Cucumber.js sin indicar cómo se construye y sirve la app Angular ni cómo se ejecutan esas suites (npm scripts, CI). Solo se indica «reutiliza … de U1», sin declarar dependencia explícita de la toolchain de U1 ni cómo encaja con `npm start`/`prestart`. | Declarar explícitamente que la toolchain de build y el runner de Angular provienen de U1 (o definirlos aquí) y describir cómo se compila y sirve el frontend y cómo se ejecutan Cucumber y TestBed/Karma en npm scripts y CI, junto al build de Tailwind. | New |
+| R-04 | Minor | aidlc/spaces/default/intents/261204-adopcion-aidlc/construction/u4-activity-toasts/nfr-requirements/security-requirements.md y performance-requirements.md > viñetas | Los IDs NFRx.y aparecen solo en el encabezado del documento; las viñetas individuales (las cuatro de seguridad y las tres de rendimiento) no llevan ID propio, de modo que cada requisito detallado no es trazable por separado. | Etiquetar cada viñeta con su propio NFRx.y para permitir cobertura individual. | New |
+| R-05 | Minor | aidlc/spaces/default/intents/261204-adopcion-aidlc/construction/u4-activity-toasts/nfr-requirements/performance-requirements.md > viñetas | «API < 200 ms (local)» es un SLA del backend (proveedor de C1/C2), no una responsabilidad de U4, unidad de UI. Además los objetivos «feed < 1 s» y «toast < 1 s» no indican contexto de medición (percentil, carga, método). | Reformular los objetivos como responsabilidad propia de U4 (render/actualización de la UI) y añadir el contexto de medición (percentil, carga y método), o remitir el SLA de la API al contrato del backend. | New |
+| R-06 | Minor | aidlc/spaces/default/intents/261204-adopcion-aidlc/construction/u4-activity-toasts/nfr-requirements/security-requirements.md > «Sin datos personales en toasts ni logs» | El requisito de no exponer datos personales no se reconcilia con que el feed muestra el campo `actor` (ActivityEventView.actor y functional-spec «feed con actor/hora»); no queda claro si `actor` cuenta como dato personal ni cómo se trata. | Especificar si `actor` se considera dato personal y, en tal caso, cómo se muestra o redacta; o justificar por qué queda fuera de la restricción. | New |
+| R-07 | Minor | aidlc/spaces/default/intents/261204-adopcion-aidlc/construction/u4-activity-toasts/nfr-requirements/tech-stack-decisions.md > NFR5.1 — Frontend | No hay requisitos de accesibilidad ni de comportamiento de toasts (p. ej. región aria-live, cierre por teclado, máximo simultáneo/auto-cierre), aunque el functional-spec deja «agrupado/limitado» sin cifra. | Añadir los requisitos de accesibilidad y de comportamiento de toasts (aria-live, auto-cierre, máximo en pantalla) o trasladarlos explícitamente al diseño funcional. | New |
+
+### Validation Tool Results
+
+| Tool | Result | Interpretation |
+|---|---|---|
+| (ninguno nombrado en el brief) | no ejecutado | No se indicó comando de validación y ejecutar el sensor de traceabilidad con `--write-upstream` modificaría un artefacto. Revisión basada en inspección cruzada de los artefactos y de los contratos consumidos. |
+
+### Summary
+
+Los objetivos de rendimiento/seguridad existen pero sus IDs NFRx.y se apoyan en los NFR de inception equivocados (NFR4 Local-first, NFR5 Mantenibilidad), lo que deja la trazabilidad y parte de la cobertura de `traceability.json` falsas. Además, las decisiones de stack no justifican la introducción de Angular/TypeScript frente a `technology-stack.md` ni definen la integración de build y pruebas (TestBed/Karma + Cucumber), lo que obliga al implementador a adivinar.

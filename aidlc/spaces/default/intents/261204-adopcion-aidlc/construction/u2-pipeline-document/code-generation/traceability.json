@@ -1,0 +1,81 @@
+{
+  "stage": "code-generation",
+  "unit": "u2-pipeline-document",
+  "upstream_ids": [
+    "AC2.1.1",
+    "AC2.1.2",
+    "AC2.1.3",
+    "AC2.2.1",
+    "AC2.2.2",
+    "AC2.2.3",
+    "NFR4.2",
+    "NFR4.3",
+    "NFR4.4",
+    "NFR5.1",
+    "NFR5.2"
+  ],
+  "coverage": [
+    {
+      "id": "AC2.1.1",
+      "status": "OK",
+      "target": "src/app/pipeline/pipeline-timeline/pipeline-timeline.component.ts"
+    },
+    {
+      "id": "AC2.1.2",
+      "status": "OK",
+      "target": "src/app/pipeline/pipeline-view/pipeline-view.component.ts"
+    },
+    {
+      "id": "AC2.1.3",
+      "status": "OK",
+      "target": "src/app/pipeline/models/pipeline-view.models.ts"
+    },
+    {
+      "id": "AC2.2.1",
+      "status": "OK",
+      "target": "src/app/pipeline/stage-artifacts/stage-artifacts.component.ts"
+    },
+    {
+      "id": "AC2.2.2",
+      "status": "OK",
+      "target": "src/app/pipeline/stage-artifacts/stage-artifacts.component.ts"
+    },
+    {
+      "id": "AC2.2.3",
+      "status": "OK",
+      "target": "src/app/document/document-viewer/document-viewer.component.ts"
+    },
+    {
+      "id": "NFR4.2",
+      "status": "OK",
+      "target": "src/app/pipeline/pipeline-view/pipeline-view.component.ts"
+    },
+    {
+      "id": "NFR4.3",
+      "status": "OK",
+      "target": "src/app/document/models/document-view.models.ts"
+    },
+    {
+      "id": "NFR4.4",
+      "status": "OK",
+      "target": "src/app/intents/services/viewer-data.service.ts"
+    },
+    {
+      "id": "NFR5.1",
+      "status": "OK",
+      "target": "src/app/document/document-viewer/document-viewer.component.ts"
+    },
+    {
+      "id": "NFR5.2",
+      "status": "OK",
+      "target": "features/pipeline.feature"
+    }
+  ],
+  "reverse": [
+    {
+      "id": "DocumentViewerComponent (C4)",
+      "status": "OK",
+      "target": "contrato C4 reutilizable por U3"
+    }
+  ]
+}

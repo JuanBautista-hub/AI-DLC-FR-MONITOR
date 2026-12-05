@@ -1,0 +1,10 @@
+{
+  "stage": "nfr-design",
+  "unit": "u1-skeleton-intents",
+  "upstream_ids": ["NFR4.2", "NFR4.3", "NFR4.4"],
+  "coverage": [
+    { "id": "NFR4.2", "status": "OK", "target": "performance-design.md (lazy loading, SSE, render incremental)" },
+    { "id": "NFR4.3", "status": "OK", "target": "security-design.md (validación, escape, rutas confinadas)" },
+    { "id": "NFR4.4", "status": "OK", "target": "security-design.md (errores RFC 9457 sin internos)" }
+  ]
+}

@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    env:
+      CHROME_BIN: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: BDD
+        run: npx cucumber-js
+      - name: Unit tests
+        run: npx ng test --watch=false --include='src/app/**/*.spec.ts'
+      - name: Coverage (full suite, 80% line floor)
+        run: npx ng test --watch=false --code-coverage
+      - name: Build Angular
+        run: npm run build:app
+      - name: Build CSS
+        run: npm run build:css

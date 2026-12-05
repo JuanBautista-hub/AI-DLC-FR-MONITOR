@@ -62,7 +62,7 @@ La adopción se limita a las fases de **inception + construcción** (Q2 = B) y s
 
 - Rama de integración única `main`; no hay `develop` ni ramas de release.
 - Commits con Conventional Commits en español.
-- Stack actual: Node.js/npm, CommonJS, HTTP nativo; sin bundler (ver `code-structure.md`).
+- Backend: Node.js/npm, CommonJS, HTTP nativo. Frontend del visor: **Angular con componentes** (decisión Q7 = 3 en Refined Mockups), con build de frontend.
 - Alcance del ciclo limitado a inception + construcción; ideación y operación quedan fuera.
 
 ## Supuestos
@@ -75,7 +75,7 @@ La adopción se limita a las fases de **inception + construcción** (Q2 = B) y s
 
 - Fases de ideación y operación del ciclo AI-DLC (despliegue, observabilidad, respuesta a incidentes).
 - Distribución o hosting del visor: sigue siendo local.
-- Migración del repositorio a otro stack o lenguaje.
+- Migración del backend a otro lenguaje; la introducción de Angular en el frontend es un cambio de alcance aprobado (Q7 = 3).
 
 ## Preguntas abiertas
 

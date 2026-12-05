@@ -1,0 +1,31 @@
+{
+  "stage": "code-generation",
+  "unit": "u2-pipeline-document",
+  "version": 1,
+  "writes": [
+    { "path": "features/pipeline.feature" },
+    { "path": "features/steps/pipeline.steps.ts" },
+    { "path": "src/app/pipeline/models/pipeline-view.models.ts" },
+    { "path": "src/app/pipeline/models/pipeline-view.models.spec.ts" },
+    { "path": "src/app/pipeline/pipeline-timeline/pipeline-timeline.component.ts" },
+    { "path": "src/app/pipeline/pipeline-timeline/pipeline-timeline.component.spec.ts" },
+    { "path": "src/app/pipeline/stage-artifacts/stage-artifacts.component.ts" },
+    { "path": "src/app/pipeline/stage-artifacts/stage-artifacts.component.spec.ts" },
+    { "path": "src/app/pipeline/pipeline-view/pipeline-view.component.ts" },
+    { "path": "src/app/pipeline/pipeline-view/pipeline-view.component.spec.ts" },
+    { "path": "src/app/document/models/document-view.models.ts" },
+    { "path": "src/app/document/models/document-view.models.spec.ts" },
+    { "path": "src/app/document/document-viewer/document-viewer.component.ts" },
+    { "path": "src/app/document/document-viewer/document-viewer.component.spec.ts" },
+    { "path": "src/app/intents/models/intent-view.models.ts" },
+    { "path": "src/app/intents/services/viewer-data.service.ts" },
+    { "path": "src/app/intents/services/viewer-data.service.spec.ts" },
+    { "path": "src/app/app.routes.ts" },
+    { "path": "src/app/app.config.ts" },
+    { "path": "src/app/app-shell/app-shell.component.ts" },
+    { "path": "src/app/app-shell/app-shell.component.spec.ts" },
+    { "path": "package.json" },
+    { "path": "package-lock.json" },
+    { "path": ".github/workflows/ci.yml" }
+  ]
+}

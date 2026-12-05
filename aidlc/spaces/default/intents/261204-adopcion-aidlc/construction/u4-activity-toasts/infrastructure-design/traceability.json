@@ -1,0 +1,10 @@
+{
+  "stage": "infrastructure-design",
+  "unit": "u4-activity-toasts",
+  "upstream_ids": ["NFR4.2", "NFR4.3", "NFR4.4"],
+  "coverage": [
+    { "id": "NFR4.2", "status": "OK", "target": "Node local sirviendo el build Angular; presupuestos en monitoring-design.md" },
+    { "id": "NFR4.3", "status": "OK", "target": "Loopback + CSP + confinamiento de rutas (backend existente)" },
+    { "id": "NFR4.4", "status": "N/A", "target": "formato de error en la API/UI (RFC 9457), no infraestructura" }
+  ]
+}

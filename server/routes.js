@@ -41,6 +41,27 @@ function servePublic(res, name) {
   return send(res, 200, readBuffer(full), type);
 }
 
+// Sirve el build Angular (walking skeleton U1) bajo /app/ con fallback SPA.
+const APP_BUILD_DIR = path.join(config.appDir, 'dist', 'app', 'browser');
+
+function serveAngularApp(res, pathname) {
+  const rel = pathname.replace(/^\/app\/?/, '') || 'index.html';
+  const full = path.resolve(APP_BUILD_DIR, rel);
+  if (full !== APP_BUILD_DIR && !full.startsWith(APP_BUILD_DIR + path.sep)) {
+    return send(res, 404, { error: 'no encontrado' });
+  }
+  const st = rel === 'index.html' ? null : statSafe(full);
+  if (st && st.isFile()) {
+    const type = STATIC_TYPES[path.extname(full).toLowerCase()];
+    if (type) return send(res, 200, readBuffer(full), type);
+  }
+  const index = path.join(APP_BUILD_DIR, 'index.html');
+  if (!statSafe(index)) {
+    return send(res, 503, { error: 'La app Angular no está compilada. Ejecuta: npm run build:app' });
+  }
+  return send(res, 200, fs.readFileSync(index), 'text/html; charset=utf-8');
+}
+
 async function handle(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const p = url.pathname;
@@ -75,6 +96,14 @@ async function handle(req, res) {
     }
     if (p === '/view' || p === '/viewer.html') {
       return send(res, 200, fs.readFileSync(path.join(config.publicDir, 'viewer.html')), 'text/html; charset=utf-8');
+    }
+    // App Angular (U1): build estático servido bajo /app/.
+    if (p === '/app' || p.startsWith('/app/')) return serveAngularApp(res, p);
+    // Ruta de la vista de Intents: redirige al build Angular.
+    if (p === '/intents' || p.startsWith('/intents/')) {
+      if (!sameOrigin(req)) return send(res, 403, { error: 'origen no permitido' });
+      res.writeHead(302, { Location: '/app' + p });
+      return res.end();
     }
     if (/^\/[\w.-]+\.(css|js|mjs|map|svg|png|ico|webp|woff2?|json)$/.test(p)) {
       return servePublic(res, p.slice(1));

@@ -1,0 +1,27 @@
+{
+  "stage": "code-generation",
+  "unit": "u4-activity-toasts",
+  "version": 1,
+  "writes": [
+    { "path": "features/activity.feature" },
+    { "path": "features/steps/activity.steps.ts" },
+    { "path": "src/app/activity/models/activity-view.models.ts" },
+    { "path": "src/app/activity/models/activity-view.models.spec.ts" },
+    { "path": "src/app/activity/activity-feed/activity-feed.component.ts" },
+    { "path": "src/app/activity/activity-feed/activity-feed.component.spec.ts" },
+    { "path": "src/app/activity/activity-view/activity-view.component.ts" },
+    { "path": "src/app/activity/activity-view/activity-view.component.spec.ts" },
+    { "path": "src/app/activity/services/activity-data.service.ts" },
+    { "path": "src/app/activity/services/activity-data.service.spec.ts" },
+    { "path": "src/app/shared/toast/toast.models.ts" },
+    { "path": "src/app/shared/toast/toast.component.ts" },
+    { "path": "src/app/shared/toast/toast.component.spec.ts" },
+    { "path": "src/app/shared/toast/toast.service.ts" },
+    { "path": "src/app/shared/toast/toast.service.spec.ts" },
+    { "path": "src/app/app.routes.ts" },
+    { "path": "src/styles.css" },
+    { "path": "package.json" },
+    { "path": "package-lock.json" },
+    { "path": "public/tailwind.css" }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "stage": "domain-design",
+  "upstream_ids": ["US1.1", "US1.2", "US2.1", "US2.2", "US3.1", "US3.2", "US4.1", "US5.1"],
+  "coverage": [
+    { "id": "US1.1", "status": "OK", "target": "IntentListComponent" },
+    { "id": "US1.2", "status": "OK", "target": "IntentDetailComponent" },
+    { "id": "US2.1", "status": "OK", "target": "PipelineTimelineComponent" },
+    { "id": "US2.2", "status": "OK", "target": "StageArtifactsComponent, DocumentViewerComponent" },
+    { "id": "US3.1", "status": "OK", "target": "ApprovalsPanelComponent, DocumentViewerComponent" },
+    { "id": "US3.2", "status": "OK", "target": "ApprovalHistoryComponent" },
+    { "id": "US4.1", "status": "OK", "target": "ActivityFeedComponent" },
+    { "id": "US5.1", "status": "OK", "target": "ToastComponent" }
+  ]
+}

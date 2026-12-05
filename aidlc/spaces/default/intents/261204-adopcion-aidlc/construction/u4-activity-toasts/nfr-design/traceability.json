@@ -1,0 +1,10 @@
+{
+  "stage": "nfr-design",
+  "unit": "u4-activity-toasts",
+  "upstream_ids": ["NFR4.2", "NFR4.3", "NFR4.4"],
+  "coverage": [
+    { "id": "NFR4.2", "status": "OK", "target": "performance-design.md (feed incremental SSE, toasts con ventana)" },
+    { "id": "NFR4.3", "status": "OK", "target": "security-design.md (escapado, sin PII, solo lectura)" },
+    { "id": "NFR4.4", "status": "OK", "target": "security-design.md (errores RFC 9457 sin internos)" }
+  ]
+}

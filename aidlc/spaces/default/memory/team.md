@@ -87,3 +87,5 @@
 ## Corrections
 
 <!-- Self-learning loop appends here. -->
+- usar Angular con componentes para el frontend del visor (learned 2026-12-05) <!-- cid:261204-adopcion-aidlc:refined-mockups:763a00f6a304953f911a53a201e57c2e2f593b3028012eaa9165ebc06e93e605 -->
+- usar RFC 9457 (application/problem+json) para las respuestas de error de la API (learned 2026-12-05) <!-- cid:261204-adopcion-aidlc:contract-design:474a3c706037e12a34621568e79bcba9ce7ada0e180e1b790a502b308c5c4937 -->

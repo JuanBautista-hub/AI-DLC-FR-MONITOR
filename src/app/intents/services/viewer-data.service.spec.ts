@@ -1,0 +1,247 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+
+import type { DocumentView, IntentDetail, IntentView, StageArtifact, ViewerEvent } from '../models/intent-view.models';
+import { ViewerDataService, ViewerProblemError } from './viewer-data.service';
+
+class FakeEventSource {
+  static instances: FakeEventSource[] = [];
+
+  onmessage: ((event: MessageEvent<string>) => void) | null = null;
+  onerror: ((event: Event) => void) | null = null;
+  closed = false;
+  readonly url: string;
+
+  constructor(url: string) {
+    this.url = url;
+    FakeEventSource.instances.push(this);
+  }
+
+  close(): void {
+    this.closed = true;
+  }
+}
+
+interface WindowWithEventSource {
+  EventSource: unknown;
+}
+
+describe('ViewerDataService', () => {
+  let service: ViewerDataService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(ViewerDataService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+  });
+
+  it('adapta /api/overview a view models de intents', () => {
+    let result: IntentView[] | undefined;
+
+    service.getIntents().subscribe((list) => {
+      result = list;
+    });
+
+    const request = http.expectOne('/api/overview');
+    expect(request.request.method).toBe('GET');
+    request.flush({
+      intents: [
+        {
+          dirName: '261204-adopcion-aidlc',
+          slug: 'adopcion-aidlc',
+          current: 'code-generation',
+          progress: { done: 5, total: 10 },
+        },
+      ],
+    });
+
+    expect(result?.length).toBe(1);
+    expect(result?.[0].id).toBe('261204-adopcion-aidlc');
+    expect(result?.[0].current).toBe('code-generation');
+    expect(result?.[0].progress.percent).toBe(50);
+  });
+
+  it('adapta /api/intent al detalle reconciliado (gana el audit)', () => {
+    let result: IntentDetail | undefined;
+
+    service.getIntentState('261204-adopcion-aidlc').subscribe((detail) => {
+      result = detail;
+    });
+
+    const request = http.expectOne(
+      (candidate) => candidate.url === '/api/intent' && candidate.params.get('name') === '261204-adopcion-aidlc',
+    );
+    expect(request.request.method).toBe('GET');
+    request.flush({
+      dirName: '261204-adopcion-aidlc',
+      current: 'code-generation',
+      stages: {
+        construction: [
+          { name: 'domain-design', status: 'running' },
+          { name: 'code-generation', status: 'declared' },
+        ],
+      },
+      live: { stage: 'domain-design', phase: 'construction', stateCurrent: 'code-generation', mismatch: true },
+    });
+
+    expect(result?.activeStage).toBe('domain-design');
+    expect(result?.mismatch).toBeTrue();
+    expect(result?.stages.find((stage) => stage.name === 'code-generation')?.status).toBe('declared');
+  });
+
+  it('propaga un error RFC 9457 como ViewerProblemError', () => {
+    let received: unknown;
+
+    service.getIntents().subscribe({ error: (error: unknown) => { received = error; } });
+
+    http.expectOne('/api/overview').flush(
+      { type: 'about:blank', title: 'Fallo del servidor', status: 500, detail: 'No se pudo leer el workspace' },
+      { status: 500, statusText: 'Server Error', headers: { 'Content-Type': 'application/problem+json' } },
+    );
+
+    expect(received instanceof ViewerProblemError).toBeTrue();
+    const problem = (received as ViewerProblemError).problem;
+    expect(problem.title).toBe('Fallo del servidor');
+    expect(problem.status).toBe(500);
+  });
+
+  it('tolera el formato legado { error } en los fallos', () => {
+    let received: unknown;
+
+    service.getIntentState('no-existe').subscribe({ error: (error: unknown) => { received = error; } });
+
+    http
+      .expectOne((candidate) => candidate.url === '/api/intent')
+      .flush({ error: 'intent no encontrado' }, { status: 404, statusText: 'Not Found' });
+
+    expect(received instanceof ViewerProblemError).toBeTrue();
+    expect((received as ViewerProblemError).problem.title).toBe('intent no encontrado');
+    expect((received as ViewerProblemError).problem.status).toBe(404);
+  });
+
+  it('adapta los artefactos de etapa desde /api/stage', () => {
+    let result: StageArtifact[] | undefined;
+
+    service.getStageFiles('261204-adopcion-aidlc', 'construction', 'code-generation').subscribe((files) => {
+      result = files;
+    });
+
+    const request = http.expectOne(
+      (candidate) =>
+        candidate.url === '/api/stage' &&
+        candidate.params.get('intent') === '261204-adopcion-aidlc' &&
+        candidate.params.get('phase') === 'construction' &&
+        candidate.params.get('stage') === 'code-generation',
+    );
+    expect(request.request.method).toBe('GET');
+    request.flush({
+      files: [
+        {
+          unit: 'u2-pipeline-document',
+          name: 'code-generation-plan.md',
+          path: 'aidlc/spaces/default/intents/x/code-generation-plan.md',
+          size: 1024,
+          mtimeMs: 10,
+        },
+      ],
+    });
+
+    expect(result?.length).toBe(1);
+    expect(result?.[0].name).toBe('code-generation-plan.md');
+    expect(result?.[0].kind).toBe('markdown');
+    expect(result?.[0].readable).toBeTrue();
+  });
+
+  it('abre un documento de texto desde /api/file e infiere su tipo', () => {
+    let result: DocumentView | undefined;
+
+    service.getDocument('aidlc/spaces/default/intents/x/spec.md').subscribe((document) => {
+      result = document;
+    });
+
+    const request = http.expectOne(
+      (candidate) =>
+        candidate.url === '/api/file' &&
+        candidate.params.get('path') === 'aidlc/spaces/default/intents/x/spec.md',
+    );
+    request.flush({ content: '# Título', mtimeMs: 10 });
+
+    expect(result?.content).toBe('# Título');
+    expect(result?.kind).toBe('markdown');
+  });
+
+  it('rechaza una ruta de documento no confinada sin llamar a la API', () => {
+    let received: unknown;
+
+    service.getDocument('../secreto.md').subscribe({ error: (error: unknown) => { received = error; } });
+
+    http.expectNone((candidate) => candidate.url === '/api/file');
+    expect(received instanceof ViewerProblemError).toBeTrue();
+    expect((received as ViewerProblemError).problem.title).toContain('no permitida');
+  });
+
+  it('sirve imágenes desde /raw sin pedir el contenido a la API', () => {
+    let result: DocumentView | undefined;
+
+    service.getDocument('aidlc/captura.png').subscribe((document) => {
+      result = document;
+    });
+
+    http.expectNone((candidate) => candidate.url === '/api/file');
+    expect(result?.kind).toBe('image');
+    expect(result?.content).toBe('');
+  });
+
+  describe('subscribeEvents', () => {
+    let originalEventSource: unknown;
+
+    beforeEach(() => {
+      originalEventSource = (window as unknown as WindowWithEventSource).EventSource;
+      (window as unknown as WindowWithEventSource).EventSource = FakeEventSource;
+      FakeEventSource.instances = [];
+    });
+
+    afterEach(() => {
+      (window as unknown as WindowWithEventSource).EventSource = originalEventSource;
+    });
+
+    it('abre /api/events y emite los eventos JSON', () => {
+      const events: ViewerEvent[] = [];
+
+      const subscription = service.subscribeEvents().subscribe((event) => events.push(event));
+
+      expect(FakeEventSource.instances.length).toBe(1);
+      const source = FakeEventSource.instances[0];
+      expect(source.url).toBe('/api/events');
+
+      source.onmessage?.(new MessageEvent('message', { data: JSON.stringify({ type: 'change', time: '2026-12-05T00:00:00Z' }) }));
+
+      expect(events.length).toBe(1);
+      expect(events[0].type).toBe('change');
+
+      subscription.unsubscribe();
+      expect(source.closed).toBeTrue();
+    });
+
+    it('ignora eventos malformados sin romper la suscripción', () => {
+      const events: ViewerEvent[] = [];
+
+      const subscription = service.subscribeEvents().subscribe((event) => events.push(event));
+      const source = FakeEventSource.instances[0];
+
+      source.onmessage?.(new MessageEvent('message', { data: '{no-es-json' }));
+      source.onmessage?.(new MessageEvent('message', { data: JSON.stringify({ time: 'sin tipo' }) }));
+
+      expect(events.length).toBe(0);
+      subscription.unsubscribe();
+    });
+  });
+});

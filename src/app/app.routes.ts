@@ -1,0 +1,31 @@
+import { Routes } from '@angular/router';
+
+/** Rutas de la aplicación Angular: Intents (walking skeleton), Pipeline, Documento y Actividad. */
+export const routes: Routes = [
+  { path: '', pathMatch: 'full', redirectTo: 'intents' },
+  {
+    path: 'intents',
+    loadComponent: () =>
+      import('./intents/intents-view/intents-view.component').then((module) => module.IntentsViewComponent),
+  },
+  {
+    path: 'pipeline',
+    loadComponent: () =>
+      import('./pipeline/pipeline-view/pipeline-view.component').then((module) => module.PipelineViewComponent),
+  },
+  {
+    path: 'document',
+    loadComponent: () =>
+      import('./document/document-viewer/document-viewer.component').then(
+        (module) => module.DocumentViewerComponent,
+      ),
+  },
+  {
+    path: 'activity',
+    loadComponent: () =>
+      import('./activity/activity-view/activity-view.component').then(
+        (module) => module.ActivityViewComponent,
+      ),
+  },
+  { path: '**', redirectTo: 'intents' },
+];
