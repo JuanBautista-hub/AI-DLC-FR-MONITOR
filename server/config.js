@@ -68,6 +68,9 @@ const config = {
   watchEnabled: process.env.AIDLC_NO_WATCH !== '1',
   maxFile: 512 * 1024,
   maxRaw: 15 * 1024 * 1024,
+  // Historial de aprobaciones: tramo por defecto y tope por petición (NFR4.2).
+  approvalHistoryLimit: 100,
+  approvalHistoryMaxLimit: 200,
   rawTypes: {
     '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
     '.bmp': 'image/bmp', '.ico': 'image/x-icon', '.svg': 'image/svg+xml',

@@ -40,6 +40,17 @@ export interface RawActivityEvent {
   readonly actor?: unknown;
 }
 
+/**
+ * Respuesta de `GET /api/activity` según C1: lista plana de `ActivityEventView`.
+ * La ACL acepta la forma del contrato y, por tolerancia, la forma cruda.
+ */
+export type ActivityEventList = readonly (
+  | ActivityEventView
+  | RawActivityEvent
+  | null
+  | undefined
+)[];
+
 /** Resultado de adaptar la respuesta del audit: eventos legibles y cuántos se omitieron. */
 export interface ActivityFeed {
   readonly events: readonly ActivityEventView[];
@@ -130,7 +141,7 @@ export function adaptActivityEvent(
 
 /** Adapta la respuesta de `GET /api/activity`, contando los eventos omitidos. */
 export function adaptActivity(
-  raw: ReadonlyArray<RawActivityEvent | null | undefined> | null | undefined,
+  raw: ActivityEventList | null | undefined,
 ): ActivityFeed {
   if (!Array.isArray(raw)) return { events: [], dropped: 0 };
   const events: ActivityEventView[] = [];

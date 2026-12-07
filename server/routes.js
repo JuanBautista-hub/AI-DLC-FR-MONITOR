@@ -2,13 +2,15 @@
 // Enrutador HTTP: define endpoints y delega en los módulos de dominio.
 const { config } = require('./config');
 const { fs, path, isDir, listDir, resolveSafe, statSafe, readBuffer } = require('./lib/fs-utils');
-const { send, sameOrigin, trustedLocal, readBody } = require('./lib/http');
+const { send, sendProblem, sendFailure, sameOrigin, trustedLocal, readBody, PROBLEMS } = require('./lib/http');
 const aidlc = require('./aidlc');
 const project = require('./project');
 const files = require('./files');
 const store = require('./store');
 const mcp = require('./mcp');
 const approvals = require('./approvals');
+const approvalHistory = require('./approval-history');
+const activity = require('./activity');
 const ai = require('./ai');
 const agent = require('./agent');
 
@@ -24,6 +26,13 @@ const VENDOR_TYPES = {
 
 function sendStatus(res, err) {
   return send(res, err.status || 500, { error: String(err.message || err) });
+}
+
+// Entero no negativo de un parámetro de consulta; si no es válido, usa el valor
+// por defecto (frontera del sistema: no se acepta un `limit`/`offset` arbitrario).
+function readCount(value, fallback) {
+  const parsed = Number.parseInt(String(value ?? ''), 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
 // Escritura permitida: navegador de la UI (con token) o proceso local (plugin, sin Origin).
@@ -124,6 +133,16 @@ async function handle(req, res) {
       if (!sameOrigin(req)) return send(res, 403, { error: 'origen no permitido' });
       return send(res, 200, { notifications: store.recentNotifications(50) });
     }
+    // Feed de actividad del audit (contrato C1): lista plana de ActivityEventView.
+    if (p === '/api/activity' && req.method === 'GET') {
+      if (!sameOrigin(req)) return sendProblem(res, 403, PROBLEMS.origin);
+      try {
+        return send(res, 200, activity.listActivity());
+      } catch (e) {
+        console.error('[api] no se pudo leer la actividad:', String((e && e.message) || e));
+        return sendProblem(res, 500, PROBLEMS.internal);
+      }
+    }
     if (p === '/api/notify' && req.method === 'POST') {
       if (!canWrite(req)) return send(res, 403, { error: 'no autorizado' });
       let body;
@@ -132,9 +151,14 @@ async function handle(req, res) {
       return send(res, 200, { ok: true, notification: store.addNotification(body) });
     }
     if (p === '/api/approvals' && req.method === 'GET') {
-      if (!sameOrigin(req)) return send(res, 403, { error: 'origen no permitido' });
+      if (!sameOrigin(req)) return sendProblem(res, 403, PROBLEMS.origin);
       try { approvals.sync(); } catch { /* ignore */ }
-      return send(res, 200, { approvals: store.listApprovals(url.searchParams.get('status') || undefined) });
+      try {
+        return send(res, 200, { approvals: store.listApprovals(url.searchParams.get('status') || undefined) });
+      } catch (e) {
+        // Error RFC 9457: el detalle interno se queda en el log del servidor.
+        return sendFailure(res, 500, e, 'no se pudieron listar las aprobaciones');
+      }
     }
     if (p === '/api/aidlc-approvals' && req.method === 'GET') {
       if (!sameOrigin(req)) return send(res, 403, { error: 'origen no permitido' });
@@ -146,6 +170,20 @@ async function handle(req, res) {
       try { body = JSON.parse(await readBody(req, 32 * 1024)); } catch { return send(res, 400, { error: 'JSON inválido' }); }
       if (typeof body.title !== 'string' || !body.title.trim()) return send(res, 400, { error: 'title requerido' });
       return send(res, 200, { ok: true, approval: store.requestApproval(body) });
+    }
+    // Historial de decisiones: solo lectura, con paginación por `limit`/`offset`.
+    // La fuente es el audit del motor (fuente durable), no el store en memoria:
+    // `syncExternal` borra del store las aprobaciones ya resueltas.
+    if (p === '/api/approvals/history' && req.method === 'GET') {
+      if (!sameOrigin(req)) return sendProblem(res, 403, PROBLEMS.origin);
+      const limit = Math.min(readCount(url.searchParams.get('limit'), config.approvalHistoryLimit), config.approvalHistoryMaxLimit);
+      const offset = readCount(url.searchParams.get('offset'), 0);
+      try {
+        return send(res, 200, approvalHistory.listApprovalHistory(limit, offset));
+      } catch (e) {
+        // Error RFC 9457: el detalle interno se queda en el log del servidor.
+        return sendFailure(res, 500, e, 'no se pudo leer el historial de aprobaciones');
+      }
     }
     const approvalMatch = p.match(/^\/api\/approvals\/([^/]+)$/);
     if (approvalMatch && req.method === 'POST') {
@@ -244,10 +282,17 @@ async function handle(req, res) {
       return send(res, 200, { items });
     }
     if (p === '/api/file' && req.method === 'GET') {
+      // `/api/file` es la ruta heredada del visor clásico: conserva el cuerpo
+      // `{ error: string }` para que su mensaje siga siendo legible. La API
+      // nueva/reconciliada usa `application/problem+json` (RFC 9457).
       const full = resolveSafe(url.searchParams.get('path') || '');
-      if (!full || !config.textExt.has(path.extname(full).toLowerCase())) return send(res, 400, { error: 'archivo no permitido' });
+      if (!full || !config.textExt.has(path.extname(full).toLowerCase())) {
+        return send(res, 400, { error: 'El archivo solicitado no está permitido.' });
+      }
       const st = statSafe(full);
-      if (!st || !st.isFile() || st.size > config.maxFile) return send(res, 400, { error: 'no es archivo o es muy grande' });
+      if (!st || !st.isFile() || st.size > config.maxFile) {
+        return send(res, 400, { error: 'El archivo solicitado no existe o excede el tamaño máximo.' });
+      }
       return send(res, 200, { content: fs.readFileSync(full, 'utf8'), mtimeMs: st.mtimeMs, editable: files.isEditable(full) });
     }
     if (p === '/api/file' && req.method === 'PUT') return files.saveFile(req, res, url);
@@ -269,7 +314,9 @@ async function handle(req, res) {
 
     send(res, 404, { error: 'no encontrado' });
   } catch (e) {
-    send(res, 500, { error: String(e.message || e) });
+    // El `catch` final no filtra el mensaje interno de la excepción: responde
+    // con un problema RFC 9457 genérico y deja el detalle en el log.
+    return sendFailure(res, 500, e, 'error no controlado');
   }
 }
 

@@ -13,9 +13,11 @@
     "test": "ng test --watch=false --include='src/app/**/*.spec.ts'",
     "test:intents": "ng test --watch=false --include='src/app/intents/**/*.spec.ts'",
     "test:pipeline-document": "ng test --watch=false --include='src/app/pipeline/**/*.spec.ts' --include='src/app/document/**/*.spec.ts'",
+    "test:approvals": "ng test --watch=false --include='src/app/approvals/**/*.spec.ts'",
     "test:bdd": "cucumber-js",
     "test:bdd:intents": "cucumber-js features/intents.feature",
-    "test:bdd:pipeline": "cucumber-js features/pipeline.feature"
+    "test:bdd:pipeline": "cucumber-js features/pipeline.feature",
+    "test:bdd:approvals": "cucumber-js features/approvals.feature"
   },
   "engines": {
     "node": ">=18"

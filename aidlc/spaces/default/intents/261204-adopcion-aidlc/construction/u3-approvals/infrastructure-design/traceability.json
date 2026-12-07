@@ -1,0 +1,10 @@
+{
+  "stage": "infrastructure-design",
+  "unit": "u3-approvals",
+  "upstream_ids": ["NFR4.2", "NFR4.3", "NFR4.4"],
+  "coverage": [
+    { "id": "NFR4.2", "status": "OK", "target": "Proceso Node local que sirve el build Angular; presupuestos de <200 ms/<1 s y paginación del historial en el mismo proceso (ver monitoring-design.md)" },
+    { "id": "NFR4.3", "status": "OK", "target": "Loopback 127.0.0.1 + comprobación de origen + confinamiento de rutas en el backend existente" },
+    { "id": "NFR4.4", "status": "N/A", "target": "formato de error en la API/UI (RFC 9457), no una decisión de infraestructura" }
+  ]
+}

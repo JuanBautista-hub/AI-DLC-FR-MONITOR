@@ -62,6 +62,48 @@ describe('activity-view models', () => {
       expect(activityViewStatus(adaptActivity([]))).toBe('empty');
       expect(activityViewStatus(adaptActivity(null))).toBe('empty');
     });
+
+    it('adapta la lista plana de ActivityEventView que declara C1', () => {
+      const feed = adaptActivity([
+        {
+          id: 'a1',
+          timestamp: '2026-12-06T10:00:00Z',
+          event: 'STAGE_COMPLETED',
+          stage: 'code-generation',
+          actor: 'aidlc-developer-agent',
+        },
+      ]);
+
+      expect(feed.events.length).toBe(1);
+      expect(feed.dropped).toBe(0);
+      expect(feed.events[0]).toEqual({
+        id: 'a1',
+        timestamp: '2026-12-06T10:00:00Z',
+        event: 'STAGE_COMPLETED',
+        stage: 'code-generation',
+        actor: 'aidlc-developer-agent',
+      });
+    });
+
+    it('conserva la forma del feed con los cinco campos de ActivityEventView', () => {
+      const feed = adaptActivity([
+        {
+          id: 'a1',
+          timestamp: '2026-12-06T10:00:00Z',
+          event: 'STAGE_COMPLETED',
+          stage: 'code-generation',
+          actor: 'aidlc-developer-agent',
+        },
+      ]);
+
+      expect(Object.keys(feed.events[0]).sort()).toEqual([
+        'actor',
+        'event',
+        'id',
+        'stage',
+        'timestamp',
+      ]);
+    });
   });
 
   describe('adaptNotifications', () => {

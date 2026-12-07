@@ -1,0 +1,10 @@
+{
+  "stage": "nfr-design",
+  "unit": "u3-approvals",
+  "upstream_ids": ["NFR4.2", "NFR4.3", "NFR4.4"],
+  "coverage": [
+    { "id": "NFR4.2", "status": "OK", "target": "performance-design.md (carga por lista, historial paginado, refresco SSE, presupuestos)" },
+    { "id": "NFR4.3", "status": "OK", "target": "security-design.md (defensa en profundidad: cliente, servidor, datos, alcance)" },
+    { "id": "NFR4.4", "status": "OK", "target": "security-design.md (errores RFC 9457 sin internos, aviso sin datos de ruta)" }
+  ]
+}

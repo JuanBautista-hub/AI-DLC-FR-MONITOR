@@ -5,10 +5,48 @@
 const crypto = require('crypto');
 const { config } = require('./config');
 const { path, listDir, readText, isDir } = require('./lib/fs-utils');
-const { spaceDir, parseAudit, parseState, activeIntentName, stageFiles } = require('./aidlc');
+const { spaceDir, parseAudit, parseState, stageFiles } = require('./aidlc');
 const store = require('./store');
 
 const SOURCE = 'aidlc';
+
+// Ámbito de las aprobaciones: 'workspace' = todo el espacio de trabajo; un
+// nombre de intent = solo ese intent. El ámbito por defecto de esta unidad es
+// el espacio de trabajo: las pendientes y el historial abarcan el workspace
+// entero (Q1 = A de los NFR de esta unidad), así que la lista de pendientes ya
+// no se filtra por el intent activo.
+const WORKSPACE_SCOPE = 'workspace';
+
+/**
+ * Ámbito concreto que se quiere aplicar: un nombre de intent, o vacío cuando el
+ * ámbito es el espacio de trabajo completo. Función pura.
+ */
+function wantedScope(scope) {
+  const wanted = String(scope || '').trim();
+  return wanted && wanted !== WORKSPACE_SCOPE ? wanted : '';
+}
+
+/**
+ * ¿La aprobación del intent indicado cae en el ámbito pedido? Función pura:
+ * con el ámbito del espacio de trabajo se quedan todas las aprobaciones; con un
+ * nombre de intent, solo las de ese intent.
+ */
+function inScope(intent, scope) {
+  const wanted = wantedScope(scope);
+  if (!wanted) return true;
+  return String(intent || '') === wanted;
+}
+
+/**
+ * Filtra las aprobaciones por el ámbito pedido. Función pura: con el ámbito del
+ * espacio de trabajo devuelve la lista tal cual.
+ */
+function filterByScope(items, scope) {
+  const list = Array.isArray(items) ? items : [];
+  const wanted = wantedScope(scope);
+  if (!wanted) return list;
+  return list.filter((item) => item && inScope(item.intent, wanted));
+}
 
 function planDir() {
   return path.join(config.root, '.aidlc-sessions', 'plan-approval');
@@ -103,7 +141,7 @@ function lastTime(shownIn, fallback) {
   return all[all.length - 1] || fallback || '';
 }
 
-function collectPlanApprovals(only) {
+function collectPlanApprovals(scope) {
   const dir = planDir();
   const out = [];
   for (const e of listDir(dir)) {
@@ -114,7 +152,7 @@ function collectPlanApprovals(only) {
     if (j.bound === true) continue;
     const intent = intentFromShard(j.repliesFrom && j.repliesFrom.shard)
       || intentFromShard(j.shownFrom && j.shownFrom.shard);
-    if (only && intent && intent !== only) continue;
+    if (!inScope(intent, scope)) continue;
     const target = (Array.isArray(j.targets) && j.targets[0]) || {};
     const stage = target.targetId ? String(target.targetId).replace(/^stage:/, '') : '';
     const unit = target.unit || '';
@@ -138,11 +176,11 @@ function collectPlanApprovals(only) {
 
 const GATE_CHOICES = ['Approve', 'Request Changes'];
 
-function collectOpenQuestions(only) {
+function collectOpenQuestions(scope) {
   const dir = planDir();
   const out = [];
   for (const intent of listIntentNames()) {
-    if (only && intent !== only) continue;
+    if (!inScope(intent, scope)) continue;
     const hash = auditRelHash(intent);
     const ledger = readJson(path.join(dir, `open-questions-${hash}.json`));
     const qs = ledger && Array.isArray(ledger.questions) ? ledger.questions : [];
@@ -208,11 +246,11 @@ function collectOpenQuestions(only) {
   return out;
 }
 
-function collectStateAwaiting(covered, only) {
+function collectStateAwaiting(covered, scope) {
   const { dir } = spaceDir();
   const out = [];
   for (const intent of listIntentNames()) {
-    if (only && intent !== only) continue;
+    if (!inScope(intent, scope)) continue;
     const state = parseState(readText(path.join(dir, 'intents', intent, 'aidlc-state.md')));
     for (const [phase, arr] of Object.entries(state.stages || {})) {
       for (const s of arr || []) {
@@ -234,15 +272,18 @@ function collectStateAwaiting(covered, only) {
   return out;
 }
 
-function collectPending() {
+// Aprobaciones pendientes del ámbito pedido. El ámbito por defecto es todo el
+// espacio de trabajo: la lista no se filtra por el intent activo (Q1 = A de los
+// NFR de esta unidad).
+function collectPending(scope = WORKSPACE_SCOPE) {
   if (!isDir(config.root)) return [];
-  const only = activeIntentName();
-  const items = [...collectPlanApprovals(only), ...collectOpenQuestions(only)];
+  const items = [...collectPlanApprovals(scope), ...collectOpenQuestions(scope)];
   const covered = new Set(items.filter((i) => i.stage).map((i) => i.intent + '|' + i.stage));
-  items.push(...collectStateAwaiting(covered, only));
+  items.push(...collectStateAwaiting(covered, scope));
   const byId = new Map();
   for (const i of items) byId.set(i.id, i);
-  return [...byId.values()].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  return filterByScope([...byId.values()], scope)
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 }
 
 // Recalcula y publica a la UI (SSE) las aprobaciones abiertas del motor.
@@ -252,8 +293,11 @@ function sync() {
   return items;
 }
 
-function listPending() {
-  return collectPending();
+function listPending(scope) {
+  return collectPending(scope);
 }
 
-module.exports = { sync, listPending, planDir };
+module.exports = {
+  sync, listPending, planDir, listIntentNames,
+  WORKSPACE_SCOPE, inScope, filterByScope,
+};

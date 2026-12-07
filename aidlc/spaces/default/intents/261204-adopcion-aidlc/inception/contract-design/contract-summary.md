@@ -214,10 +214,29 @@ owner: u1-skeleton-intents
 models:
   IntentView: [id, slug, status, activeStage, stages]
   StageView: [id, phase, name, status, artifacts]
-  ApprovalView: [id, stage, title, documentPath, decision, date]
+  ApprovalView: [id, stage, title, documentPath, decision, date, intent, workspace]
   ActivityEventView: [id, timestamp, event, stage, actor]
   DocumentView: [path, content, kind]
 ```
+
+> **Ampliación de `ApprovalView` decidida en Construction (U3, Loop-back 4, 2026-12-07).**
+> `ApprovalView` suma dos campos: `intent` (el trabajo del que viene la fila) y
+> `workspace` (la raíz AI-DLC que se está leyendo, `config.root`). Motivo: las
+> dos listas de la vista abarcan **todo el espacio de trabajo** (Q1 = A de los
+> NFR de U3), de modo que el panel mezcla decisiones de trabajos distintos; sin
+> un campo que diga de qué trabajo viene cada fila, dos filas de trabajos
+> distintos eran indistinguibles. La ampliación es **aditiva** (regla de
+> compatibilidad de este contrato): los consumidores que ignoran campos
+> desconocidos siguen funcionando, y las filas que no declaren origen lo
+> dejan vacío. El backend que sirve `GET /api/approvals/history` es el que
+> rellena ambos campos; `GET /api/approvals` (pendientes) los deja vacíos
+> cuando no los conoce.
+>
+> **Decidido en:** Construction (Loop-back 4, U3 `u3-approvals`).
+> **Motivo:** el historial y las pendientes cubren el espacio de trabajo
+> completo, pero el modelo compartido no distinguía el origen de cada fila.
+> **Dueño:** U1 (C3); la ampliación la ejecuta U3, que es quien sirve las
+> listas del workspace.
 
 ## C4 — Contrato de `DocumentViewerComponent` (U2 → U3)
 

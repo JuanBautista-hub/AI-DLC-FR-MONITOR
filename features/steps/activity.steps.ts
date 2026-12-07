@@ -17,6 +17,30 @@ import {
   type ToastSeed,
 } from '../../src/app/activity/models/activity-view.models';
 
+// Módulos del backend (contrato C1): el feed que sirve `GET /api/activity` y el
+// cuerpo de problema RFC 9457 de la API nueva/reconciliada.
+import * as activityModule from '../../server/activity.js';
+import * as httpModule from '../../server/lib/http.js';
+
+/** Entrada del audit tal y como la devuelve `parseAudit` (backend). */
+interface AuditEntry {
+  readonly time: string;
+  readonly event: string;
+  readonly title: string;
+  readonly fields: Record<string, string>;
+  readonly detail: string;
+  readonly actor: string;
+}
+
+// Los módulos del backend son JavaScript sin declaraciones: se tipan aquí.
+const backendActivity = activityModule as unknown as {
+  toActivityEvents: (entries: readonly AuditEntry[]) => ActivityEventView[];
+};
+const backendHttp = httpModule as unknown as {
+  PROBLEMS: { origin: Record<string, string> };
+  problemBody: (status: number, problem: Record<string, string>) => Record<string, unknown>;
+};
+
 interface ScenarioState {
   raw?: ReadonlyArray<RawActivityEvent | null>;
   feed?: ActivityFeed;
@@ -27,6 +51,10 @@ interface ScenarioState {
   notable?: ActivityEventView;
   toast?: ToastSeed | null;
   pageReload?: unknown;
+  auditEntries?: readonly AuditEntry[];
+  backendFeed?: readonly ActivityEventView[];
+  problemSource?: { status: number; problem: Record<string, string> };
+  problem?: Record<string, unknown>;
 }
 
 let state: ScenarioState = {};
@@ -42,6 +70,23 @@ function eventFromRow(row: Record<string, string>): RawActivityEvent {
     event: row['event'],
     stage: row['stage'],
     actor: row['actor'],
+  };
+}
+
+// Entrada del audit con la forma que produce `parseAudit`: la etapa y el agente
+// viajan en `fields`, y `actor` es la categoría ('agent' | 'subagent' | 'unknown').
+function auditEntryFromRow(row: Record<string, string>): AuditEntry {
+  const fields: Record<string, string> = {};
+  if (row['stage']) fields['Stage'] = row['stage'];
+  if (row['unit']) fields['Unit'] = row['unit'];
+  if (row['agent']) fields['Agent'] = row['agent'];
+  return {
+    time: row['time'] ?? '',
+    event: row['event'] ?? '',
+    title: '',
+    fields,
+    detail: '',
+    actor: row['agent'] ? 'agent' : 'unknown',
   };
 }
 
@@ -116,7 +161,7 @@ When(
       actor,
     });
     assert.ok(activity, 'El evento SSE no se pudo adaptar');
-    state.events = prependActivity(state.events, activity);
+    state.events = prependActivity(state.events ?? [], activity);
     state.pageReload = undefined;
   },
 );
@@ -213,4 +258,99 @@ Then('el toast agrupado muestra {int} avisos', function (expected: number) {
 
 Then('la cola de toasts no supera {int}', function (max: number) {
   assert.ok((state.toasts ?? []).length <= max, `La cola tiene ${state.toasts?.length ?? 0} toasts`);
+});
+
+// ---------- Feed servido por el backend (contrato C1) ----------
+
+Given('un audit del motor con las entradas:', function (table: { hashes(): Record<string, string>[] }) {
+  state.auditEntries = table.hashes().map(auditEntryFromRow);
+});
+
+Given('un audit del motor sin entradas', function () {
+  state.auditEntries = [];
+});
+
+Given('un audit del motor con una entrada ilegible y otra legible', function () {
+  state.auditEntries = [
+    { time: '', event: '', title: '', fields: {}, detail: '', actor: 'unknown' },
+    auditEntryFromRow({
+      time: '2026-12-06T10:00:00Z',
+      event: 'STAGE_COMPLETED',
+      stage: 'code-generation',
+      agent: 'aidlc-developer-agent',
+    }),
+  ];
+});
+
+When('el backend construye el feed de actividad', function () {
+  state.backendFeed = backendActivity.toActivityEvents(state.auditEntries ?? []);
+  // El feed del backend se adapta con la ACL del frontend: si la lista plana de
+  // C1 no fuera válida, el feed se quedaría vacío y el escenario lo detectaría.
+  state.feed = adaptActivity(state.backendFeed);
+  state.status = activityViewStatus(state.feed);
+});
+
+Then('el feed del backend tiene {int} evento', function (expected: number) {
+  assert.equal((state.backendFeed ?? []).length, expected);
+});
+
+Then('el feed del backend tiene {int} eventos', function (expected: number) {
+  assert.equal((state.backendFeed ?? []).length, expected);
+});
+
+Then(
+  'el evento {int} del feed del backend tiene:',
+  function (index: number, table: { hashes(): Record<string, string>[] }) {
+    const event = (state.backendFeed ?? [])[index];
+    assert.ok(event, `No se encontró el evento ${index} del feed del backend`);
+    const fields = event as unknown as Record<string, unknown>;
+    for (const row of table.hashes()) {
+      const field = row['campo'];
+      const value = row['valor'];
+      assert.equal(String(fields[field] ?? ''), value, `El campo "${field}" no coincide`);
+    }
+  },
+);
+
+Then(
+  'el evento {int} del feed del backend muestra la hora {string}',
+  function (index: number, expected: string) {
+    const event = (state.backendFeed ?? [])[index];
+    assert.ok(event, `No se encontró el evento ${index} del feed del backend`);
+    assert.equal(formatActivityTime(event.timestamp), expected);
+  },
+);
+
+// ---------- Cuerpo de problema RFC 9457 ----------
+
+Given('un error de origen no permitido', function () {
+  state.problemSource = { status: 403, problem: backendHttp.PROBLEMS.origin };
+});
+
+When('el backend construye el cuerpo del problema', function () {
+  const source = state.problemSource;
+  assert.ok(source, 'No se preparó ningún error de la API');
+  state.problem = backendHttp.problemBody(source.status, source.problem);
+});
+
+Then('el cuerpo del problema tiene el tipo {string}', function (expected: string) {
+  assert.equal(state.problem?.['type'], expected);
+});
+
+Then('el cuerpo del problema tiene el título {string}', function (expected: string) {
+  assert.equal(state.problem?.['title'], expected);
+});
+
+Then('el cuerpo del problema tiene el estado {int}', function (expected: number) {
+  assert.equal(state.problem?.['status'], expected);
+});
+
+Then('el cuerpo del problema no expone detalles internos', function () {
+  const detail = String(state.problem?.['detail'] ?? '');
+  assert.ok(!/[A-Za-z]:[\\/]/.test(detail), `El detalle expone una ruta absoluta: ${detail}`);
+  assert.ok(
+    !/\/(?:home|Users|var|etc|usr|tmp|opt|root)\//.test(detail),
+    `El detalle expone una ruta del sistema: ${detail}`,
+  );
+  assert.ok(!/\n\s+at\s/.test(detail), `El detalle expone un stack trace: ${detail}`);
 });

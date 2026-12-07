@@ -1,5 +1,6 @@
 'use strict';
-// Emite toasts (notify SSE) cuando llegan eventos relevantes del audit del motor AI-DLC.
+// Feed de actividad del audit (contrato C1) y toasts (notify SSE) cuando llegan
+// eventos relevantes del motor AI-DLC.
 const { config } = require('./config');
 const { path, isDir } = require('./lib/fs-utils');
 const { spaceDir, parseAudit, activeIntentName } = require('./aidlc');
@@ -12,6 +13,9 @@ const NOTABLE = new Set([
   'STAGE_COMPLETED', 'PHASE_COMPLETED', 'WORKFLOW_COMPLETED',
   'STAGE_FAILED', 'STAGE_REJECTED',
 ]);
+
+// Tope de eventos del feed: los más recientes del audit del intent activo.
+const ACTIVITY_LIMIT = 200;
 
 const seen = new Set();
 let lastTime = '';
@@ -86,4 +90,57 @@ function sync() {
   } catch { /* ignore */ }
 }
 
-module.exports = { sync };
+// Actor del evento: la identidad más específica que registra el audit.
+function actorOf(entry) {
+  const fields = entry.fields || {};
+  const candidates = [fields['Agent Type'], fields.Agent, fields.Reviewer, fields.Actor, entry.actor];
+  for (const candidate of candidates) {
+    const text = String(candidate || '').trim();
+    if (text && text !== 'unknown') return text;
+  }
+  return 'sistema';
+}
+
+// Evento de actividad a partir de una entrada del audit (contrato C3).
+// Una entrada ilegible (sin hora o sin evento) no se puede representar y se omite.
+function toActivityEvent(entry, index = 0) {
+  if (!entry) return null;
+  const timestamp = String(entry.time || '').trim();
+  const event = String(entry.event || '').trim();
+  if (!timestamp || !event) return null;
+  const fields = entry.fields || {};
+  return {
+    id: `${timestamp}~${event}~${index}`,
+    timestamp,
+    event,
+    stage: String(fields.Stage || '').trim(),
+    actor: actorOf(entry),
+  };
+}
+
+// Feed de actividad del audit, del más reciente al más antiguo. Función pura:
+// no lee el disco, solo traduce las entradas del audit. El audit llega ya
+// ordenado, pero se reordena aquí para que el feed sea siempre descendente.
+function toActivityEvents(entries) {
+  if (!Array.isArray(entries)) return [];
+  const sorted = [...entries].sort((a, b) =>
+    String((b && b.time) || '').localeCompare(String((a && a.time) || '')));
+  const events = [];
+  for (const entry of sorted) {
+    const event = toActivityEvent(entry, events.length);
+    if (event) events.push(event);
+  }
+  return events;
+}
+
+// Feed de actividad del intent activo (contrato C1): lee su audit y lo traduce.
+// Si el audit no se puede leer, falla de forma explícita (no devuelve un feed vacío).
+function listActivity(limit = ACTIVITY_LIMIT) {
+  const intent = activeIntentName();
+  if (!intent) return [];
+  const { dir } = spaceDir();
+  const logs = parseAudit(path.join(dir, 'intents', intent), limit);
+  return toActivityEvents(logs);
+}
+
+module.exports = { sync, toActivityEvent, toActivityEvents, listActivity };

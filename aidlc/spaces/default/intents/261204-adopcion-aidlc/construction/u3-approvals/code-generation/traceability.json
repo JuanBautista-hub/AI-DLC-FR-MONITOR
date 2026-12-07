@@ -1,0 +1,107 @@
+{
+  "stage": "code-generation",
+  "unit": "u3-approvals",
+  "upstream_ids": [
+    "AC3.1.1",
+    "AC3.1.2",
+    "AC3.1.3",
+    "AC3.1.4",
+    "AC3.2.1",
+    "AC3.2.2",
+    "NFR4.2",
+    "NFR4.3",
+    "NFR4.4"
+  ],
+  "coverage": [
+    {
+      "id": "AC3.1.1",
+      "status": "OK",
+      "target": "src/app/approvals/approvals-panel/approvals-panel.component.ts"
+    },
+    {
+      "id": "AC3.1.1",
+      "status": "OK",
+      "target": "server/approvals.js"
+    },
+    {
+      "id": "AC3.1.2",
+      "status": "OK",
+      "target": "src/app/approvals/services/approvals-state.service.ts"
+    },
+    {
+      "id": "AC3.1.3",
+      "status": "OK",
+      "target": "src/app/approvals/approvals-panel/approvals-panel.component.ts"
+    },
+    {
+      "id": "AC3.1.4",
+      "status": "OK",
+      "target": "src/app/approvals/approvals-panel/approvals-panel.component.ts"
+    },
+    {
+      "id": "AC3.2.1",
+      "status": "OK",
+      "target": "server/approval-history.js"
+    },
+    {
+      "id": "AC3.2.1",
+      "status": "OK",
+      "target": "src/app/approvals/approval-history/approval-history.component.ts"
+    },
+    {
+      "id": "AC3.2.1",
+      "status": "OK",
+      "target": "src/app/approvals/models/approval-view.models.ts"
+    },
+    {
+      "id": "AC3.2.1",
+      "status": "OK",
+      "target": "aidlc/spaces/default/intents/261204-adopcion-aidlc/inception/contract-design/contract-summary.md"
+    },
+    {
+      "id": "AC3.2.2",
+      "status": "OK",
+      "target": "src/app/approvals/approval-history/approval-history.component.ts"
+    },
+    {
+      "id": "NFR4.2",
+      "status": "OK",
+      "target": "src/app/approvals/services/approvals-state.service.ts"
+    },
+    {
+      "id": "NFR4.2",
+      "status": "OK",
+      "target": "server/approval-history.js"
+    },
+    {
+      "id": "NFR4.2",
+      "status": "OK",
+      "target": "features/approvals.feature"
+    },
+    {
+      "id": "NFR4.3",
+      "status": "OK",
+      "target": "src/app/approvals/services/approvals-data.service.ts"
+    },
+    {
+      "id": "NFR4.3",
+      "status": "OK",
+      "target": "server/approval-history.js"
+    },
+    {
+      "id": "NFR4.3",
+      "status": "OK",
+      "target": "server/approvals.js"
+    },
+    {
+      "id": "NFR4.4",
+      "status": "OK",
+      "target": "server/lib/http.js"
+    },
+    {
+      "id": "NFR4.4",
+      "status": "OK",
+      "target": "src/app/approvals/services/approvals-data.service.ts"
+    }
+  ]
+}

@@ -78,6 +78,11 @@ function listApprovals(status) {
   return status ? arr.filter((a) => a.status === status) : arr;
 }
 
+// El historial de decisiones NO vive en este store: `syncExternal` borra del
+// `Map` las aprobaciones que ya no están pendientes, así que el store no puede
+// conservar lo ya decidido. El historial durable se deriva del audit del motor
+// en `server/approval-history.js`.
+
 function getApproval(id) {
   const a = approvals.get(id);
   return a ? publicApproval(a) : null;

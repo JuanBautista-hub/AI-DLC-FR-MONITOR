@@ -54,7 +54,7 @@ describe('ActivityDataService', () => {
     service.getActivity().subscribe((value) => (feed = value));
 
     http.expectOne('/api/activity').flush(
-      { title: 'no encontrado', status: 404 },
+      { type: '/problems/not-found', title: 'No encontrado', status: 404 },
       { status: 404, statusText: 'Not Found' },
     );
     http.expectOne('/api/notifications').flush({
@@ -68,16 +68,59 @@ describe('ActivityDataService', () => {
     expect(feed?.events[0].actor).toBe('aidlc');
   });
 
+  it('no recurre a /api/notifications cuando /api/activity responde', () => {
+    let feed: ActivityFeed | undefined;
+    service.getActivity().subscribe((value) => (feed = value));
+
+    http.expectOne('/api/activity').flush([]);
+
+    http.expectNone('/api/notifications');
+    expect(feed?.events.length).toBe(0);
+  });
+
+  it('usa /api/notifications cuando el backend no está disponible', () => {
+    let feed: ActivityFeed | undefined;
+    let failure: unknown;
+    service.getActivity().subscribe({
+      next: (value) => (feed = value),
+      error: (error: unknown) => (failure = error),
+    });
+
+    http.expectOne('/api/activity').flush(
+      { type: '/problems/internal-error', title: 'Error interno', status: 503 },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+    http.expectOne('/api/notifications').flush({ notifications: [] });
+
+    expect(failure).toBeUndefined();
+    expect(feed?.events.length).toBe(0);
+  });
+
+  it('propaga el problema RFC 9457 sin recurrir a la reserva', () => {
+    let failure: unknown;
+    service.getActivity().subscribe({ error: (error: unknown) => (failure = error) });
+
+    http.expectOne('/api/activity').flush(
+      { type: '/problems/origin-not-allowed', title: 'Origen no permitido', status: 403 },
+      { status: 403, statusText: 'Forbidden' },
+    );
+
+    http.expectNone('/api/notifications');
+    expect(failure instanceof ViewerProblemError).toBe(true);
+    expect((failure as ViewerProblemError).problem.title).toBe('Origen no permitido');
+  });
+
   it('propaga el error como problema RFC 9457', () => {
     let failure: unknown;
     service.getActivity().subscribe({ error: (error: unknown) => (failure = error) });
 
     const request = http.expectOne('/api/activity');
     request.flush(
-      { title: 'Actividad no disponible', status: 503 },
-      { status: 503, statusText: 'Service Unavailable' },
+      { type: '/problems/internal-error', title: 'Actividad no disponible', status: 500 },
+      { status: 500, statusText: 'Internal Server Error' },
     );
 
+    http.expectNone('/api/notifications');
     expect(failure instanceof ViewerProblemError).toBe(true);
     expect((failure as ViewerProblemError).problem.title).toBe('Actividad no disponible');
   });

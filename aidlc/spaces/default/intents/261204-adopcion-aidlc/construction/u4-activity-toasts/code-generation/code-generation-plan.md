@@ -1,10 +1,12 @@
 # Code Generation Plan — U4 (u4-activity-toasts)
 
+> **Reparación (Loop-back 1, Build and Test, 2026-12-06).** Este plan se revisa en un nuevo intento tras el loop-back autorizado por la persona («Retry with fix»). Motivo: `GET /api/activity` (contrato C1) **no lo expone el backend**, así que el feed de actividad cae siempre en su fuente de reserva (`/api/notifications`) y no muestra el actor ni la hora del audit (AC4.1.1). Además, la API nueva/reconciliada responde `{ error: string }` en lugar de `application/problem+json` (RFC 9457), que es lo que exige el contrato y la corrección del equipo. Se **conservan** los pasos 1–6 ya construidos y se añaden los pasos 7–13 de la reparación.
+
 ## Summary
 
-- Builds: feed de actividad + toasts Angular (US4.1, US5.1)
-- Touches: `src/app/activity/**`, `src/app/shared/toast/**`, `src/app/app.routes.ts`, `features/**`
-- Tests: escenarios BDD (US4.1/US5.1) + pruebas unitarias por componente (TDD)
+- Builds: feed de actividad + toasts Angular (US4.1, US5.1) **+ el endpoint de backend `GET /api/activity` que C1 declara y faltaba**
+- Touches: `src/app/activity/**`, `src/app/shared/toast/**`, `src/app/app.routes.ts`, `features/**`, `server/routes.js`, `server/activity.js`, `server/lib/http.js` (formato de error)
+- Tests: escenarios BDD (US4.1/US5.1) + pruebas unitarias por componente (TDD) + aserciones del feed servido desde el audit
 
 Metodología `custom`: escenarios BDD primero; luego prueba unitaria antes de cada componente.
 
@@ -16,17 +18,30 @@ Metodología `custom`: escenarios BDD primero; luego prueba unitaria antes de ca
 - [x] Step 4 — Routing `/activity` + integración con `ViewerDataService`/`ViewerStateService` de U1.
 - [x] Step 5 — BDD green + refactor.
 - [x] Step 6 — Build/test config y documentación (`code-summary` + trazabilidad).
+- [x] Step 7 — BDD scenarios de la reparación (US4.1): ampliar `features/activity.feature` con el feed servido desde el audit (`actor`, `timestamp`, `event`, `stage`), el evento ilegible que se omite, y el feed vacío.
+- [x] Step 8 — Modelo y adaptadores de la reparación: `src/app/activity/models/activity-view.models.ts` admite la lista plana `ActivityEventView[]` que declara C1 para `GET /api/activity` y conserva la forma actual del feed; `ActivityDataService.getActivity()` deja de necesitar la reserva a `/api/notifications` cuando `/api/activity` responde, y la mantiene como reserva si el backend no está disponible.
+- [x] Step 9 — Backend: implementar `GET /api/activity` en `server/routes.js` (con la misma comprobación `sameOrigin` que las demás rutas de solo lectura) y en `server/activity.js` (lectura del audit del intent activo y forma `ActivityEventView[]`: `id`, `timestamp`, `event`, `stage`, `actor`). Se modifica en el sitio, sin duplicados ni ficheros `_modified`.
+- [x] Step 10 — Backend: formato de error **RFC 9457** (`application/problem+json`: `type`, `title`, `status`, `detail`) en las respuestas de error de la API nueva/reconciliada (`GET /api/activity`, `GET /api/approvals`, `GET /api/approvals/history`) y en los 403/400 de `sameOrigin` y de ruta insegura. Sin detalles internos (rutas absolutas, stack traces). La ACL del frontend ya normaliza con `parseProblem`, que tolera el formato legado, así que no hay que tocar U1.
+- [x] Step 11 — Verificación en caliente: `node server.js` y comprobar que `GET /api/activity` responde 200 con la lista de eventos, que un `Origin` ajeno recibe 403 con `application/problem+json` y que `GET /api/file?path=../../package.json` recibe 400 con `application/problem+json`. Queda registrada en Build and Test.
+- [x] Step 12 — BDD green + refactor.
+- [x] Step 13 — Build/config y documentación (`code-summary` + `traceability.json` + `source-manifest.json`).
 
 ## Test files (MANDATORY)
 
 - `features/activity.feature`
+- `features/steps/activity.steps.ts`
 - `src/app/activity/activity-feed/activity-feed.component.spec.ts`
+- `src/app/activity/activity-view/activity-view.component.spec.ts`
+- `src/app/activity/models/activity-view.models.spec.ts`
+- `src/app/activity/services/activity-data.service.spec.ts`
 - `src/app/shared/toast/toast.component.spec.ts`
 
 ## Assumptions
 
 - Reutiliza `ViewerDataService`/`ViewerStateService` de U1 y el runner de pruebas (TestBed/Karma + Cucumber).
 - Sin nuevos elementos de modelo; consume `ActivityEventView` de C3.
+- **El backend no tiene runner de pruebas unitarias** (no hay `node:test` ni fichero de tests en `server/`): el comportamiento del endpoint nuevo se verifica en caliente (Step 11) y en Build and Test, y el mapeo a `ActivityEventView` se cubre con aserciones BDD sobre funciones puras. No se añade un runner nuevo al repositorio en este intento.
+- La ruta `GET /api/activity` **no cambia** el contrato C1: lo cumple. Lo que cambia es que ahora el backend lo sirva.
 
 ## Testing Contract
 
@@ -82,7 +97,7 @@ Metodología `custom`: escenarios BDD primero; luego prueba unitaria antes de ca
       "Documentation and traceability."
     ]
   },
-  "input_sha256": "sha256:9ce9fcd516a44967536019f1ad71aafdb9930b031e15e851227d2af6593fde2c",
-  "contract_sha256": "sha256:95af571721358ae3cc17738ae876a60ce59c2b25df2c809b18dc79e66e84a8b5"
+  "input_sha256": "sha256:bb956bac437f9127cb2d4264bce21e5e3d70b5ca1dc4f2e328900791ca347e0e",
+  "contract_sha256": "sha256:9df6f503fb4bd4d1264848a5f2f8450daf10b924c637cf47ee8c48597e1a91e4"
 }
 ```

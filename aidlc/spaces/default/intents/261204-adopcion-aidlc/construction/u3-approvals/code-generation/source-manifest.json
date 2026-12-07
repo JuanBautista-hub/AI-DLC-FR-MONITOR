@@ -1,0 +1,33 @@
+{
+  "stage": "code-generation",
+  "unit": "u3-approvals",
+  "version": 1,
+  "writes": [
+    { "path": "src/app/approvals/models/approval-view.models.ts" },
+    { "path": "src/app/approvals/models/approval-view.models.spec.ts" },
+    { "path": "src/app/approvals/services/approvals-data.service.ts" },
+    { "path": "src/app/approvals/services/approvals-data.service.spec.ts" },
+    { "path": "src/app/approvals/services/approvals-state.service.ts" },
+    { "path": "src/app/approvals/services/approvals-state.service.spec.ts" },
+    { "path": "src/app/approvals/approvals-panel/approvals-panel.component.ts" },
+    { "path": "src/app/approvals/approvals-panel/approvals-panel.component.spec.ts" },
+    { "path": "src/app/approvals/approval-history/approval-history.component.ts" },
+    { "path": "src/app/approvals/approval-history/approval-history.component.spec.ts" },
+    { "path": "src/app/approvals/approvals-view/approvals-view.component.ts" },
+    { "path": "src/app/approvals/approvals-view/approvals-view.component.spec.ts" },
+    { "path": "features/approvals.feature" },
+    { "path": "features/steps/approvals.steps.ts" },
+    { "path": "src/app/app.routes.ts" },
+    { "path": "server/routes.js" },
+    { "path": "server/store.js" },
+    { "path": "server/config.js" },
+    { "path": "server/approvals.js" },
+    { "path": "server/approvals.d.ts" },
+    { "path": "server/approval-history.js" },
+    { "path": "server/approval-history.d.ts" },
+    { "path": "server/lib/http.js" },
+    { "path": "server/lib/http.d.ts" },
+    { "path": "package.json" },
+    { "path": "package-lock.json" }
+  ]
+}

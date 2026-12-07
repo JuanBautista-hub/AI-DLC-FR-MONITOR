@@ -22,6 +22,11 @@
     { "path": "src/styles.css" },
     { "path": "package.json" },
     { "path": "package-lock.json" },
-    { "path": "public/tailwind.css" }
+    { "path": "public/tailwind.css" },
+    { "path": "server/activity.js" },
+    { "path": "server/activity.d.ts" },
+    { "path": "server/routes.js" },
+    { "path": "server/lib/http.js" },
+    { "path": "server/lib/http.d.ts" }
   ]
 }

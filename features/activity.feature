@@ -53,3 +53,53 @@ Característica: Actividad y notificaciones del visor
     Dado 6 eventos notables distintos
     Cuando se encolan como toasts
     Entonces la cola de toasts no supera 3
+
+  Escenario: El feed servido por el backend conserva actor, hora, evento y etapa (US4.1 · AC4.1.1)
+    Dado un audit del motor con las entradas:
+      | time | event | stage | agent |
+      | 2026-12-06T10:00:00Z | STAGE_COMPLETED | code-generation | aidlc-developer-agent |
+      | 2026-12-06T09:30:00Z | REVIEW_REQUESTED | code-generation | aidlc-architecture-reviewer-agent |
+    Cuando el backend construye el feed de actividad
+    Entonces el feed del backend tiene 2 eventos
+    Y veo 2 eventos en el feed
+    Y el estado del feed es "success"
+    Y el evento 0 del feed del backend tiene:
+      | campo     | valor                 |
+      | timestamp | 2026-12-06T10:00:00Z  |
+      | event     | STAGE_COMPLETED       |
+      | stage     | code-generation       |
+      | actor     | aidlc-developer-agent |
+    Y el evento 0 del feed del backend muestra la hora "10:00:00"
+    Y el evento 1 del feed del backend tiene:
+      | campo     | valor                              |
+      | timestamp | 2026-12-06T09:30:00Z               |
+      | event     | REVIEW_REQUESTED                   |
+      | stage     | code-generation                    |
+      | actor     | aidlc-architecture-reviewer-agent  |
+
+  Escenario: Un evento ilegible del audit se omite sin romper el feed servido (US4.1 · AC4.1.1)
+    Dado un audit del motor con una entrada ilegible y otra legible
+    Cuando el backend construye el feed de actividad
+    Entonces el feed del backend tiene 1 evento
+    Y veo 1 evento en el feed
+    Y el estado del feed es "success"
+    Y el evento 0 del feed del backend tiene:
+      | campo | valor                |
+      | event | STAGE_COMPLETED      |
+      | stage | code-generation      |
+      | actor | aidlc-developer-agent |
+
+  Escenario: Un audit vacío produce un feed vacío (US4.1 · AC4.1.3)
+    Dado un audit del motor sin entradas
+    Cuando el backend construye el feed de actividad
+    Entonces el feed del backend tiene 0 eventos
+    Y veo 0 eventos en el feed
+    Y el estado del feed es "empty"
+
+  Escenario: Los errores de la API nueva se responden como problema RFC 9457 (C1 · NFR4.4)
+    Dado un error de origen no permitido
+    Cuando el backend construye el cuerpo del problema
+    Entonces el cuerpo del problema tiene el tipo "/problems/origin-not-allowed"
+    Y el cuerpo del problema tiene el título "Origen no permitido"
+    Y el cuerpo del problema tiene el estado 403
+    Y el cuerpo del problema no expone detalles internos
