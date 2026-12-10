@@ -63,7 +63,7 @@ La cuarta reparación cambia **el contenido** del historial y el **coste** de se
 
 - `node server.js` con `AIDLC_ROOT` apuntando al registro de este proyecto (`…\AI-DLC-FR-MONITOR\aidlc`) y listening en `127.0.0.1:5600`.
 - `GET /api/approvals/history?limit=100&offset=0` → la página trae hasta 100 decisiones **más recientes** y `total` es el **número real** de decisiones del audit completo (no el de una ventana de entradas de audit).
-- **Latencia**: la primera petición (fría, con la lectura del audit entero) y las siguientes (con la caché de decisiones por intent ya poblada) se miden por separado; el presupuesto de NFR4.2 es **< 200 ms por petición**.
+- **Latencia**: la primera petición (fría, con la lectura del audit entero) y las siguientes (con la caché de decisiones por intent ya poblada) se miden por separado; el presupuesto de NFR4.2 es **< 200 ms por petición**. Se mide con un cliente de baja sobrecarga (`curl.exe -s -o NUL -w "%{time_total}" …`): el cliente HTTP de PowerShell (`Invoke-WebRequest`) añade ~20 ms por petición y ~250 ms en la primera, y esa sobrecarga no es del servidor.
 - Cada fila declara su `intent` y su `workspace`: se comprueba en el cuerpo de la respuesta.
 - `GET /api/approvals/history?limit=3&offset=0` y `?offset=3` → tramos distintos y `total` idéntico.
 - **Invalidación de la caché**: sobre un árbol AI-DLC de prueba en el directorio temporal, se escribe en el shard del audit mientras el servidor está en marcha y se comprueba que la siguiente petición devuelve el `total` nuevo (sin reiniciar el servidor).

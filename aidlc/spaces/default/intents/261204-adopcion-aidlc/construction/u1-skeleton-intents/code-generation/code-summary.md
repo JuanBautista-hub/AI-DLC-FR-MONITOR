@@ -41,12 +41,23 @@ Vista Angular de Intents (walking skeleton) sobre la API HTTP/SSE existente del 
 
 ### Comandos ejecutados (desde la raíz del workspace)
 
+#### En este intento (reparación, pasos 11–13)
+
 - BDD de la unidad:
   `npx cucumber-js features/intents.feature`
-  → **7 escenarios, 49 pasos: PASS**
+  → **7 escenarios, 70 pasos: PASS**
 - Unitarias de la unidad:
   `npx ng test --watch=false --include='src/app/intents/**/*.spec.ts'`
-  → **65 tests: PASS**
+  → **71 tests: PASS** (Chrome Headless 158.0.0.0)
+- Suite completa del proyecto (comprobación de no regresión):
+  `npm test`
+  → **229 tests: PASS**; las dos aserciones de latencia también pasan dentro de la suite completa.
+- Tiempos medidos por las aserciones de reloj (NFR4.2):
+  `[T-RENDER]` **5,3 ms** y **4,3 ms** en las dos ejecuciones scoped, **2,4 ms** en la suite completa (umbral < 1000 ms);
+  `[T-SSE]` **0,00 ms** en las tres ejecuciones (umbral < 1000 ms; la propagación es síncrona y queda por debajo de la resolución del reloj).
+
+#### En el intento anterior (pasos 1–10; no se re-ejecutaron en esta reparación)
+
 - Suite completa + cobertura:
   `npx ng test --watch=false --code-coverage`
   → **67 tests: PASS**; líneas **92.61%**, ramas **88.99%**, sentencias **92.3%**, funciones **92.06%**
@@ -55,7 +66,7 @@ Vista Angular de Intents (walking skeleton) sobre la API HTTP/SSE existente del 
   `npm run build:css` → **OK**
 - Humo de servido: servidor creado en memoria; `GET /app/` → 200 con `<app-root>`; `GET /api/overview` → 200 con JSON.
 
-La cobertura supera el piso del equipo (80% de líneas). Build and Test debe medir el piso sobre la suite completa del proyecto ensamblado; esta unidad no lo juzga por sí sola.
+La cobertura supera el piso del equipo (80% de líneas). Build and Test debe medir el piso sobre la suite completa del proyecto ensamblado; esta unidad no lo juzga por sí sola. En esta reparación no se volvió a medir la cobertura: las cifras anteriores son las del intento previo.
 
 ### Pruebas escritas pero no ejecutadas
 
@@ -68,3 +79,29 @@ La cobertura supera el piso del equipo (80% de líneas). Build and Test debe med
 - No se configuró ESLint/Prettier en esta unidad: el paso 10 del plan acota la configuración a build (`ng build`) y test. Queda como deuda para `ci-pipeline`/calidad.
 - El build Angular emite dos avisos cosméticos ("Unable to locate stylesheet") por los `<link>` absolutos `/vendor/fontawesome/...` y `/tailwind.css`; los enlaces se conservan en `index.html` y el backend los sirve en tiempo de ejecución.
 - Angular 20.3 + TypeScript 5.9 (el plan no fijaba versión); Chrome Headless está disponible para Karma.
+
+## Reparación (Loop-back 5, Build and Test, 2026-12-10)
+
+Los pasos 1–10 se verificaron sin cambios: los ficheros que el plan nombra siguen construidos y las dos suites de la unidad estaban en verde antes de tocar nada (7 escenarios BDD; 69 pruebas unitarias en Chrome Headless).
+
+Se añadieron las dos aserciones de reloj de los presupuestos de latencia que declara U1 (NFR4.2). Son pruebas nuevas dentro de los `*.spec.ts` que el plan nombra; no se añadió ninguna dependencia ni configuración y no se cambió ningún componente de producción.
+
+### Archivos modificados en esta reparación
+
+- `src/app/intents/intents-view/intents-view.component.spec.ts` — nuevo bloque `IntentsViewComponent — presupuesto de render inicial (NFR4.2 · T-RENDER)`.
+- `src/app/intents/services/viewer-state.service.spec.ts` — nueva prueba `refleja un evento SSE en las señales en menos de 1 s (NFR4.2 · T-SSE)`.
+
+### Decisiones de la reparación
+
+- **T-RENDER mide el camino cliente real**: la prueba usa el `ViewerStateService` real y la ACL real (`ViewerDataService` sobre `HttpClient` de pruebas), de modo que el reloj recorre arranque del componente, carga, adaptación de la API, señales y render hasta que el DOM muestra la lista y el detalle. La API simulada responde al instante: el presupuesto de la API (< 200 ms) es otro.
+- **T-SSE mide hasta las señales, no hasta el DOM**: el reloj arranca al emitir el evento por el `Subject` de eventos y se detiene cuando las señales del servicio reflejan el cambio; la prueba afirma además que el cambio se reflejó, para que la medición no pase en vacío.
+- **El umbral no se relaja**: 1000 ms en ambas aserciones. Si una fallara, se investigaría el componente o el servicio, nunca se subiría el límite.
+
+### Tiempos medidos
+
+| Presupuesto | Ejecución scoped (1.ª) | Ejecución scoped (2.ª) | Suite completa | Umbral |
+|---|---|---|---|---|
+| Render inicial (T-RENDER) | 5,3 ms | 4,3 ms | 2,4 ms | < 1000 ms |
+| Reflejo de un evento SSE (T-SSE) | 0,00 ms | 0,00 ms | 0,00 ms | < 1000 ms |
+
+El valor de T-SSE queda por debajo de la resolución de `performance.now()` en Chrome Headless: la propagación del evento a las señales es síncrona.

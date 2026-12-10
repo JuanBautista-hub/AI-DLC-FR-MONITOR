@@ -122,17 +122,14 @@
 
 
 
-- **Active Unit**: u3-approvals
 
-- **Unit Stage**: code-generation
 
-- **Unit State**: in-progress
 
-- **Parked**: 2026-12-07T13:21:29Z
 
-- **Parked At Stage**: code-generation
 
-- **Parked By**: person
+
+
+
 
 ## Phase Progress
 <!-- Status values: Pending, Active, Verified, Skipped -->
@@ -194,7 +191,7 @@
 - **Current Stage**: code-generation
 - **Next Stage**: build-and-test
 - **Status**: Running
-- **Last Updated**: 2026-12-07T13:21:29Z
+- **Last Updated**: 2026-12-10T02:41:26Z
 
 - **Construction Autonomy Mode**: autonomous
 

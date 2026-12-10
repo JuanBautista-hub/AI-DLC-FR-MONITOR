@@ -1,10 +1,12 @@
 # Code Generation Plan — U1 (u1-skeleton-intents)
 
+> **Reparación (Loop-back 5, Build and Test, 2026-12-10).** Este plan se revisa en un nuevo intento tras el loop-back autorizado por la persona («Retry with fix»). Motivo: los cuatro presupuestos de latencia en el navegador (render inicial, reflejo de un evento SSE, apertura de documento y toast visible) quedaban `Unverified` porque ninguna suite mide tiempos. A U1 le tocan dos de los cuatro: **render inicial < 1 s** y **reflejo de un evento SSE < 1 s**. Se **conservan** los pasos 1–10 ya construidos y se añaden los pasos 11–13 de la reparación.
+
 ## Summary
 
-- Builds: frontend Angular de la vista de Intents (walking skeleton) con estado real
+- Builds: frontend Angular de la vista de Intents (walking skeleton) con estado real **+ las aserciones de reloj de los presupuestos de latencia que declara U1**
 - Touches: `package.json`, `angular.json`, `tsconfig.json`, `src/app/**`, `features/**`, `cucumber.js`
-- Tests: escenarios BDD (US1.1/US1.2) + pruebas unitarias por servicio/componente (TDD)
+- Tests: escenarios BDD (US1.1/US1.2) + pruebas unitarias por servicio/componente (TDD) **+ 2 aserciones de presupuesto de latencia (render inicial y reflejo SSE), en Chrome Headless**
 
 Metodología `custom`: primero los escenarios BDD (Given/When/Then) antes de implementar; después, para cada unidad de código, la prueba unitaria TDD antes del código.
 
@@ -21,12 +23,19 @@ Metodología `custom`: primero los escenarios BDD (Given/When/Then) antes de imp
 - [x] Step 9 — Run BDD green + refactor: ejecutar escenarios y pruebas unitarias; ajustar sin cambiar el comportamiento.
 - [x] Step 10 — Build/CI config y documentación: script de build (`ng build`) y de test; `code-summary` y trazabilidad.
 
+## Pasos de la reparación (Loop-back 5, 2026-12-10)
+
+- [x] Step 11 — **Red**: aserciones de reloj del presupuesto de **render inicial < 1 s** (NFR4.2, T-RENDER) en `src/app/intents/intents-view/intents-view.component.spec.ts` (o, si no existe ese spec, en `src/app/intents/intent-list/intent-list.component.spec.ts`): se mide con `performance.now()` el tiempo entre el arranque del componente y el primer render con datos, y se afirma que queda por debajo de 1000 ms. La medición se hace en el runner real (Chrome Headless), que es el motor de navegador del proyecto.
+- [x] Step 12 — **Red**: aserción de reloj del presupuesto de **reflejo de un evento SSE < 1 s** (NFR4.2, T-SSE) en `src/app/intents/services/viewer-state.service.spec.ts`: se emite un evento por el `Subject` de eventos, se mide el tiempo hasta que las señales del servicio reflejan el cambio y se afirma que queda por debajo de 1000 ms.
+- [x] Step 13 — **Green + documentación**: las dos aserciones en verde con el comando scoped de la unidad; `unit-test-instructions.md` documenta qué mide cada una, en qué runner y con qué umbral; `code-summary.md` registra los tiempos medidos; `traceability.json` añade las filas de NFR4.2 que cubren estos dos presupuestos. No se relaja ningún umbral: si una aserción no pasa, se investiga el componente, no se sube el límite.
+
 ## Trazabilidad historia → pasos
 
 | Historia | Pasos |
 |---|---|
 | US1.1 (lista de intents) | 1, 2, 3, 4, 5, 8, 9 |
 | US1.2 (detalle por etapa) | 1, 2, 3, 4, 6, 7, 8, 9 |
+| NFR4.2 (presupuestos de latencia) | 11, 12, 13 |
 
 ## Test files (MANDATORY)
 
@@ -96,7 +105,7 @@ Metodología `custom`: primero los escenarios BDD (Given/When/Then) antes de imp
       "Documentation and traceability."
     ]
   },
-  "input_sha256": "sha256:9ce9fcd516a44967536019f1ad71aafdb9930b031e15e851227d2af6593fde2c",
-  "contract_sha256": "sha256:95af571721358ae3cc17738ae876a60ce59c2b25df2c809b18dc79e66e84a8b5"
+  "input_sha256": "sha256:bb956bac437f9127cb2d4264bce21e5e3d70b5ca1dc4f2e328900791ca347e0e",
+  "contract_sha256": "sha256:9df6f503fb4bd4d1264848a5f2f8450daf10b924c637cf47ee8c48597e1a91e4"
 }
 ```

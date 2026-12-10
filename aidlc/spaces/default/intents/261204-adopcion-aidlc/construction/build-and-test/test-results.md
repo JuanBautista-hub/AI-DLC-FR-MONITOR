@@ -1,14 +1,14 @@
 # Test Results — Observabilidad del visor (Angular)
 
-Compilación y suite completa sobre el proyecto ensamblado (U1 + U2 + U3 + U4). **Cuarta ejecución** (2026-12-07T00:22Z): la primera falló con tres objetivos `Not Met` (Loop-back 1), la segunda dejó cuatro `Unverified` y dos puntos de alcance del historial (Loop-back 2), y la tercera, ya reparados esos dos puntos, dejó **un objetivo `Not Met` nuevo** (la paginación del historial) y **cuatro hallazgos `Major`** del review de U3 (Loop-back 3).
+Compilación y suite completa sobre el proyecto ensamblado (U1 + U2 + U3 + U4). **Quinta ejecución** (2026-12-10T01:54Z–02:05Z): es la primera que se ejecuta después de la cuarta reparación (Loop-back 4, U3). Las cuatro anteriores terminaron en loop-back; esta deja **un solo objetivo `Not Met` menos** (T-PAGINATION pasa a `Met`) y ningún hallazgo `Major` abierto del review de U3 sobre el contenido del historial.
 
 ## 1. Build
 
 | Comando | Código | Resultado |
 |---|---|---|
 | `npm run build:css` | 0 | Tailwind 4 → `public/tailwind.css` |
-| `npm run build:app` | 0 | `ng build` → `dist/aidlc-viewer-app`; chunk lazy por vista (intents, pipeline, document, activity, approvals) |
-| `npm run build` (ambos) | 0 | Aviso (no error) del builder de CSS sobre rutas absolutas de Windows |
+| `npm run build:app` | 0 | `ng build` → `dist/app`; chunk lazy por vista (intents, pipeline, document, activity, approvals) |
+| `npm run build` (ambos) | 0 | Dos avisos (no errores) del builder de CSS sobre rutas absolutas de Windows |
 | `npx tsc --noEmit` | 0 | Sin errores de tipos en `src/**` y `features/**` |
 
 ## 2. Comandos de prueba ejecutados
@@ -19,16 +19,16 @@ Cada comando distinto de las instrucciones de prueba por unidad se ejecutó **un
 |---|---|---|
 | `npx ng test --watch=false --include='src/app/intents/**/*.spec.ts'` | 0 | 69/69 SUCCESS (Chrome Headless 158) |
 | `npx ng test --watch=false --include='src/app/pipeline/**/*.spec.ts' --include='src/app/document/**/*.spec.ts'` | 0 | 50/50 SUCCESS |
-| `npx ng test --watch=false --include='src/app/approvals/**/*.spec.ts'` | 0 | 46/46 SUCCESS |
+| `npx ng test --watch=false --include='src/app/approvals/**/*.spec.ts'` | 0 | 53/53 SUCCESS |
 | `npx ng test --watch=false --include='src/app/activity/**/*.spec.ts' --include='src/app/shared/toast/**/*.spec.ts'` | 0 | 53/53 SUCCESS |
 | `npx cucumber-js features/intents.feature` | 0 | 7 escenarios / 70 pasos |
 | `npx cucumber-js features/pipeline.feature` | 0 | 7 escenarios / 69 pasos |
-| `npx cucumber-js features/approvals.feature` | 0 | 23 escenarios / 237 pasos |
+| `npx cucumber-js features/approvals.feature` | 0 | 31 escenarios / 312 pasos |
 | `npx cucumber-js features/activity.feature` | 0 | 11 escenarios / 110 pasos |
-| `npm test` (suite completa, checkpoint) | 0 | 220/220 SUCCESS |
-| `npx ng test --watch=false --include='src/app/**/*.spec.ts' --code-coverage` | 0 | 220/220 SUCCESS; informe en `coverage/aidlc-viewer-app/` |
+| `npm test` (suite completa) | 0 | 227/227 SUCCESS |
+| `npx ng test --watch=false --include='src/app/**/*.spec.ts' --code-coverage` | 0 | 227/227 SUCCESS; informe en `coverage/aidlc-viewer-app/` |
 
-**Totales**: 220 pruebas unitarias (Chrome Headless 158, motor de navegador real) y 48 escenarios BDD / 486 pasos. Cero fallos, cero saltados.
+**Totales**: 227 pruebas unitarias (Chrome Headless 158, motor de navegador real) y 56 escenarios BDD / 561 pasos. Cero fallos, cero saltados.
 
 ## 3. Cobertura
 
@@ -38,59 +38,61 @@ Resumen global: `Statements 90.47 % (912/1008)`, `Branches 74.25 % (349/470)`, `
 
 | Unidad | Líneas cubiertas | Total | % |
 |---|---|---|---|
-| U1 `u1-skeleton-intents` | 196 | 216 | 90.74 % |
-| U2 `u2-pipeline-document` (pipeline) | 107 | 126 | 84.92 % |
-| U2 `u2-pipeline-document` (document) | 154 | 166 | 92.77 % |
-| U3 `u3-approvals` | 128 | 132 | 96.97 % |
-| U4 `u4-activity-toasts` (activity) | 145 | 151 | 96.03 % |
-| U4 `u4-activity-toasts` (shared/toast) | 74 | 75 | 98.67 % |
-| **Total proyecto** | **808** | **870** | **92.87 %** |
+| U1 `u1-skeleton-intents` (`src/app/intents`) | 196 | 216 | 90,74 % |
+| U2 `u2-pipeline-document` (`src/app/pipeline`) | 107 | 126 | 84,92 % |
+| U2 `u2-pipeline-document` (`src/app/document`) | 154 | 166 | 92,77 % |
+| U3 `u3-approvals` (`src/app/approvals`) | 128 | 132 | 96,97 % |
+| U4 `u4-activity-toasts` (`src/app/activity`) | 147 | 153 | 96,08 % |
+| U4 `u4-activity-toasts` (`src/app/shared`) | 74 | 75 | 98,67 % |
+| `src/app/app-shell` (shell de U1) | 2 | 2 | 100 % |
+| **Total proyecto** | **808** | **870** | **92,87 %** |
 
 **Aviso de cobertura**: Karma solo instrumenta `src/`, así que el código nuevo del backend (`server/approval-history.js`, `server/activity.js`, `server/lib/http.js`) **no entra en la métrica**. No hay runner de pruebas del backend en este repositorio y el plan no permite añadirlo: ese código se cubre con los escenarios BDD sobre funciones puras y con la verificación en caliente. No se bajó ni desactivó ningún umbral.
 
 ## 4. Verificación en caliente (servidor local real)
 
-Con `node server.js` y `AIDLC_ROOT` apuntando al registro AI-DLC de este proyecto:
+Con `node server.js` y `AIDLC_ROOT` apuntando al registro AI-DLC de este proyecto (`…\AI-DLC-FR-MONITOR\aidlc`), `AIDLC_NO_WATCH=1`:
 
 | Comprobación | Resultado |
 |---|---|
-| `GET /api/approvals` | 200 en **31 ms**, `approvals=[]`: **0 pendientes** (en este instante ninguna etapa del único intent del workspace está en estado `awaiting`) |
-| `GET /api/approvals/history?limit=100&offset=0` | 200 en **17 ms** — **16 decisiones** servidas (la tercera ejecución servía 22: el tope de 1000 entradas de audit recorta ahora 6 decisiones de este mismo intent) |
-| `GET /api/approvals/history?limit=5&offset=5` | 200, tramo distinto, `total` invariante (16) |
-| `GET /api/activity` | 200 en **18 ms**, `items=200` (feed del audit con actor y hora) |
-| `GET /api/overview` | 200 en **18 ms** (ejecución anterior; su ruta no cambió en el Loop-back 3) |
-| `GET /api/approvals` con `Origin: http://evil.example` | **403** |
-| `GET /api/file?path=../../package.json` | **400** (ejecución anterior; su ruta no cambió en el Loop-back 3) |
-| Error interno forzado en la API de aprobaciones | **500 `application/problem+json`**, con el mensaje interno **solo en el log del servidor** (ejecución anterior; su ruta no cambió en el Loop-back 3) |
+| `GET /api/approvals` | 200 en **5,3 ms**, `approvals=[]`: **0 pendientes** (ninguna etapa del único intent del workspace está en estado `awaiting` en este instante) |
+| `GET /api/approvals/history?limit=100&offset=0` (fría) | 200 en **15,8 ms** — **`total: 70`** y 70 decisiones servidas (las 100 más recientes caben enteras). Antes de la cuarta reparación el mismo endpoint devolvía `total: 15` |
+| `GET /api/approvals/history?limit=3&offset=3` | 200, tramo distinto (primera fila `2026-12-07T00:22:41Z`) y **`total` invariante: 70** |
+| `GET /api/approvals/history?limit=100&offset=0` (cálida) | 200 en **1,8 ms** (caché de decisiones por intent ya poblada) |
+| `GET /api/activity` | 200 en **14,2 ms**, `items=200` (feed del audit con actor y hora) |
+| `GET /api/overview` | 200 en **14,3 ms** |
+| `GET /api/approvals` con `Origin: http://evil.example` | **403** `application/problem+json` → `{"type":"/problems/origin-not-allowed","title":"Origen no permitido","status":403,"detail":"La petición no procede del mismo origen que el visor."}` |
+| `GET /api/file?path=../../package.json` | **400** |
+| Error interno forzado en la API de aprobaciones | **500 `application/problem+json`** con el mensaje interno solo en el log del servidor (ejecución anterior; su ruta no cambió en la cuarta reparación, y el cuerpo de `sendFailure` lo cubre un escenario BDD en verde) |
 
-Primera fila de la historia: `Aprobación de etapa: code-generation · u3-approvals`, etapa `code-generation`, decisión `approved`, fecha `2026-12-06T22:09:38Z`.
+Primera fila del historial: `2026-12-10T01:51:46Z · approved · code-generation · Aprobación de etapa: code-generation`, con `intent: 261204-adopcion-aidlc`. **Las 70 filas declaran su origen** (`intent` y `workspace`): 70 de 70.
 
 **Nota de entorno**: el visor resuelve su raíz AI-DLC desde el estado persistido del proyecto (`config.root`), que en esta máquina apunta a otro workspace (`admin-FTTH`); con esa raíz el historial sale vacío. La comprobación de arriba apunta `AIDLC_ROOT` al registro de este proyecto, que es el que corresponde a este cambio.
 
-**Nota sobre el ámbito del workspace**: este workspace contiene **un solo intent** (`261204-adopcion-aidlc`), así que el ámbito «todo el workspace» y el «intent activo» dan hoy el mismo resultado y la comprobación en caliente no puede discriminar entre los dos. La discriminación está cubierta por los escenarios BDD de U3, que construyen dos intents sintéticos («La lista de pendientes abarca todo el espacio de trabajo» y «El ámbito de un intent concreto acota la lista de pendientes»).
+**Nota sobre el ámbito del workspace**: este workspace contiene **un solo intent** (`261204-adopcion-aidlc`), así que el ámbito «todo el workspace» y el «intent activo» dan hoy el mismo resultado y la comprobación en caliente no puede discriminar entre los dos. La discriminación está cubierta por los escenarios BDD de U3, que construyen dos intents sintéticos («La lista de pendientes abarca todo el espacio de trabajo» y «El ámbito de un intent concreto acota la lista de pendientes»). Con otra raíz AI-DLC el mismo código sirve pendientes y decisiones de trabajos ajenos, y por eso cada fila declara ahora su `intent` y su `workspace`.
 
 ## 5. Matriz de verificación de objetivos (final)
 
 | Target ID | Origen | Esperado | Real | Evidencia | Owning Stage | Verdict |
 |---|---|---|---|---|---|---|
-| T-API-LATENCY | `nfr-requirements/performance-requirements.md` NFR4.2 (U1–U4) | < 200 ms | 31 ms (`/api/approvals`), 17 ms (`/api/approvals/history`), 18 ms (`/api/activity`), 18 ms (`/api/overview`) | §4 | — | **Met** |
+| T-API-LATENCY | `nfr-requirements/performance-requirements.md` NFR4.2 (U1–U4) | < 200 ms | 5,3 ms (`/api/approvals`), 15,8 ms fría y 1,8 ms cálida (`/api/approvals/history`), 14,2 ms (`/api/activity`), 14,3 ms (`/api/overview`) | §4 | — | **Met** |
 | T-COVERAGE-PROJECT | `tech-stack-decisions.md` NFR1.1 (4 unidades) | ≥ 80 % de líneas del código nuevo | 92,87 % (808/870) | §3 | — | **Met** |
 | T-COVERAGE-U1 | NFR1.1 (U1) | ≥ 80 % | 90,74 % (196/216) | §3 | — | **Met** |
 | T-COVERAGE-U2 | NFR1.1 (U2) | ≥ 80 % | 84,92 % (pipeline) y 92,77 % (document) | §3 | — | **Met** |
 | T-COVERAGE-U3 | NFR1.1 (U3) | ≥ 80 % | 96,97 % (128/132) | §3 | — | **Met** |
-| T-COVERAGE-U4 | NFR1.1 (U4) | ≥ 80 % | 96,03 % (activity) y 98,67 % (shared) | §3 | — | **Met** |
+| T-COVERAGE-U4 | NFR1.1 (U4) | ≥ 80 % | 96,08 % (activity) y 98,67 % (shared) | §3 | — | **Met** |
 | T-COVERAGE-IN-CI | NFR1.1 («verificado en CI antes de integrar») | CI ejecuta la cobertura antes de integrar | — | — | ci-pipeline | **N/A** |
 | T-TYPES | `tech-stack-decisions.md` NFR3.1 («sin errores de tipos») | `tsc --noEmit` sin errores | 0 errores | §1 | — | **Met** |
-| T-SUITE-GREEN | NFR3.1 + `scope_floor` («Keep the existing test suite green») | suite completa verde | 220/220 unitarias + 48 escenarios / 486 pasos BDD | §2 | — | **Met** |
+| T-SUITE-GREEN | NFR3.1 + `scope_floor` («Keep the existing test suite green») | suite completa verde | 227/227 unitarias + 56 escenarios / 561 pasos BDD | §2 | — | **Met** |
 | T-TESTVOL | Testing Contract `strategy_volume` | ≥ 1 prueba unitaria de camino feliz por componente | 26 `*.spec.ts` cubren los 26 componentes/servicios/modelos nuevos | §2 | — | **Met** |
 | T-SERVE | `performance-requirements.md` NFR4.2 (U1, U3) | `127.0.0.1:5600`, sin contenedores | servidor local; sin contenedores ni entornos cloud | §4 | — | **Met** |
-| T-PAGINATION | NFR4.2 y NFR Design (U3) | historial ≤ 100 decisiones más recientes, paginado con `limit`/`offset` | la paginación funciona (`limit`/`offset` validados, `total` invariante), pero la fuente se recorta por **entradas de audit** (tope 1000 por intent) y no por decisiones: el endpoint sirve **16 decisiones** —6 menos que en la ejecución anterior, y de este mismo intent—, de modo que no llega a las 100 más recientes y `total` es un total parcial | §4, §6 (F-11) | — | **Not Met** |
-| T-RFC9457 | `security-requirements.md` NFR4.4 (4 unidades) | errores en `application/problem+json` | **Cumplido** en la API nueva/reconciliada (500 y 403), sin filtrar el mensaje interno; la UI normaliza con `parseProblem` | §4 | — | **Met** |
+| T-PAGINATION | NFR4.2 y NFR Design (U3) | historial ≤ 100 decisiones más recientes, paginado con `limit`/`offset` | la paginación se aplica sobre **decisiones**: `total: 70` es el número real de decisiones del audit completo y la página trae las más recientes; `limit`/`offset` paginan con `total` invariante | §4 | — | **Met** |
+| T-RFC9457 | `security-requirements.md` NFR4.4 (4 unidades) | errores en `application/problem+json` | **Cumplido** en la API nueva/reconciliada: 403 con `Content-Type: application/problem+json` comprobado en esta ejecución; el 500 forzado se comprobó en la ejecución anterior y su ruta no cambió; la UI normaliza con `parseProblem` | §4 | — | **Met** |
 | T-SECURITY | `security-requirements.md` NFR4.3 (4 unidades) | solo lectura, sin secretos, rutas confinadas, origen, escape | 403 con `Origin` ajeno; 400 con `../../`; el visor Angular escapa Markdown/HTML; las vistas no escriben en el workspace | §4 | — | **Met** |
 | T-ACTIVITY-FEED | C1 (`GET /api/activity`), AC4.1.1 | el feed del audit existe y trae actor y hora | 200 con `items=200` de `ActivityEventView[]` | §4 | — | **Met** |
-| T-PENDING-SCOPE | `security-requirements.md` NFR4.3 (U3), Q1 = A | pendientes e historial abarcan **todo el espacio de trabajo** | la lista de pendientes ya **no** filtra por el intent activo (`collectPending()` con ámbito `workspace`) y el historial agrega el audit de todos los intents; cubierto por los escenarios BDD «La lista de pendientes abarca todo el espacio de trabajo» y «El historial del backend agrega las decisiones de todos los intents del workspace» | §2 | — | **Met** |
-| T-GATE-ROWS | AC3.2.1, C1 | el historial muestra decisiones de la persona, no filas que escribió el motor | las reaperturas que escribió el motor (`Reopen: jump` / `Reopen: redo`) quedan fuera del historial; cubierto por los escenarios BDD «La reapertura de etapa escrita por el motor no aparece en el historial» y «Una reapertura de etapa no cuenta como decisión de la persona» | §2 | — | **Met** |
-| T-RENDER | `performance-requirements.md` NFR4.2 (U1–U3) | render inicial < 1 s | sin medición: las suites corren en Chrome Headless (motor real) pero ninguna aserción mide tiempos, y `npm test` tampoco | §2 | performance-validation | **Unverified** |
+| T-PENDING-SCOPE | `security-requirements.md` NFR4.3 (U3), Q1 = A | pendientes e historial abarcan **todo el espacio de trabajo** | la lista de pendientes no filtra por el intent activo (`collectPending()` con ámbito `workspace`) y el historial agrega el audit de todos los intents; cubierto por los escenarios BDD «La lista de pendientes abarca todo el espacio de trabajo» y «El historial del backend agrega las decisiones de todos los intents del workspace» | §2 | — | **Met** |
+| T-GATE-ROWS | AC3.2.1, C1 | el historial muestra decisiones de la persona, no filas que escribió el motor | las reaperturas que escribió el motor (`Reopen: jump` / `Reopen: redo`) quedan fuera del historial y `Reopen: change` (la petición de cambios de la persona) entra como rechazo; cubierto por los escenarios BDD de la cuarta reparación | §2 | — | **Met** |
+| T-RENDER | `performance-requirements.md` NFR4.2 (U1–U3) | render inicial < 1 s | sin medición: las suites corren en Chrome Headless (motor real) pero ninguna aserción mide tiempos | §2 | performance-validation | **Unverified** |
 | T-SSE | `performance-requirements.md` NFR4.2 (U1–U4) | reflejo de un evento SSE < 1 s | sin medición (misma razón que T-RENDER) | §2 | performance-validation | **Unverified** |
 | T-DOC | `performance-requirements.md` NFR4.2 (U2) | apertura de documento < 1 s | sin medición (misma razón que T-RENDER) | §2 | performance-validation | **Unverified** |
 | T-TOAST | `performance-requirements.md` (U4) | toast visible < 1 s | sin medición (misma razón que T-RENDER) | §2 | performance-validation | **Unverified** |
@@ -100,23 +102,26 @@ Leyenda: `Met` = comprobado con evidencia en esta máquina; `Not Met` = objetivo
 
 ## 6. Diagnóstico de los fallos
 
-Resueltos: **F-1** (RFC 9457 a medio aplicar), **F-2** (historial sin fuente durable) y **F-3** (`GET /api/activity` inexistente), por el Loop-back 1; **F-6** (la lista de pendientes filtrada por el intent activo) y **F-7** (las reaperturas de etapa del motor presentadas como rechazos), por el Loop-back 3. Abiertos:
+Resueltos: **F-1** (RFC 9457 a medio aplicar), **F-2** (historial sin fuente durable) y **F-3** (`GET /api/activity` inexistente), por el Loop-back 1; **F-6** (la lista de pendientes filtrada por el intent activo) y **F-7** (las reaperturas de etapa del motor presentadas como rechazos), por el Loop-back 3; **F-11** (el tope del historial recortaba por entradas de audit), **F-12** (la exclusión de reaperturas descartaba también `Reopen: change`), **F-13** (las decisiones de plan y de resumen no entraban en el historial) y **F-14** (la fila no declaraba su origen), por el Loop-back 4. Abiertos:
 
-- **F-4 — Cuatro presupuestos de latencia en el navegador sin medición** (T-RENDER, T-SSE, T-DOC, T-TOAST: `Unverified`). Los NFR los prescriben como «verificación manual/local en el checkpoint; no hay entorno de carga» y ninguna suite asserta tiempos. *Fix candidato A*: aserciones de reloj en las suites de componentes (corren en Chrome Headless) — esfuerzo medio, riesgo medio (frágiles bajo carga; convertirían la suite en un test de rendimiento, que el Testing Contract no pide). *Fix candidato B*: dejarlos en `performance-validation` (4.6) — esfuerzo ninguno, riesgo: quedan sin medir hasta esa etapa. **La persona ya eligió B** en el Loop-back 1.
+- **F-4 — Cuatro presupuestos de latencia en el navegador sin medición** (T-RENDER, T-SSE, T-DOC, T-TOAST: `Unverified`). Los NFR los prescriben como «verificación manual/local en el checkpoint; no hay entorno de carga» y ninguna suite asserta tiempos. *Fix candidato A*: aserciones de reloj en las suites de componentes (corren en Chrome Headless) — esfuerzo medio, coste financiero ninguno, riesgo medio (frágiles bajo carga; convertirían la suite en un test de rendimiento, que el Testing Contract no pide). *Fix candidato B*: dejarlos en `performance-validation` (4.6) — esfuerzo ninguno, coste financiero ninguno, riesgo: quedan sin medir hasta esa etapa. **La persona ya eligió B** en el Loop-back 1, y esa decisión sigue vigente: `performance-validation` está en el plan (`[ ]`, más adelante) y es la etapa que los posee.
 - **F-5 — Trazabilidad transversal con 10 IDs sin cubrir** (`cross-unit-traceability.md`): seis son obligaciones de CI (`ci-pipeline`) y cuatro son requisitos de proceso cuya evidencia está en el audit y en los planes.
-- **F-6 — Cerrado por el Loop-back 3**: la lista de pendientes ya no se filtra por el intent activo; el ámbito por defecto es el espacio de trabajo (`server/approvals.js`, `WORKSPACE_SCOPE`), sin tocar ningún archivo de U1.
-- **F-7 — Cerrado por el Loop-back 3**: el historial excluye las reaperturas que escribió el motor (`server/approval-history.js`, `isReopen`), con dos escenarios BDD que lo cubren. La exclusión, sin embargo, es **demasiado amplia**: ver F-12.
 - **F-8 — El repositorio no tiene ESLint ni Prettier** pese a la regla afirmada del equipo, y el pipeline de CI no ejecuta lint ni formato: ese gate solo puede montarse en `ci-pipeline`.
 - **F-9 — La pestaña «Aprobaciones» del shell sigue deshabilitada**: `app-shell.component.ts` es de U1 y ningún plan lo toca, así que la vista se alcanza por URL (`/app/approvals`).
-- **F-10 — Límites del historial** (menores del review): la detección de «pregunta de puerta» es una heurística por texto de opciones indexada por etapa/unidad, y el coste por página medido (176 ms con 24 intents) queda cerca del presupuesto de 200 ms, sin caché.
-- **F-11 — El tope del historial recorta por entradas de audit, no por decisiones** (T-PAGINATION, `Not Met`; `Major` del review de U3). `listApprovalHistory()` lee como mucho `AUDIT_LIMIT = 1000` entradas de audit por intent (`server/approval-history.js`), de modo que: (a) el endpoint sirve **16 decisiones** en lugar de las 22 que servía antes del Loop-back 3 —6 decisiones perdidas **de este mismo intent**, que sí cabían en las 1000 últimas entradas; (b) nunca se llega a las «100 decisiones más recientes» que fija NFR4.2, porque el recorte ocurre antes, en el audit; y (c) el `total` que devuelve la API es un total parcial. *Impacto*: esfuerzo bajo-medio (contar decisiones en vez de entradas, o leer el audit completo y paginar en memoria), coste financiero ninguno, riesgo bajo-medio (el audit de un intent largo puede pesar más en memoria).
-- **F-12 — La exclusión de las reaperturas descarta también la petición de cambios de la persona** (`Major` del review de U3). `isReopen()` decide por la **presencia** del campo `Reopen`, así que descarta igual `Reopen: jump` (reapertura del motor: correcto) y `Reopen: change` (**la petición de cambios de la persona**: incorrecto). El propio motor distingue los dos casos por el **valor** del campo: `aidlc-lib.ts` (`rejectionIsFreshAttempt`) considera «intento nuevo» solo cuando el valor es distinto de `change`. Con el código actual, un rechazo de puerta con `Reopen: change` desaparece del historial. *Impacto*: esfuerzo bajo (una comparación de valor), coste financiero ninguno, riesgo bajo.
-- **F-13 — El historial no incluye las decisiones de aprobación de plan ni de confirmación de resumen** (`Major` del review de U3). El motor registra `PLAN_APPROVAL_RECORDED` (3 en este audit) y `SUMMARY_CONFIRMATION_RECORDED` (12) como decisiones de la persona, y las lista en `DECISION_CLOSING_EVENTS` (`aidlc-lib.ts`), pero `toApprovalDecisions()` solo reconoce `DECISION_RECORDED`, `QUESTION_ANSWERED`, `GATE_APPROVED` y `GATE_REJECTED`: **15 decisiones de la persona no aparecen en el historial**. *Impacto*: esfuerzo bajo-medio (reconocer esos dos eventos y sus campos), coste financiero ninguno, riesgo bajo.
-- **F-14 — El ámbito del workspace no se puede distinguir en la vista** (`Major` del review de U3). Q1 = A de los NFR de U3 («pendientes e historial abarcan todo el espacio de trabajo»)前提 que «un único workspace» no se cumple en esta máquina: con otro `AIDLC_ROOT` el mismo código sirve **22 pendientes y 230 decisiones** de 20 trabajos ajenos. El contrato C3 (`ApprovalView`) tiene `id`, `stage`, `title`, `documentPath`, `decision` y `date`, pero **ningún campo de workspace o intent**: en el panel, dos filas de trabajos distintos son indistinguibles. *Impacto*: esfuerzo medio (añadir el campo al contrato C3, al view model del servidor y a la vista Angular, con sus pruebas), coste financiero ninguno, riesgo medio (cambio de contrato).
+- **F-10 — Límites del historial** (menores del review): la detección de «pregunta de puerta» es una heurística por texto de opciones indexada por etapa/unidad.
+- **F-15 — El presupuesto de latencia no está medido sobre el alcance elegido** (`Major` del review de U3 de este intento): la medición de §4 usa una raíz AI-DLC de **un solo intent** (70 decisiones, 15,8 ms fría), mientras el alcance del historial es todo el espacio de trabajo y `listApprovalHistory` recorre todos los intents leyendo su audit entero. Sobre una raíz con veinte trabajos (la que motivó ese alcance) no hay medición en esta máquina.
 
 ## 7. Loop-Back Log
 
-_(4 loop-backs; el cuarto lo autorizó la persona de forma explícita, por encima del límite de 3)_
+_(5 loop-backs; el cuarto y el quinto los autorizó la persona de forma explícita, por encima del límite de 3)_
+
+### Loop-back 5 — 2026-12-10T02:23:26Z
+
+- **Diagnosis**: la quinta ejecución no deja ningún objetivo `Not Met`, pero sí **cuatro objetivos `Unverified`**: T-RENDER (render inicial < 1 s, U1–U3), T-SSE (reflejo de un evento SSE < 1 s, U1–U4), T-DOC (apertura de documento < 1 s, U2) y T-TOAST (toast visible < 1 s, U4). Ninguna suite asserta tiempos y el comando de verificación (`npm test`) tampoco los mide, así que no hay comprobación ejecutable en esta máquina.
+- **Root-cause stage**: code-generation (3.5). Las suites de componentes que podrían medir esos cuatro presupuestos se generan en esa etapa y hoy no llevan ninguna aserción de reloj.
+- **Planned fix** (las cuatro unidades, porque los cuatro objetivos las abarcan): añadir aserciones de reloj en las suites de componentes, que corren en **Chrome Headless** (motor de navegador real), para los cuatro presupuestos: render inicial (U1, U2, U3), reflejo de un evento SSE (U1, U2, U3, U4), apertura de documento (U2) y toast visible (U4). Cada presupuesto llega con su prueba en la unidad que lo declara.
+- **Estimated impact**: esfuerzo medio (aserciones nuevas en las suites de varias unidades, con su documentación de umbrales); coste financiero: ninguno; riesgo: medio — las aserciones de tiempo son frágiles bajo carga y convierten la suite en una prueba de rendimiento, que el Testing Contract no pide hoy.
+- **Decisión de la persona**: «Retry with fix» (2026-12-10T02:23Z). Autoriza explícitamente el **quinto** loop-back, por encima del límite de 3/3.
 
 ### Loop-back 3 — 2026-12-06T22:20:00Z
 
@@ -145,7 +150,7 @@ _(4 loop-backs; el cuarto lo autorizó la persona de forma explícita, por encim
   Cada punto llega con sus escenarios BDD (`features/approvals.feature`) y sus pruebas unitarias (`src/app/approvals/**`).
 - **Estimated impact**: esfuerzo medio (cambios en el servidor de aprobaciones, en el contrato C3 y en la vista Angular, con sus pruebas); coste financiero: ninguno; riesgo medio — el punto 4 es un cambio de contrato y el punto 1 cambia la semántica de `total`.
 - **Decisión de la persona**: «Retry with fix» (2026-12-07T00:33Z). Autoriza explícitamente el **cuarto** loop-back, por encima del límite de 3/3.
-
+- **Resultado**: **cerrado en esta quinta ejecución**. U3 reconstruyó su unidad (35 pasos): la paginación se aplica sobre decisiones (`total: 70` real, 15,8 ms fría y 1,8 ms cálida), el filtro de reaperturas decide por el valor de `Reopen`, las decisiones de plan y de resumen entran en el historial y cada fila declara su `intent` y su `workspace` (70 de 70). El checkpoint quedó verificado (`npm test`, 227/227) y aprobado; los escenarios BDD de U3 suben a 31 (312 pasos) y las unitarias a 53. El review del intento (`reviews/review-05.md`) devolvió `READY` con 9 hallazgos previos corregidos, 18 que siguen aplicando (1 Major y 17 menores) y 2 nuevos (F-15). **T-PAGINATION pasa a `Met`** y ningún objetivo queda `Not Met`.
 
 ### Loop-back 1 — 2026-12-06T04:38:03Z
 

@@ -1,7 +1,15 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 
-import type { IntentDetail, IntentView, ViewStatus } from '../models/intent-view.models';
+import type {
+  IntentDetail,
+  IntentView,
+  RawIntentDetail,
+  RawOverview,
+  ViewStatus,
+} from '../models/intent-view.models';
 import { ViewerStateService } from '../services/viewer-state.service';
 import { IntentsViewComponent } from './intents-view.component';
 
@@ -63,5 +71,141 @@ describe('IntentsViewComponent', () => {
     state.intents.set([intent('261204-otro'), intent('261204-adopcion-aidlc', true)]);
     fixture.detectChanges();
     expect(state.selections).toEqual(['261204-adopcion-aidlc']);
+  });
+});
+
+/**
+ * Presupuesto de latencia del render inicial (NFR4.2 · T-RENDER).
+ *
+ * El reloj arranca al crear el componente y se detiene en el primer render con
+ * datos (lista de intents y detalle). Se usa el `ViewerStateService` real con
+ * la ACL real (`ViewerDataService` sobre `HttpClient`), de modo que el tiempo
+ * medido recorre el camino cliente completo: arranque del componente, carga,
+ * adaptación de la API, señales de estado y render en Chrome Headless. La API
+ * simulada responde al instante; el presupuesto de la API (< 200 ms) es otro.
+ * El umbral no se relaja: si la aserción falla, se investiga el componente.
+ */
+describe('IntentsViewComponent — presupuesto de render inicial (NFR4.2 · T-RENDER)', () => {
+  const RENDER_BUDGET_MS = 1000;
+  const INTENTS_IN_OVERVIEW = 12;
+  const ACTIVE_INTENT_ID = '261204-adopcion-aidlc';
+  const MAX_RENDER_ATTEMPTS = 5;
+
+  class FakeEventSource {
+    static instances: FakeEventSource[] = [];
+
+    onmessage: ((event: MessageEvent<string>) => void) | null = null;
+    onerror: ((event: Event) => void) | null = null;
+    closed = false;
+
+    constructor(readonly url: string) {
+      FakeEventSource.instances.push(this);
+    }
+
+    close(): void {
+      this.closed = true;
+    }
+  }
+
+  interface WindowWithEventSource {
+    EventSource: unknown;
+  }
+
+  /** Respuesta cruda de `GET /api/overview` con un volumen realista de intents. */
+  function rawOverview(): RawOverview {
+    return {
+      intents: Array.from({ length: INTENTS_IN_OVERVIEW }, (_, index) => ({
+        dirName: index === 0 ? ACTIVE_INTENT_ID : `2612${String(index + 10).padStart(2, '0')}-intent-${index + 1}`,
+        slug: `intent-${index + 1}`,
+        title: `Intent ${index + 1}`,
+        status: 'running',
+        active: index === 0,
+        current: 'code-generation',
+        scope: 'workshop',
+        progress: { done: 5, total: 10 },
+      })),
+    };
+  }
+
+  /** Respuesta cruda de `GET /api/intent` con etapas en varias fases. */
+  function rawDetail(): RawIntentDetail {
+    return {
+      dirName: ACTIVE_INTENT_ID,
+      slug: 'adopcion-aidlc',
+      title: 'Adopcion aidlc',
+      current: 'code-generation',
+      stages: {
+        inception: [
+          { name: 'requirements-analysis', status: 'completed' },
+          { name: 'user-stories', status: 'completed' },
+          { name: 'domain-design', status: 'completed' },
+        ],
+        construction: [
+          { name: 'functional-design', status: 'completed' },
+          { name: 'code-generation', status: 'running' },
+          { name: 'build-and-test', status: 'pending' },
+        ],
+      },
+      live: { stage: 'code-generation', phase: 'construction' },
+      progress: { done: 5, total: 6 },
+    };
+  }
+
+  function isRenderedWithData(view: ComponentFixture<IntentsViewComponent>): boolean {
+    const items = view.nativeElement.querySelectorAll('[data-testid="intent-item"]');
+    const detail = view.nativeElement.querySelector('[data-testid="intent-detail"]');
+    return items.length === INTENTS_IN_OVERVIEW && detail !== null;
+  }
+
+  let http: HttpTestingController;
+  let originalEventSource: unknown;
+  let view: ComponentFixture<IntentsViewComponent> | null = null;
+
+  beforeEach(async () => {
+    originalEventSource = (window as unknown as WindowWithEventSource).EventSource;
+    (window as unknown as WindowWithEventSource).EventSource = FakeEventSource;
+    FakeEventSource.instances = [];
+
+    await TestBed.configureTestingModule({
+      imports: [IntentsViewComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    view?.destroy();
+    view = null;
+    http.verify();
+    (window as unknown as WindowWithEventSource).EventSource = originalEventSource;
+  });
+
+  it('muestra el primer contenido con datos en menos de 1 s', async () => {
+    const overview = rawOverview();
+    const detail = rawDetail();
+
+    // El reloj arranca con el arranque del componente.
+    const startedAt = performance.now();
+    const created = TestBed.createComponent(IntentsViewComponent);
+    view = created;
+
+    let renderedWithData = false;
+    for (let attempt = 0; attempt < MAX_RENDER_ATTEMPTS && !renderedWithData; attempt += 1) {
+      created.detectChanges();
+      for (const request of http.match(() => true)) {
+        request.flush(request.request.url === '/api/overview' ? overview : detail);
+      }
+      created.detectChanges();
+      renderedWithData = isRenderedWithData(created);
+      if (!renderedWithData) await created.whenStable();
+    }
+
+    const elapsedMs = performance.now() - startedAt;
+    console.info(
+      `[T-RENDER] render inicial con datos: ${elapsedMs.toFixed(1)} ms (presupuesto < ${RENDER_BUDGET_MS} ms)`,
+    );
+
+    expect(renderedWithData).toBeTrue();
+    expect(elapsedMs).toBeLessThan(RENDER_BUDGET_MS);
   });
 });

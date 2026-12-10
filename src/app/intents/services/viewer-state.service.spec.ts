@@ -200,4 +200,40 @@ describe('ViewerStateService', () => {
 
     expect(service.selected()?.activeStage).toBe('domain-design');
   });
+
+  /**
+   * Presupuesto de latencia del reflejo de un evento SSE (NFR4.2 · T-SSE).
+   *
+   * El reloj arranca al emitir el evento por el `Subject` de eventos y se
+   * detiene cuando las señales del servicio reflejan el cambio (lista
+   * refrescada y etapa activa nueva). El umbral no se relaja: si la aserción
+   * falla, se investiga el servicio.
+   */
+  it('refleja un evento SSE en las señales en menos de 1 s (NFR4.2 · T-SSE)', () => {
+    const SSE_BUDGET_MS = 1000;
+    const refreshed = Array.from({ length: 25 }, (_, index) =>
+      intent(`2612${String(index + 10).padStart(2, '0')}-intent-${index + 1}`),
+    );
+
+    service.loadIntents();
+    data.intentsSubject.next([intent('261204-adopcion-aidlc')]);
+    service.select('261204-adopcion-aidlc');
+    data.detailSubject.next(detail('code-generation'));
+    service.connectEvents();
+
+    const startedAt = performance.now();
+    data.eventsSubject.next({ type: 'sync', source: 'aidlc' });
+    data.intentsSubject.next(refreshed);
+    data.detailSubject.next(detail('domain-design'));
+    const reflected =
+      service.intents().length === refreshed.length && service.selected()?.activeStage === 'domain-design';
+    const elapsedMs = performance.now() - startedAt;
+
+    console.info(
+      `[T-SSE] reflejo de un evento SSE: ${elapsedMs.toFixed(2)} ms (presupuesto < ${SSE_BUDGET_MS} ms)`,
+    );
+
+    expect(reflected).toBeTrue();
+    expect(elapsedMs).toBeLessThan(SSE_BUDGET_MS);
+  });
 });
