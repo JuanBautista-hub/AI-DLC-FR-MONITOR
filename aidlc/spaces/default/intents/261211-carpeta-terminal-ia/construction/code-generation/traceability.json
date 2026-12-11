@@ -1,0 +1,125 @@
+{
+  "stage": "code-generation",
+  "requirements": [
+    {
+      "id": "FR1",
+      "implementation": [
+        "src/app/app-shell/app-shell.component.ts",
+        "src/app/app.routes.ts"
+      ],
+      "tests": [
+        "src/app/app-shell/app-shell.component.spec.ts",
+        "server/routes.test.js",
+        "features/workspace-tools.feature"
+      ]
+    },
+    {
+      "id": "FR1.1",
+      "implementation": [
+        "src/app/project/project-picker/project-picker.component.ts"
+      ],
+      "tests": [
+        "src/app/project/project-picker/project-picker.component.spec.ts",
+        "server/project.test.js",
+        "features/workspace-tools.feature"
+      ]
+    },
+    {
+      "id": "FR1.2",
+      "implementation": [
+        "src/app/terminal/terminal-view/terminal-view.component.ts"
+      ],
+      "tests": [
+        "src/app/terminal/terminal-view/terminal-view.component.spec.ts",
+        "server/routes.test.js",
+        "features/workspace-tools.feature"
+      ]
+    },
+    {
+      "id": "FR1.3",
+      "implementation": [
+        "src/app/ai/ai-view/ai-view.component.ts",
+        "server/ai.js"
+      ],
+      "tests": [
+        "src/app/ai/ai-view/ai-view.component.spec.ts",
+        "server/ai.test.js",
+        "features/workspace-tools.feature"
+      ]
+    },
+    {
+      "id": "FR1.4",
+      "implementation": [
+        "src/app/ai/ai-view/ai-view.component.ts",
+        "server/ai.js"
+      ],
+      "tests": [
+        "server/ai.test.js",
+        "features/workspace-tools.feature"
+      ]
+    },
+    {
+      "id": "NFR1",
+      "implementation": [
+        "server/ai.js",
+        "src/app/ai/ai-view/ai-view.component.ts"
+      ],
+      "tests": [
+        "server/ai.test.js",
+        "src/app/ai/ai-view/ai-view.component.spec.ts"
+      ]
+    },
+    {
+      "id": "NFR2",
+      "implementation": [
+        "aidlc/spaces/default/intents/261211-carpeta-terminal-ia/construction/code-generation/code-generation-plan.md"
+      ],
+      "tests": [
+        "npm test",
+        "npx ng test --watch=false --code-coverage",
+        "node --experimental-test-coverage --test server/aidlc.test.js server/files-save.test.js server/routes-intents.test.js server/store-sync.test.js server/ai.test.js server/project.test.js server/routes.test.js server/approvals.test.js server/activity.test.js server/approval-history.test.js",
+        "npm run test:bdd"
+      ]
+    }
+  ],
+  "upstream_ids": [
+    "FR1.1",
+    "FR1.2",
+    "FR1.3",
+    "FR1.4",
+    "NFR1",
+    "NFR2"
+  ],
+  "coverage": [
+    {
+      "id": "FR1.1",
+      "status": "OK",
+      "target": "src/app/project/project-picker/project-picker.component.ts"
+    },
+    {
+      "id": "FR1.2",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-view.component.ts"
+    },
+    {
+      "id": "FR1.3",
+      "status": "OK",
+      "target": "src/app/ai/ai-view/ai-view.component.ts"
+    },
+    {
+      "id": "FR1.4",
+      "status": "OK",
+      "target": "server/ai.js"
+    },
+    {
+      "id": "NFR1",
+      "status": "OK",
+      "target": "server/ai.test.js"
+    },
+    {
+      "id": "NFR2",
+      "status": "Deferred",
+      "target": "Node-only line coverage measured at 56.65% (26 files including 18 server modules and 8 test files), below the affirmed 80% floor; no combined Angular/Node percentage is reported."
+    }
+  ]
+}

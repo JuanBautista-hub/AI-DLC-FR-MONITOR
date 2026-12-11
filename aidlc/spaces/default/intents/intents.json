@@ -22,5 +22,13 @@
     "scope": "bugfix",
     "status": "in-flight",
     "request": "3d8d4c99"
+  },
+  {
+    "uuid": "01a26640-bb9d-7e3f-9ad3-1562747c60a4",
+    "slug": "carpeta-terminal-ia",
+    "dirName": "261211-carpeta-terminal-ia",
+    "scope": "bugfix",
+    "status": "in-flight",
+    "request": "48e40a6c"
   }
 ]
