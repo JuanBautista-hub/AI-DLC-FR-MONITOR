@@ -11,6 +11,8 @@
     { "id": "AC5.1.1", "status": "OK", "target": "src/app/shared/toast/toast.service.ts" },
     { "id": "AC5.1.2", "status": "OK", "target": "src/app/shared/toast/toast.models.ts" },
     { "id": "NFR4.2", "status": "OK", "target": "src/app/activity/activity-view/activity-view.component.ts" },
+    { "id": "NFR4.2", "status": "OK", "target": "src/app/activity/activity-view/activity-view.component.spec.ts" },
+    { "id": "NFR4.2", "status": "OK", "target": "src/app/shared/toast/toast.service.ts" },
     { "id": "NFR4.3", "status": "OK", "target": "src/app/activity/models/activity-view.models.ts" },
     { "id": "NFR4.4", "status": "OK", "target": "src/app/shared/toast/toast.component.ts" },
     { "id": "NFR4.4", "status": "OK", "target": "server/lib/http.js" },

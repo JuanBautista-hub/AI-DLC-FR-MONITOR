@@ -1,10 +1,12 @@
 # Code Generation Plan — U2 (u2-pipeline-document)
 
+> **Reparación (Loop-back 5, Build and Test, 2026-12-10).** Este plan se revisa en un nuevo intento tras el loop-back autorizado por la persona («Retry with fix»). Motivo: los cuatro presupuestos de latencia en el navegador (render inicial, reflejo de un evento SSE, apertura de documento y toast visible) quedaban `Unverified` porque ninguna suite mide tiempos. A U2 le tocan tres: **render inicial del timeline < 1 s**, **reflejo de un evento SSE < 1 s** y **apertura de documento < 1 s**. Se **conservan** los pasos 1–7 ya construidos y se añaden los pasos 8–11 de la reparación.
+
 ## Summary
 
-- Builds: vistas Angular de pipeline y de documento (US2.1, US2.2)
+- Builds: vistas Angular de pipeline y de documento (US2.1, US2.2) **+ las aserciones de reloj de los presupuestos de latencia que declara U2**
 - Touches: `src/app/pipeline/**`, `src/app/document/**`, `src/app/app.routes.ts`, `features/**`
-- Tests: escenarios BDD (US2.1/US2.2) + pruebas unitarias por servicio/componente (TDD)
+- Tests: escenarios BDD (US2.1/US2.2) + pruebas unitarias por servicio/componente (TDD) **+ 3 aserciones de presupuesto de latencia (render inicial del timeline, reflejo SSE y apertura de documento), en Chrome Headless**
 
 Metodología `custom`: escenarios BDD primero; luego prueba unitaria antes de cada componente.
 
@@ -17,6 +19,13 @@ Metodología `custom`: escenarios BDD primero; luego prueba unitaria antes de ca
 - [x] Step 5 — Routing `/pipeline` y `/document` + integración con `ViewerStateService`/`ViewerDataService` de U1.
 - [x] Step 6 — BDD green + refactor: ejecutar escenarios y pruebas; ajustar sin cambiar comportamiento.
 - [x] Step 7 — Build/test config y documentación: scripts, `code-summary` y trazabilidad.
+
+## Pasos de la reparación (Loop-back 5, 2026-12-10)
+
+- [x] Step 8 — **Red**: aserción de reloj del presupuesto de **render inicial del timeline < 1 s** (NFR4.2, T-RENDER) en `src/app/pipeline/pipeline-view/pipeline-view.component.spec.ts`: se mide con `performance.now()` el tiempo entre el arranque del componente y el primer render con datos (timeline y artefactos de la etapa activa), y se afirma que queda por debajo de 1000 ms. La medición se hace en el runner real (Chrome Headless), que es el motor de navegador del proyecto.
+- [x] Step 9 — **Red**: aserción de reloj del presupuesto de **reflejo de un evento SSE < 1 s** (NFR4.2, T-SSE) en `src/app/pipeline/pipeline-view/pipeline-view.component.spec.ts`: se emite un evento por el `Subject` de eventos, se mide el tiempo hasta que la vista refleja el cambio (etapa activa y artefactos recargados) y se afirma que queda por debajo de 1000 ms.
+- [x] Step 10 — **Red**: aserción de reloj del presupuesto de **apertura de documento < 1 s** (NFR4.2, T-DOC) en `src/app/document/document-viewer/document-viewer.component.spec.ts`: se mide el tiempo entre que se fija el input `path` y el primer render del contenido del documento, y se afirma que queda por debajo de 1000 ms.
+- [x] Step 11 — **Green + documentación**: las tres aserciones en verde con el comando scoped de la unidad; `unit-test-instructions.md` documenta qué mide cada una, en qué runner y con qué umbral; `code-summary.md` registra los tiempos medidos; `traceability.json` añade las filas de NFR4.2 que cubren estos tres presupuestos. No se relaja ningún umbral: si una aserción no pasa, se investiga el componente o el servicio, nunca se sube el límite.
 
 ## Test files (MANDATORY)
 

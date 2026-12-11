@@ -28,3 +28,15 @@ Desde la raíz del workspace; solo cubren los archivos de U2.
 1. Escenarios BDD primero.
 2. Prueba unitaria antes de cada componente.
 3. BDD en verde + refactor.
+
+## Aserciones de presupuesto de latencia (NFR4.2 · reparación Loop-back 5)
+
+Las tres se ejecutan dentro de las suites de esta unidad, en el runner real (Chrome Headless), y fallan si se supera el umbral. El tiempo medido se imprime en la salida del runner (`LOG: '[NFR4.2 · …] … ms (presupuesto < 1000 ms)'`).
+
+| Aserción | Archivo | Qué mide | Umbral |
+|---|---|---|---|
+| T-RENDER | `src/app/pipeline/pipeline-view/pipeline-view.component.spec.ts` | `performance.now()` desde antes de crear el componente hasta el primer render con datos (timeline con etapa activa y artefactos de la etapa activa) | < 1000 ms |
+| T-SSE | `src/app/pipeline/pipeline-view/pipeline-view.component.spec.ts` | desde `events$.next({ type: 'sync' })` hasta que la vista refleja el cambio (etapa activa movida y artefactos recargados) | < 1000 ms |
+| T-DOC | `src/app/document/document-viewer/document-viewer.component.spec.ts` | desde que se fija el input `path` hasta el primer render del contenido del documento | < 1000 ms |
+
+Los dobles de prueba responden de forma síncrona: miden el trabajo de navegador (creación, efectos, render), no la latencia de red ni el presupuesto de API (< 200 ms), que es otro. No se relaja ningún umbral: si una aserción no pasa, se investiga el componente o el servicio.

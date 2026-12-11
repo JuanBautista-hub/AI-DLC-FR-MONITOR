@@ -1,12 +1,14 @@
 # Code Generation Plan — U4 (u4-activity-toasts)
 
 > **Reparación (Loop-back 1, Build and Test, 2026-12-06).** Este plan se revisa en un nuevo intento tras el loop-back autorizado por la persona («Retry with fix»). Motivo: `GET /api/activity` (contrato C1) **no lo expone el backend**, así que el feed de actividad cae siempre en su fuente de reserva (`/api/notifications`) y no muestra el actor ni la hora del audit (AC4.1.1). Además, la API nueva/reconciliada responde `{ error: string }` en lugar de `application/problem+json` (RFC 9457), que es lo que exige el contrato y la corrección del equipo. Se **conservan** los pasos 1–6 ya construidos y se añaden los pasos 7–13 de la reparación.
+>
+> **Reparación (Loop-back 5, Build and Test, 2026-12-10).** Este plan se revisa de nuevo tras el loop-back autorizado por la persona («Retry with fix»). Motivo: los cuatro presupuestos de latencia en el navegador (render inicial, reflejo de un evento SSE, apertura de documento y toast visible) quedaban `Unverified` porque ninguna suite mide tiempos. A U4 le tocan dos de los cuatro: **reflejo de un evento SSE < 1 s** (T-SSE) y **toast visible < 1 s** (T-TOAST). Se **conservan** los pasos 1–13 ya construidos y se añaden los pasos 14–16 de la reparación.
 
 ## Summary
 
-- Builds: feed de actividad + toasts Angular (US4.1, US5.1) **+ el endpoint de backend `GET /api/activity` que C1 declara y faltaba**
+- Builds: feed de actividad + toasts Angular (US4.1, US5.1) **+ el endpoint de backend `GET /api/activity` que C1 declara y faltaba** **+ las aserciones de reloj de los presupuestos de latencia que declara U4**
 - Touches: `src/app/activity/**`, `src/app/shared/toast/**`, `src/app/app.routes.ts`, `features/**`, `server/routes.js`, `server/activity.js`, `server/lib/http.js` (formato de error)
-- Tests: escenarios BDD (US4.1/US5.1) + pruebas unitarias por componente (TDD) + aserciones del feed servido desde el audit
+- Tests: escenarios BDD (US4.1/US5.1) + pruebas unitarias por componente (TDD) + aserciones del feed servido desde el audit **+ 2 aserciones de presupuesto de latencia (reflejo de un evento SSE y toast visible), en Chrome Headless**
 
 Metodología `custom`: escenarios BDD primero; luego prueba unitaria antes de cada componente.
 
@@ -25,6 +27,12 @@ Metodología `custom`: escenarios BDD primero; luego prueba unitaria antes de ca
 - [x] Step 11 — Verificación en caliente: `node server.js` y comprobar que `GET /api/activity` responde 200 con la lista de eventos, que un `Origin` ajeno recibe 403 con `application/problem+json` y que `GET /api/file?path=../../package.json` recibe 400 con `application/problem+json`. Queda registrada en Build and Test.
 - [x] Step 12 — BDD green + refactor.
 - [x] Step 13 — Build/config y documentación (`code-summary` + `traceability.json` + `source-manifest.json`).
+
+## Pasos de la reparación (Loop-back 5, 2026-12-10)
+
+- [x] Step 14 — **Red**: aserción de reloj del presupuesto de **reflejo de un evento SSE < 1 s** (NFR4.2, T-SSE) en `src/app/activity/activity-view/activity-view.component.spec.ts`: se emite un evento por el `Subject` de eventos y se mide con `performance.now()` el tiempo hasta que el **DOM** refleja el evento (el feed muestra el evento nuevo en `[data-testid="activity-feed-event"]`), y se afirma que queda por debajo de 1000 ms. La aserción comprueba además que el evento **efectivamente cambió el DOM** (el feed pasó de un evento a dos), para que la medición no pueda pasar en vacío. La medición se hace en el runner real (Chrome Headless), que es el motor de navegador del proyecto.
+- [x] Step 15 — **Red**: aserción de reloj del presupuesto de **toast visible < 1 s** (NFR4.2, T-TOAST) en `src/app/activity/activity-view/activity-view.component.spec.ts`: con el `ToastService` **real** (no el doble), se emite por el `Subject` de eventos un evento notable y se mide con `performance.now()` el tiempo hasta que el toast está **montado y visible en el DOM** (`[data-testid="toast"]` presente con el mensaje del evento), y se afirma que queda por debajo de 1000 ms. Es el camino real de producción (evento SSE → `ToastService.show()` → overlay del CDK → toast en el DOM); el aserto comprueba que el toast se ve, no solo que la señal cambie. La prueba limpia el overlay del CDK al terminar, como hace `toast.service.spec.ts`.
+- [x] Step 16 — **Green + documentación**: las dos aserciones en verde con el comando scoped de la unidad; `unit-test-instructions.md` documenta qué mide cada una, en qué runner y con qué umbral; `code-summary.md` registra los tiempos medidos; `traceability.json` añade las filas de NFR4.2 que cubren estos dos presupuestos. No se relaja ningún umbral: si una aserción no pasa, se investiga el componente o el servicio, nunca se sube el límite.
 
 ## Test files (MANDATORY)
 

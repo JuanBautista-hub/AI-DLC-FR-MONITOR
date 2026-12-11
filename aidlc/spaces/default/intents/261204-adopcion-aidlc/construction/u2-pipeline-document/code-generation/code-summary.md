@@ -70,3 +70,45 @@ La cobertura de líneas supera el piso del equipo (80%). Build and Test debe med
 - Se actualizó la prueba de `AppShellComponent` para reflejar la pestaña Pipeline habilitada (paso de routing).
 - El build Angular emite dos avisos cosméticos («Unable to locate stylesheet» por `/vendor/fontawesome/...` y `/tailwind.css`), ya presentes en U1; los sirve el backend en tiempo de ejecución.
 - El test de imagen produce un 404 de `/raw/aidlc/captura.png` en Karma (no hay backend en la prueba); es esperado y no afecta al resultado.
+
+## Reparación (Loop-back 5, Build and Test, 2026-12-10)
+
+Los pasos 1–7 se verificaron sin cambios: las dos suites de la unidad estaban en verde antes de tocar nada (50 pruebas unitarias en Chrome Headless y 7 escenarios BDD).
+
+Se añadieron las tres aserciones de reloj de los presupuestos de latencia que declara U2 (NFR4.2): render inicial del timeline, reflejo de un evento SSE y apertura de documento. Son pruebas nuevas dentro de los `*.spec.ts` que el plan nombra; no se añadió ninguna dependencia ni configuración y no se cambió ningún componente de producción.
+
+### Archivos modificados en esta reparación
+
+- `src/app/pipeline/pipeline-view/pipeline-view.component.spec.ts` — doble `LatencyDataStub` (detalle y artefactos síncronos, flujo SSE como `Subject`) y bloque `PipelineViewComponent · presupuestos de latencia (NFR4.2)` con las aserciones **T-RENDER** y **T-SSE**. Los tests existentes no se tocaron.
+- `src/app/document/document-viewer/document-viewer.component.spec.ts` — constante `DOCUMENT_OPEN_BUDGET_MS = 1000`, helper `renderUntil` y la aserción **T-DOC**. Los tests existentes no se tocaron.
+
+### Decisiones de la reparación
+
+- **T-RENDER mide el camino cliente real**: el reloj arranca antes de `TestBed.createComponent` e incluye el primer `ngOnInit` (`state.load()`), la adaptación de la API, las señales y el render hasta que el DOM muestra el timeline con la etapa activa y los artefactos de esa etapa.
+- **T-SSE recorre el estado real de U1**: el bloque usa el `ViewerStateService` real (solo lectura, sin modificarlo) con el `ViewerDataService` sustituido por el doble; el evento entra por el `Subject` de `subscribeEvents()`, pasa por la recarga del detalle, llega a las señales y el efecto del componente recarga los artefactos. Un doble del estado habría medido código de prueba, no de producción.
+- **T-DOC arranca al fijar `path`**: la ventana incluye la petición del documento, su respuesta y el primer render del contenido.
+- **Sin latencia artificial**: los dobles responden de forma síncrona; no se mide el presupuesto de API (< 200 ms), que es otro.
+- **El umbral no se relaja**: 1000 ms en las tres aserciones. Si una fallara, se investigaría el componente o el servicio, nunca se subiría el límite.
+
+### Tiempos medidos
+
+| Presupuesto | Ejecución final | Rango en este intento | Umbral |
+|---|---|---|---|
+| Render inicial del timeline (T-RENDER) | 3,90 ms | 3,40 – 13,90 ms | < 1000 ms |
+| Reflejo de un evento SSE (T-SSE) | 0,90 ms | 0,90 – 1,00 ms | < 1000 ms |
+| Apertura de documento (T-DOC) | 0,60 ms | 0,50 – 0,60 ms | < 1000 ms |
+
+Los tiempos salen en la salida del runner (`LOG: '[NFR4.2 · …] … ms (presupuesto < 1000 ms)'`), en Chrome Headless 158.0.0.0 (Windows 10).
+
+### Comandos ejecutados en esta reparación
+
+- Unitarias de la unidad:
+  `npx ng test --watch=false --include='src/app/pipeline/**/*.spec.ts' --include='src/app/document/**/*.spec.ts'`
+  → **53 tests: PASS** (Chrome Headless 158.0.0.0); el árbol sin tocar daba 50.
+- BDD de la unidad:
+  `npx cucumber-js features/pipeline.feature`
+  → **7 escenarios, 69 pasos: PASS**, antes y después de los cambios.
+
+### Nota
+
+Los pasos 8–10 no produjeron un Red real: las tres aserciones pasaron en su primera ejecución porque los componentes ya cumplen el presupuesto y el plan no pide ningún cambio de producción. No se fabricó un fallo para tener una salida Red; el resultado registrado es el real.

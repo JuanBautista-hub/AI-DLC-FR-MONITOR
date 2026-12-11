@@ -19,6 +19,9 @@ class DataStub {
 
 const MARKDOWN_PATH = 'aidlc/spaces/default/intents/261204-adopcion-aidlc/construction/u2/functional-spec.md';
 
+/** Presupuesto de apertura de documento de NFR4.2: menos de 1 s. */
+const DOCUMENT_OPEN_BUDGET_MS = 1000;
+
 function documentView(content: string, kind: DocumentKind = 'markdown'): DocumentView {
   return { path: MARKDOWN_PATH, content, kind };
 }
@@ -35,6 +38,17 @@ describe('DocumentViewerComponent', () => {
     fixture.componentRef.setInput('path', path);
     if (kind) fixture.componentRef.setInput('kind', kind);
     fixture.detectChanges();
+  }
+
+  /**
+   * Ejecuta detección de cambios hasta que la vista cumple la condición o se
+   * agota el presupuesto; devuelve el tiempo transcurrido desde `start`.
+   */
+  function renderUntil(isRendered: () => boolean, start: number, budgetMs: number): number {
+    while (!isRendered() && performance.now() - start < budgetMs) {
+      fixture.detectChanges();
+    }
+    return performance.now() - start;
   }
 
   beforeEach(async () => {
@@ -124,5 +138,22 @@ describe('DocumentViewerComponent', () => {
     fixture.componentInstance.closed.subscribe(closed);
     find('document-close')?.click();
     expect(closed).toHaveBeenCalled();
+  });
+
+  it('T-DOC: abre el documento y renderiza su contenido en menos de 1 s (NFR4.2)', () => {
+    // El reloj arranca al fijar el input `path`; la respuesta del doble de datos
+    // llega sin latencia artificial y el tiempo medido se registra en la salida
+    // del runner. El umbral no se relaja.
+    const start = performance.now();
+    fixture.componentRef.setInput('path', MARKDOWN_PATH);
+    fixture.detectChanges();
+    data.document$.next(documentView('# Título\n\nContenido del documento'));
+    const elapsedMs = renderUntil(() => find('document-content') !== null, start, DOCUMENT_OPEN_BUDGET_MS);
+    console.log(
+      `[NFR4.2 · T-DOC apertura de documento] ${elapsedMs.toFixed(2)} ms (presupuesto < ${DOCUMENT_OPEN_BUDGET_MS} ms)`,
+    );
+
+    expect(find('document-content')?.textContent).toContain('Contenido del documento');
+    expect(elapsedMs).toBeLessThan(DOCUMENT_OPEN_BUDGET_MS);
   });
 });

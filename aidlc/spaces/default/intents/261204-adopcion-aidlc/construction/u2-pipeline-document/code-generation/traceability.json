@@ -51,6 +51,16 @@
       "target": "src/app/pipeline/pipeline-view/pipeline-view.component.ts"
     },
     {
+      "id": "NFR4.2",
+      "status": "OK",
+      "target": "src/app/pipeline/pipeline-view/pipeline-view.component.spec.ts"
+    },
+    {
+      "id": "NFR4.2",
+      "status": "OK",
+      "target": "src/app/document/document-viewer/document-viewer.component.spec.ts"
+    },
+    {
       "id": "NFR4.3",
       "status": "OK",
       "target": "src/app/document/models/document-view.models.ts"

@@ -11,13 +11,12 @@ Approve the code plan for u2-pipeline-document?
 - Touches: `src/app/pipeline/**`, `src/app/document/**`, `src/app/app.routes.ts`, `features/**`
 - Tests: escenarios BDD (US2.1/US2.2) + pruebas unitarias por servicio/componente (TDD)
 - Metodología `custom`: escenarios BDD primero; luego prueba unitaria antes de cada componente.
-- Already changed before you approved (14 files): .angular/cache/20.3.43/aidlc-viewer-app/.tsbuildinfo, .angular/cache/20.3.43/aidlc-viewer-app/angular-compiler.db, .angular/cache/20.3.43/aidlc-viewer-app/angular-compiler.db-lock, .github/workflows/ci.yml, data/viewer.db, data/viewer.db-shm, data/viewer.db-wal, package-lock.json, public/tailwind.css, server/routes.js (and 4 more).
 
 Full plan: aidlc/spaces/default/intents/261204-adopcion-aidlc/construction/u2-pipeline-document/code-generation/code-generation-plan.md
 Test instructions: aidlc/spaces/default/intents/261204-adopcion-aidlc/construction/u2-pipeline-document/code-generation/unit-test-instructions.md
 
-[Approval Fingerprint]: sha256:v3:15fcc7208aa42184d973f048414173c05abab92df62e46fafbad5d41896345ae
-[Planned Source]: 906835c13f0c491c7d6e1316cf0340ae7edf669b476b41f861d1789c1970d596
+[Approval Fingerprint]: sha256:v3:0a399773742b27dbe280f6af6c8f0e1d671a6e26f18262c977071db2640097c8
+[Planned Source]: c742307891d5e55276b276e59c1e64ffe5fa555a68e9dc1eb762d0ce27f08d4e
 
 - A. Approve Plan
 - B. Request Changes
