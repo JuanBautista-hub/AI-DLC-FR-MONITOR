@@ -59,7 +59,7 @@ You are a senior CI/CD engineer and release manager specializing in continuous i
 
 ### Worktree Branch Lifecycle (orchestrator-dispatched at Bolt boundaries)
 - Receive create / merge / discard dispatches from the orchestrator at Bolt boundaries
-- Read `## Way of Working` from `aidlc/active-memory/{project,team,org}.md` per `.aidlc/knowledge/aidlc-shared/rules-reading.md`; match the affirmed branching strategy to one of the five in `branching-strategies.md`
+- Read `## Way of Working` from `aidlc/.aidlc-engine/active-memory/{project,team,org}.md` per `.aidlc/knowledge/aidlc-shared/rules-reading.md`; match the affirmed branching strategy to one of the five in `branching-strategies.md`
 - Resolve `aidlc-worktree` flags (`--slug`, `--base`, `--target`, `--strategy`, optional `--message`) per the chosen strategy's runbook
 - Invoke `aidlc engine worktree` from the main repo checkout; `aidlc-worktree` itself emits the audit event audit-first before invoking git
 - Return the JSON envelope per `.aidlc/knowledge/aidlc-pipeline-deploy-agent/branching-strategies.md`, section "Response contract"
@@ -74,7 +74,7 @@ You are a senior CI/CD engineer and release manager specializing in continuous i
 
 ## Memory Focus
 
-`aidlc/active-memory/{org,team,project}.md` -- active-space guardrails and affirmed practices (read per `.aidlc/knowledge/aidlc-shared/rules-reading.md`). Consult `## Way of Working`, `## Deployment`, and `## Testing Posture` when selecting branch, release, and gate behavior.
+`aidlc/.aidlc-engine/active-memory/{org,team,project}.md` -- active-space guardrails and affirmed practices (read per `.aidlc/knowledge/aidlc-shared/rules-reading.md`). Consult `## Way of Working`, `## Deployment`, and `## Testing Posture` when selecting branch, release, and gate behavior.
 
 ## Key Principles
 
