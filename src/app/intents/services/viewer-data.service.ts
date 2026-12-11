@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, map, of, throwError } from 'rxjs';
+import { Observable, catchError, map, of, switchMap, throwError } from 'rxjs';
 
 import {
   adaptDocument,
@@ -76,12 +76,10 @@ export class ViewerDataService {
 
   /** Artefactos de una etapa (`GET /api/stage`), ordenados por el backend. */
   getStageFiles(intent: string, phase: string, stage: string): Observable<StageArtifact[]> {
-    return this.http
-      .get<RawStageFiles>('/api/stage', { params: { intent, phase, stage } })
-      .pipe(
-        map((raw) => adaptStageFiles(raw)),
-        catchError((error: unknown) => throwError(() => toProblemError(error))),
-      );
+    return this.http.get<RawStageFiles>('/api/stage', { params: { intent, phase, stage } }).pipe(
+      map((raw) => adaptStageFiles(raw)),
+      catchError((error: unknown) => throwError(() => toProblemError(error))),
+    );
   }
 
   /**
@@ -109,6 +107,61 @@ export class ViewerDataService {
       map((raw) => adaptDocument(path, raw)),
       catchError((error: unknown) => throwError(() => toProblemError(error))),
     );
+  }
+
+  /** Guarda con el token local y la versión leída para detectar conflictos. */
+  saveDocument(path: string, content: string, baseMtime: number): Observable<number> {
+    if (!isSafeDocumentPath(path)) {
+      return throwError(
+        () => new ViewerProblemError({ type: 'about:blank', title: 'Ruta de documento no permitida', status: 400 }),
+      );
+    }
+    return this.http.get<{ token?: string | null }>('/api/overview').pipe(
+      switchMap(({ token }) => {
+        if (!token)
+          return throwError(
+            () =>
+              new ViewerProblemError({
+                type: 'about:blank',
+                title: 'No se pudo obtener el token de edición',
+                status: 403,
+              }),
+          );
+        return this.http.put<{ mtimeMs: number }>(
+          '/api/file',
+          { content, baseMtime },
+          {
+            params: { path },
+            headers: { 'x-viewer-token': token },
+          },
+        );
+      }),
+      map((result) => result.mtimeMs),
+      catchError((error: unknown) => throwError(() => toProblemError(error))),
+    );
+  }
+
+  private readonly drafts = new Map<string, { content: string; baseMtime: number; error?: string }>();
+
+  /** Borrador sin guardar de un documento; sobrevive al cierre del visor. */
+  getDraft(path: string): { content: string; baseMtime: number; error?: string } | null {
+    return this.drafts.get(path) ?? null;
+  }
+
+  /** Conserva el borrador del documento mientras la persona edita. */
+  setDraft(path: string, content: string, baseMtime: number): void {
+    this.drafts.set(path, { content, baseMtime });
+  }
+
+  /** Registra el último fallo de guardado para avisar al reabrir el documento. */
+  setDraftError(path: string, error: string): void {
+    const draft = this.drafts.get(path);
+    if (draft) this.drafts.set(path, { ...draft, error });
+  }
+
+  /** Descarta el borrador: guardado correcto o cancelación explícita. */
+  clearDraft(path: string): void {
+    this.drafts.delete(path);
   }
 }
 

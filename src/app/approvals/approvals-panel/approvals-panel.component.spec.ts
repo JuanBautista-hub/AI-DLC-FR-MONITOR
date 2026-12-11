@@ -66,7 +66,30 @@ describe('ApprovalsPanelComponent', () => {
     expect(items.length).toBe(1);
     expect(find('approvals-panel-title')?.textContent).toContain('Aprobación a1');
     expect(find('approvals-panel-stage')?.textContent).toContain('code-generation');
-    expect(find('approvals-panel-document')?.textContent).toContain('plan.md');
+    expect(find('approvals-panel-view-document')?.textContent).toContain('plan.md');
+  });
+
+  it('muestra todos los documentos y opciones de la aprobación', () => {
+    const item = {
+      ...approval('a1'),
+      choices: ['Approve', 'Request Changes'],
+      documents: [
+        { name: 'plan.md', label: 'Plan', path: 'aidlc/plan.md', unit: '' },
+        { name: 'questions.md', label: 'Preguntas', path: 'aidlc/questions.md', unit: '' },
+        { name: 'summary.md', label: 'Resumen', path: 'aidlc/summary.md', unit: '' },
+      ],
+    } as unknown as ApprovalView;
+    fixture.componentRef.setInput('status', 'success');
+    fixture.componentRef.setInput('approvals', [item]);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="approvals-panel-view-document"]').length).toBe(3);
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="approvals-panel-option"]').length).toBe(2);
+    const opened: string[] = [];
+    fixture.componentInstance.openDocument.subscribe((path: string) => opened.push(path));
+    const buttons = fixture.nativeElement.querySelectorAll('[data-testid="approvals-panel-view-document"]');
+    (buttons[1] as HTMLButtonElement).click();
+    expect(opened).toEqual(['aidlc/questions.md']);
   });
 
   it('avisa cuando la aprobación no trae documento sin bloquear el resto', () => {

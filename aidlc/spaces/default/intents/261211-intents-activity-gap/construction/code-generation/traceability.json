@@ -1,0 +1,110 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": [
+    "FR1.1",
+    "FR1.2",
+    "FR1.3",
+    "FR1.4",
+    "FR2.1",
+    "FR2.2",
+    "FR3",
+    "FR4.1",
+    "FR4.2",
+    "FR4.3",
+    "FR2.3",
+    "FR5.1",
+    "FR5.2",
+    "FR5.3",
+    "FR5.4",
+    "FR5.5"
+  ],
+  "coverage": [
+    {
+      "id": "FR1.1",
+      "status": "OK",
+      "target": "src/app/intents/intent-list/intent-list.component.ts"
+    },
+    {
+      "id": "FR1.2",
+      "status": "OK",
+      "target": "src/app/intents/intents-view/intents-view.component.ts"
+    },
+    {
+      "id": "FR1.3",
+      "status": "OK",
+      "target": "src/app/intents/services/viewer-state.service.ts"
+    },
+    {
+      "id": "FR1.4",
+      "status": "OK",
+      "target": "src/app/pipeline/pipeline-view/pipeline-view.component.ts"
+    },
+    {
+      "id": "FR2.1",
+      "status": "OK",
+      "target": "src/app/app-shell/app-shell.component.ts"
+    },
+    {
+      "id": "FR2.2",
+      "status": "OK",
+      "target": "src/app/app-shell/app-shell.component.ts"
+    },
+    {
+      "id": "FR3",
+      "status": "OK",
+      "target": "server/routes.js"
+    },
+    {
+      "id": "FR4.1",
+      "status": "OK",
+      "target": "src/app/intents/services/viewer-state.service.ts"
+    },
+    {
+      "id": "FR4.2",
+      "status": "OK",
+      "target": "src/app/activity/activity-view/activity-view.component.ts"
+    },
+    {
+      "id": "FR4.3",
+      "status": "OK",
+      "target": "src/app/activity/models/activity-view.models.ts"
+    },
+    {
+      "id": "FR2.3",
+      "status": "OK",
+      "target": "src/app/approvals/approvals-panel/approvals-panel.component.ts"
+    },
+    {
+      "id": "FR5.1",
+      "status": "OK",
+      "target": "src/app/document/document-viewer/document-viewer.component.ts"
+    },
+    {
+      "id": "FR5.2",
+      "status": "OK",
+      "target": "src/app/document/document-viewer/document-viewer.component.ts"
+    },
+    {
+      "id": "FR5.3",
+      "status": "OK",
+      "target": "src/app/document/document-viewer/document-viewer.component.ts"
+    },
+    {
+      "id": "FR5.4",
+      "status": "OK",
+      "target": "src/app/intents/services/viewer-data.service.ts"
+    },
+    {
+      "id": "FR5.5",
+      "status": "OK",
+      "target": "src/app/intents/services/viewer-data.service.ts"
+    }
+  ],
+  "reverse": [
+    {
+      "id": "T4 (lint y formato del equipo)",
+      "status": "N/A",
+      "target": "eslint.config.js, .prettierrc.json, .prettierignore y scripts de package.json; objetivo del Testing Contract del equipo, no requisito de requirements.md (paso 11 del plan)."
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 'use strict';
 // Estado compartido entre MCP y la UI: aprobaciones, notificaciones y suscriptores SSE.
 const crypto = require('crypto');
+const { isDeepStrictEqual } = require('node:util');
 
 const approvals = new Map();
 const notifications = [];
@@ -17,7 +18,11 @@ function publicApproval(a) {
 function broadcast(event) {
   const payload = `data: ${JSON.stringify(event)}\n\n`;
   for (const sub of subscribers) {
-    try { sub.write(payload); } catch { subscribers.delete(sub); }
+    try {
+      sub.write(payload);
+    } catch {
+      subscribers.delete(sub);
+    }
   }
 }
 
@@ -34,20 +39,33 @@ function publish(event) {
 // Las entradas externas son de solo lectura: se responden en el harness que las generó.
 function syncExternal(source, items) {
   const ids = new Set(items.map((i) => i.id));
+  let changed = false;
   for (const [id, a] of [...approvals]) {
-    if (a.source === source && !ids.has(id)) approvals.delete(id);
+    if (a.source === source && !ids.has(id)) {
+      approvals.delete(id);
+      changed = true;
+    }
   }
   const list = [];
   for (const item of items) {
+    const previous = approvals.get(item.id);
     const a = {
-      ...item, source, status: 'pending', readOnly: true,
-      createdAt: item.createdAt || now(), decidedAt: null, decidedBy: null, comment: '',
-      options: Array.isArray(item.options) ? item.options : [], _waiters: [],
+      ...item,
+      source,
+      status: 'pending',
+      readOnly: true,
+      createdAt: item.createdAt || (previous && previous.source === source && previous.createdAt) || now(),
+      decidedAt: null,
+      decidedBy: null,
+      comment: '',
+      options: Array.isArray(item.options) ? item.options : Array.isArray(item.choices) ? item.choices : [],
+      _waiters: [],
     };
+    if (!previous || !isDeepStrictEqual(publicApproval(previous), publicApproval(a))) changed = true;
     approvals.set(a.id, a);
     list.push(publicApproval(a));
   }
-  broadcast({ type: 'sync', source, approvals: list });
+  if (changed) broadcast({ type: 'sync', source, approvals: list });
   return list;
 }
 
@@ -63,9 +81,18 @@ function requestApproval({ id, title, detail = '', intent = '', stage = '', sour
   const aid = id && /^[\w:.-]+$/.test(String(id)) ? String(id) : uid();
   if (approvals.has(aid)) return approvals.get(aid);
   const a = {
-    id: aid, title: String(title), detail: String(detail || ''), intent: String(intent || ''),
-    stage: String(stage || ''), source: String(source || 'mcp'), options: Array.isArray(options) ? options : [],
-    status: 'pending', createdAt: now(), decidedAt: null, decidedBy: null, comment: '',
+    id: aid,
+    title: String(title),
+    detail: String(detail || ''),
+    intent: String(intent || ''),
+    stage: String(stage || ''),
+    source: String(source || 'mcp'),
+    options: Array.isArray(options) ? options : [],
+    status: 'pending',
+    createdAt: now(),
+    decidedAt: null,
+    decidedBy: null,
+    comment: '',
     _waiters: [],
   };
   approvals.set(a.id, a);
@@ -97,7 +124,13 @@ function resolveApproval(id, decision, comment = '', by = 'human') {
     a.decidedBy = by;
     a.decidedAt = now();
     broadcast({ type: 'decision', approval: publicApproval(a) });
-    for (const waiter of a._waiters) { try { waiter(publicApproval(a)); } catch { /* ignore */ } }
+    for (const waiter of a._waiters) {
+      try {
+        waiter(publicApproval(a));
+      } catch {
+        /* ignore */
+      }
+    }
     a._waiters = [];
   }
   return publicApproval(a);
@@ -127,13 +160,32 @@ function subscribe(res) {
     Connection: 'keep-alive',
   });
   res.write('retry: 3000\n\n');
-  res.write(`data: ${JSON.stringify({ type: 'snapshot', approvals: listApprovals('pending'), notifications: recentNotifications(15) })}\n\n`);
+  res.write(
+    `data: ${JSON.stringify({ type: 'snapshot', approvals: listApprovals('pending'), notifications: recentNotifications(15) })}\n\n`,
+  );
   subscribers.add(res);
-  const heartbeat = setInterval(() => { try { res.write(': ping\n\n'); } catch { /* ignore */ } }, 25000);
-  res.on('close', () => { clearInterval(heartbeat); subscribers.delete(res); });
+  const heartbeat = setInterval(() => {
+    try {
+      res.write(': ping\n\n');
+    } catch {
+      /* ignore */
+    }
+  }, 25000);
+  res.on('close', () => {
+    clearInterval(heartbeat);
+    subscribers.delete(res);
+  });
 }
 
 module.exports = {
-  addNotification, requestApproval, listApprovals, getApproval,
-  resolveApproval, waitForDecision, subscribe, recentNotifications, publish, syncExternal,
+  addNotification,
+  requestApproval,
+  listApprovals,
+  getApproval,
+  resolveApproval,
+  waitForDecision,
+  subscribe,
+  recentNotifications,
+  publish,
+  syncExternal,
 };

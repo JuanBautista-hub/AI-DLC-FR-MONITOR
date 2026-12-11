@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+.angular/
+aidlc/
+.aidlc/
+public/
+*.feature
+package-lock.json

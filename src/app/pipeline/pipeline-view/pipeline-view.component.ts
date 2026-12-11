@@ -1,7 +1,8 @@
-import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, effect, inject, input, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 
 import { artifactsViewStatus } from '../models/pipeline-view.models';
+import { calculatePipelineMetrics } from '../models/pipeline-timing.models';
 import {
   type DocumentKind,
   type IntentDetail,
@@ -27,39 +28,62 @@ import { StageArtifactsComponent } from '../stage-artifacts/stage-artifacts.comp
   imports: [PipelineTimelineComponent, StageArtifactsComponent, DocumentViewerComponent],
   template: `
     <div class="h-full min-h-0 overflow-auto p-4">
-      <div class="grid gap-4 items-start" style="grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr)">
+      <div data-testid="pipeline-layout" class="pipeline-layout" [class.document-open]="openPath()">
         <app-pipeline-timeline
           [stages]="stages()"
           [status]="timelineStatus()"
           [activeStage]="activeStageName()"
+          [metrics]="timingMetrics()"
           [error]="state.detailError()"
           (stageSelected)="chooseStage($event)"
           (retry)="state.refresh()"
         />
 
         <div class="flex flex-col gap-4 min-h-0">
-          <app-stage-artifacts
-            [artifacts]="artifacts()"
-            [status]="artifactStatus()"
-            [error]="artifactError()"
-            [stageName]="selectedStage()?.name ?? ''"
-            (open)="openDocument($event)"
-            (retry)="retryArtifacts()"
-          />
-
           @if (openPath()) {
             <app-document-viewer
               [path]="openPath()"
               [kind]="openKind()"
+              [contextKey]="state.selectedId()"
+              closeLabel="Volver a artefactos"
               (closed)="closeDocument()"
+            />
+          } @else {
+            <app-stage-artifacts
+              [artifacts]="artifacts()"
+              [status]="artifactStatus()"
+              [error]="artifactError()"
+              [stageName]="selectedStage()?.name ?? ''"
+              (open)="openDocument($event)"
+              (retry)="retryArtifacts()"
             />
           }
         </div>
       </div>
     </div>
   `,
+  styles: [
+    `
+      .pipeline-layout {
+        display: grid;
+        gap: 1rem;
+        align-items: start;
+        grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr);
+      }
+      .pipeline-layout.document-open {
+        grid-template-columns: minmax(0, 3fr) minmax(0, 7fr);
+      }
+      @media (max-width: 800px) {
+        .pipeline-layout,
+        .pipeline-layout.document-open {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+    `,
+  ],
 })
-export class PipelineViewComponent implements OnDestroy {
+export class PipelineViewComponent implements OnInit, OnDestroy {
+  readonly embedded = input(false);
   protected readonly state = inject(ViewerStateService);
   private readonly data = inject(ViewerDataService);
 
@@ -69,10 +93,24 @@ export class PipelineViewComponent implements OnDestroy {
   protected readonly artifactError = signal<string | null>(null);
   protected readonly openPath = signal<string>('');
   protected readonly openKind = signal<DocumentKind | null>(null);
+  private readonly clock = signal(Date.now());
 
   protected readonly detail = computed(() => this.state.selected());
   protected readonly stages = computed(() => this.detail()?.stages ?? []);
   protected readonly activeStageName = computed(() => this.detail()?.activeStage ?? '');
+  protected readonly timingMetrics = computed(() => {
+    const detail = this.detail();
+    if (!detail) return null;
+    const declaredActiveStages = detail.stages.filter((stage) => stage.name === detail.live.stateCurrent);
+    const activeStageId = declaredActiveStages.length === 1 ? declaredActiveStages[0].id : '';
+    return calculatePipelineMetrics(
+      detail.timingEvents,
+      detail.stages.map(({ phase, name }) => ({ phase, name })),
+      activeStageId,
+      detail.workflowOpen,
+      this.clock(),
+    );
+  });
   protected readonly timelineStatus = computed<ViewStatus>(() => {
     const status = this.state.detailStatus();
     return status === 'idle' ? 'loading' : status;
@@ -80,8 +118,30 @@ export class PipelineViewComponent implements OnDestroy {
 
   private artifactSubscription: Subscription | null = null;
   private lastDetail: IntentDetail | null = null;
+  private clockHandle: number | null = null;
+  private previousIntentId: string | null = null;
 
   constructor() {
+    effect(() => {
+      const id = this.state.selectedId();
+      if (this.previousIntentId !== null && id !== this.previousIntentId) {
+        this.closeDocument();
+        this.artifactSubscription?.unsubscribe();
+        this.artifacts.set([]);
+        this.artifactStatus.set('idle');
+        this.selectedStage.set(null);
+        this.lastDetail = null;
+      }
+      this.previousIntentId = id;
+    });
+
+    effect(() => {
+      const intents = this.state.intents();
+      if (this.state.selectedId()) return;
+      const preferred = intents.find((intent) => intent.active) ?? intents[0];
+      if (preferred) this.state.select(preferred.id);
+    });
+
     effect(() => {
       const detail = this.detail();
       if (!detail) return;
@@ -111,14 +171,17 @@ export class PipelineViewComponent implements OnDestroy {
   }
 
   ngOnInit(): void {
-    this.state.load();
+    if (!this.embedded()) this.state.load();
+    this.clockHandle = window.setInterval(() => this.clock.set(Date.now()), 1000);
   }
 
   ngOnDestroy(): void {
     this.artifactSubscription?.unsubscribe();
+    if (this.clockHandle !== null) window.clearInterval(this.clockHandle);
   }
 
   protected chooseStage(stage: StageView): void {
+    if (this.selectedStage()?.id !== stage.id) this.closeDocument();
     this.selectedStage.set(stage);
     const detail = this.detail();
     if (detail) this.loadArtifacts(detail.id, stage);

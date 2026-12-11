@@ -103,4 +103,20 @@ describe('StageArtifactsComponent', () => {
     expect(find('stage-artifacts-partial')).not.toBeNull();
     expect(find('artifact-unavailable')).not.toBeNull();
   });
+
+  it('impide abrir un artefacto que no es legible', () => {
+    setStatus('partial');
+    fixture.componentRef.setInput('artifacts', [
+      artifact('roto.md', 'aidlc/spaces/default/intents/x/roto.md', { readable: false }),
+    ]);
+    fixture.detectChanges();
+
+    const opened: StageArtifact[] = [];
+    fixture.componentInstance.open.subscribe((value: StageArtifact) => opened.push(value));
+    const button = find('stage-artifact') as HTMLButtonElement;
+
+    expect(button.disabled).toBeTrue();
+    button.click();
+    expect(opened).toEqual([]);
+  });
 });

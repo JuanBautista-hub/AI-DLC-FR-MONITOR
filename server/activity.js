@@ -107,7 +107,7 @@ function toActivityEvent(entry, index = 0) {
   if (!entry) return null;
   const timestamp = String(entry.time || '').trim();
   const event = String(entry.event || '').trim();
-  if (!timestamp || !event) return null;
+  if (!timestamp || Number.isNaN(Date.parse(timestamp)) || !event) return null;
   const fields = entry.fields || {};
   return {
     id: `${timestamp}~${event}~${index}`,

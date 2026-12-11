@@ -38,7 +38,12 @@ describe('ApprovalsDataService', () => {
           title: 'Aprobación del plan',
           stage: 'code-generation',
           status: 'pending',
-          documents: [{ path: 'aidlc/plan.md' }],
+          choices: ['Approve', 'Request Changes'],
+          options: ['Approve', 'Request Changes'],
+          documents: [
+            { name: 'plan.md', label: 'Plan', path: 'aidlc/plan.md', unit: '' },
+            { name: 'questions.md', label: 'Preguntas', path: 'aidlc/questions.md', unit: '' },
+          ],
         },
         {
           id: 'a2',
@@ -55,6 +60,9 @@ describe('ApprovalsDataService', () => {
     expect(result?.[0].title).toBe('Aprobación del plan');
     expect(result?.[0].stage).toBe('code-generation');
     expect(result?.[0].documentPath).toBe('aidlc/plan.md');
+    const extended = result?.[0] as unknown as { documents: Array<{ path: string }>; choices: string[] };
+    expect(extended.documents.map((document) => document.path)).toEqual(['aidlc/plan.md', 'aidlc/questions.md']);
+    expect(extended.choices).toEqual(['Approve', 'Request Changes']);
   });
 
   it('pide el historial con limit y offset', () => {
@@ -93,12 +101,18 @@ describe('ApprovalsDataService', () => {
   it('propaga el error como problema RFC 9457', () => {
     let received: unknown;
 
-    service.getPendingApprovals().subscribe({ error: (error: unknown) => { received = error; } });
+    service.getPendingApprovals().subscribe({
+      error: (error: unknown) => {
+        received = error;
+      },
+    });
 
-    http.expectOne('/api/approvals').flush(
-      { type: 'about:blank', title: 'Aprobaciones no disponibles', status: 503 },
-      { status: 503, statusText: 'Service Unavailable', headers: { 'Content-Type': 'application/problem+json' } },
-    );
+    http
+      .expectOne('/api/approvals')
+      .flush(
+        { type: 'about:blank', title: 'Aprobaciones no disponibles', status: 503 },
+        { status: 503, statusText: 'Service Unavailable', headers: { 'Content-Type': 'application/problem+json' } },
+      );
 
     expect(received instanceof ViewerProblemError).toBeTrue();
     expect((received as ViewerProblemError).problem.title).toBe('Aprobaciones no disponibles');
@@ -108,7 +122,11 @@ describe('ApprovalsDataService', () => {
   it('tolera el formato legado { error } en los fallos', () => {
     let received: unknown;
 
-    service.getApprovalHistory(100, 0).subscribe({ error: (error: unknown) => { received = error; } });
+    service.getApprovalHistory(100, 0).subscribe({
+      error: (error: unknown) => {
+        received = error;
+      },
+    });
 
     http
       .expectOne((candidate) => candidate.url === '/api/approvals/history')

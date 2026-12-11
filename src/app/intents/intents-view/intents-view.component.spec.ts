@@ -2,14 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { provideRouter } from '@angular/router';
 
-import type {
-  IntentDetail,
-  IntentView,
-  RawIntentDetail,
-  RawOverview,
-  ViewStatus,
-} from '../models/intent-view.models';
+import type { IntentDetail, IntentView, RawIntentDetail, RawOverview, ViewStatus } from '../models/intent-view.models';
 import { ViewerStateService } from '../services/viewer-state.service';
 import { IntentsViewComponent } from './intents-view.component';
 
@@ -57,7 +52,7 @@ describe('IntentsViewComponent', () => {
     state = new StateStub();
     await TestBed.configureTestingModule({
       imports: [IntentsViewComponent],
-      providers: [{ provide: ViewerStateService, useValue: state }],
+      providers: [provideRouter([]), provideHttpClient(), { provide: ViewerStateService, useValue: state }],
     }).compileComponents();
     fixture = TestBed.createComponent(IntentsViewComponent);
   });
@@ -67,10 +62,14 @@ describe('IntentsViewComponent', () => {
     expect(state.load).toHaveBeenCalled();
   });
 
-  it('selecciona automáticamente el intent activo', () => {
+  it('conserva la lista y selecciona el intent activo para mostrar sus fases', () => {
+    state.status.set('success');
     state.intents.set([intent('261204-otro'), intent('261204-adopcion-aidlc', true)]);
     fixture.detectChanges();
+
     expect(state.selections).toEqual(['261204-adopcion-aidlc']);
+    expect(fixture.nativeElement.querySelector('[data-testid="intent-list"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="pipeline-timeline"]')).not.toBeNull();
   });
 });
 
@@ -127,7 +126,7 @@ describe('IntentsViewComponent — presupuesto de render inicial (NFR4.2 · T-RE
     };
   }
 
-  /** Respuesta cruda de `GET /api/intent` con etapas en varias fases. */
+  /** Respuesta de `GET /api/intent` con detalle para el intent activo. */
   function rawDetail(): RawIntentDetail {
     return {
       dirName: ACTIVE_INTENT_ID,
@@ -135,26 +134,18 @@ describe('IntentsViewComponent — presupuesto de render inicial (NFR4.2 · T-RE
       title: 'Adopcion aidlc',
       current: 'code-generation',
       stages: {
-        inception: [
-          { name: 'requirements-analysis', status: 'completed' },
-          { name: 'user-stories', status: 'completed' },
-          { name: 'domain-design', status: 'completed' },
-        ],
-        construction: [
-          { name: 'functional-design', status: 'completed' },
-          { name: 'code-generation', status: 'running' },
-          { name: 'build-and-test', status: 'pending' },
-        ],
+        inception: [{ name: 'requirements-analysis', status: 'completed' }],
+        construction: [{ name: 'code-generation', status: 'running' }],
       },
       live: { stage: 'code-generation', phase: 'construction' },
-      progress: { done: 5, total: 6 },
+      progress: { done: 1, total: 2 },
     };
   }
 
   function isRenderedWithData(view: ComponentFixture<IntentsViewComponent>): boolean {
     const items = view.nativeElement.querySelectorAll('[data-testid="intent-item"]');
-    const detail = view.nativeElement.querySelector('[data-testid="intent-detail"]');
-    return items.length === INTENTS_IN_OVERVIEW && detail !== null;
+    const stages = view.nativeElement.querySelectorAll('[data-testid="pipeline-stage"]');
+    return items.length === INTENTS_IN_OVERVIEW && stages.length === 1;
   }
 
   let http: HttpTestingController;
@@ -168,7 +159,7 @@ describe('IntentsViewComponent — presupuesto de render inicial (NFR4.2 · T-RE
 
     await TestBed.configureTestingModule({
       imports: [IntentsViewComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
   });
@@ -180,7 +171,7 @@ describe('IntentsViewComponent — presupuesto de render inicial (NFR4.2 · T-RE
     (window as unknown as WindowWithEventSource).EventSource = originalEventSource;
   });
 
-  it('muestra el primer contenido con datos en menos de 1 s', async () => {
+  it('muestra la lista y las fases del intent en menos de 1 s', async () => {
     const overview = rawOverview();
     const detail = rawDetail();
 
@@ -193,14 +184,24 @@ describe('IntentsViewComponent — presupuesto de render inicial (NFR4.2 · T-RE
     for (let attempt = 0; attempt < MAX_RENDER_ATTEMPTS && !renderedWithData; attempt += 1) {
       created.detectChanges();
       for (const request of http.match(() => true)) {
-        request.flush(request.request.url === '/api/overview' ? overview : detail);
+        if (request.cancelled) continue;
+        request.flush(
+          request.request.url === '/api/overview'
+            ? overview
+            : request.request.url === '/api/intent'
+              ? detail
+              : { files: [] },
+        );
       }
       created.detectChanges();
       renderedWithData = isRenderedWithData(created);
-      if (!renderedWithData) await created.whenStable();
+      if (!renderedWithData) await Promise.resolve();
     }
 
     const elapsedMs = performance.now() - startedAt;
+    for (const request of http.match((req) => req.url === '/api/stage')) {
+      if (!request.cancelled) request.flush({ files: [] });
+    }
     console.info(
       `[T-RENDER] render inicial con datos: ${elapsedMs.toFixed(1)} ms (presupuesto < ${RENDER_BUDGET_MS} ms)`,
     );

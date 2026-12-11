@@ -64,3 +64,42 @@ Característica: Pipeline de etapas y visor de documento
     Cuando intento abrir el documento
     Entonces el documento se marca como "error"
     Y el aviso indica que el documento no está disponible
+
+  Escenario: Duración transcurrida de etapa abierta y tiempo total
+    Dado un historial de auditoría con una etapa activa y un workflow iniciado
+      | time                 | event            | phase       | stage                 |
+      | 2026-12-11T10:00:00Z | WORKFLOW_STARTED |             |                       |
+      | 2026-12-11T10:02:00Z | STAGE_STARTED    | construction | code-generation       |
+    Cuando calculo las métricas del pipeline a las "2026-12-11T10:05:00Z"
+    Entonces la etapa "construction:code-generation" lleva 180000 milisegundos transcurridos
+    Y el workflow lleva 300000 milisegundos transcurridos
+
+  Escenario: Duración congelada de una etapa completada
+    Dado un historial de auditoría con una etapa completada y un workflow cerrado
+      | time                 | event             | phase        | stage                    |
+      | 2026-12-11T10:00:00Z | WORKFLOW_STARTED  |              |                          |
+      | 2026-12-11T10:02:00Z | STAGE_STARTED     | construction | code-generation          |
+      | 2026-12-11T10:04:00Z | STAGE_COMPLETED   | construction | code-generation          |
+      | 2026-12-11T10:06:00Z | WORKFLOW_COMPLETED|              |                          |
+    Cuando calculo las métricas del pipeline a las "2026-12-11T10:09:00Z"
+    Entonces la etapa "construction:code-generation" lleva 120000 milisegundos transcurridos
+    Y el workflow lleva 360000 milisegundos transcurridos
+
+  Escenario: No inventar duración con marcas faltantes o ambiguas
+    Dado un historial de auditoría con marcas ambiguas para la etapa "code-generation"
+    Cuando calculo las métricas del pipeline a las "2026-12-11T10:05:00Z"
+    Entonces la duración de la etapa "construction:code-generation" está "unavailable"
+
+  Escenario: Mostrar el último archivo de la misma fila sin llamarlo archivo en curso
+    Dado un historial de auditoría con una mención de archivo sin operación explícita
+      | time                 | event          | phase        | stage          | file                                      | unit |
+      | 2026-12-11T10:04:00Z | ARTIFACT_UPDATED | construction | code-generation | aidlc/spaces/default/intents/demo/output.md | u1-demo |
+    Cuando calculo las métricas del pipeline a las "2026-12-11T10:05:00Z"
+    Entonces el último archivo registrado es "aidlc/spaces/default/intents/demo/output.md"
+    Y el contexto del último archivo pertenece a "construction:code-generation"
+    Y no hay archivo en curso verificado
+
+  Escenario: La ruta Angular monta el selector de su componente raíz
+    Dado que el componente raíz Angular se registra con el selector "app-shell"
+    Cuando verifico el elemento raíz en "src/index.html"
+    Entonces el documento monta el selector "app-shell"

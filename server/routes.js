@@ -15,13 +15,25 @@ const ai = require('./ai');
 const agent = require('./agent');
 
 const STATIC_TYPES = {
-  '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
-  '.map': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
-  '.webp': 'image/webp', '.woff': 'font/woff', '.woff2': 'font/woff2', '.json': 'application/json; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.map': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.webp': 'image/webp',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.json': 'application/json; charset=utf-8',
 };
 const VENDOR_TYPES = {
-  '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf',
-  '.eot': 'application/vnd.ms-fontobject', '.svg': 'image/svg+xml',
+  '.css': 'text/css; charset=utf-8',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.ttf': 'font/ttf',
+  '.eot': 'application/vnd.ms-fontobject',
+  '.svg': 'image/svg+xml',
 };
 
 function sendStatus(res, err) {
@@ -78,18 +90,32 @@ async function handle(req, res) {
     // ---- Assets estáticos ----
     if (p === '/vendor/mermaid.js') {
       const f = path.join(config.nodeModulesDir, 'mermaid', 'dist', 'mermaid.min.js');
-      return fs.existsSync(f) ? send(res, 200, fs.readFileSync(f), 'text/javascript; charset=utf-8') : send(res, 404, { error: 'mermaid no instalado (npm install)' });
+      return fs.existsSync(f)
+        ? send(res, 200, fs.readFileSync(f), 'text/javascript; charset=utf-8')
+        : send(res, 404, { error: 'mermaid no instalado (npm install)' });
     }
     if (p.startsWith('/vendor/xterm/')) {
       const files = {
-        '/vendor/xterm/xterm.js': { f: path.join(config.nodeModulesDir, '@xterm', 'xterm', 'lib', 'xterm.js'), t: 'text/javascript; charset=utf-8' },
-        '/vendor/xterm/xterm.css': { f: path.join(config.nodeModulesDir, '@xterm', 'xterm', 'css', 'xterm.css'), t: 'text/css; charset=utf-8' },
-        '/vendor/xterm/addon-fit.js': { f: path.join(config.nodeModulesDir, '@xterm', 'addon-fit', 'lib', 'addon-fit.js'), t: 'text/javascript; charset=utf-8' },
+        '/vendor/xterm/xterm.js': {
+          f: path.join(config.nodeModulesDir, '@xterm', 'xterm', 'lib', 'xterm.js'),
+          t: 'text/javascript; charset=utf-8',
+        },
+        '/vendor/xterm/xterm.css': {
+          f: path.join(config.nodeModulesDir, '@xterm', 'xterm', 'css', 'xterm.css'),
+          t: 'text/css; charset=utf-8',
+        },
+        '/vendor/xterm/addon-fit.js': {
+          f: path.join(config.nodeModulesDir, '@xterm', 'addon-fit', 'lib', 'addon-fit.js'),
+          t: 'text/javascript; charset=utf-8',
+        },
       };
       const item = files[p];
       if (!item) return send(res, 404, { error: 'no encontrado' });
-      try { return send(res, 200, fs.readFileSync(item.f), item.t); }
-      catch { return send(res, 404, { error: 'xterm no instalado (npm install)' }); }
+      try {
+        return send(res, 200, fs.readFileSync(item.f), item.t);
+      } catch {
+        return send(res, 404, { error: 'xterm no instalado (npm install)' });
+      }
     }
     if (p.startsWith('/vendor/fontawesome/')) {
       const base = path.join(config.nodeModulesDir, '@fortawesome', 'fontawesome-free');
@@ -101,6 +127,10 @@ async function handle(req, res) {
       return send(res, 200, readBuffer(full), type);
     }
     if (p === '/' || p === '/index.html') {
+      res.writeHead(302, { Location: '/app/intents', 'Cache-Control': 'no-store' });
+      return res.end();
+    }
+    if (p === '/legacy') {
       return send(res, 200, fs.readFileSync(path.join(config.publicDir, 'index.html')), 'text/html; charset=utf-8');
     }
     if (p === '/view' || p === '/viewer.html') {
@@ -146,13 +176,22 @@ async function handle(req, res) {
     if (p === '/api/notify' && req.method === 'POST') {
       if (!canWrite(req)) return send(res, 403, { error: 'no autorizado' });
       let body;
-      try { body = JSON.parse(await readBody(req, 32 * 1024)); } catch { return send(res, 400, { error: 'JSON inválido' }); }
-      if (typeof body.message !== 'string' || !body.message.trim()) return send(res, 400, { error: 'mensaje requerido' });
+      try {
+        body = JSON.parse(await readBody(req, 32 * 1024));
+      } catch {
+        return send(res, 400, { error: 'JSON inválido' });
+      }
+      if (typeof body.message !== 'string' || !body.message.trim())
+        return send(res, 400, { error: 'mensaje requerido' });
       return send(res, 200, { ok: true, notification: store.addNotification(body) });
     }
     if (p === '/api/approvals' && req.method === 'GET') {
       if (!sameOrigin(req)) return sendProblem(res, 403, PROBLEMS.origin);
-      try { approvals.sync(); } catch { /* ignore */ }
+      try {
+        approvals.sync();
+      } catch {
+        /* ignore */
+      }
       try {
         return send(res, 200, { approvals: store.listApprovals(url.searchParams.get('status') || undefined) });
       } catch (e) {
@@ -167,7 +206,11 @@ async function handle(req, res) {
     if (p === '/api/approvals' && req.method === 'POST') {
       if (!canWrite(req)) return send(res, 403, { error: 'no autorizado' });
       let body;
-      try { body = JSON.parse(await readBody(req, 32 * 1024)); } catch { return send(res, 400, { error: 'JSON inválido' }); }
+      try {
+        body = JSON.parse(await readBody(req, 32 * 1024));
+      } catch {
+        return send(res, 400, { error: 'JSON inválido' });
+      }
       if (typeof body.title !== 'string' || !body.title.trim()) return send(res, 400, { error: 'title requerido' });
       return send(res, 200, { ok: true, approval: store.requestApproval(body) });
     }
@@ -176,7 +219,10 @@ async function handle(req, res) {
     // `syncExternal` borra del store las aprobaciones ya resueltas.
     if (p === '/api/approvals/history' && req.method === 'GET') {
       if (!sameOrigin(req)) return sendProblem(res, 403, PROBLEMS.origin);
-      const limit = Math.min(readCount(url.searchParams.get('limit'), config.approvalHistoryLimit), config.approvalHistoryMaxLimit);
+      const limit = Math.min(
+        readCount(url.searchParams.get('limit'), config.approvalHistoryLimit),
+        config.approvalHistoryMaxLimit,
+      );
       const offset = readCount(url.searchParams.get('offset'), 0);
       try {
         return send(res, 200, approvalHistory.listApprovalHistory(limit, offset));
@@ -189,10 +235,19 @@ async function handle(req, res) {
     if (approvalMatch && req.method === 'POST') {
       if (!canWrite(req)) return send(res, 403, { error: 'no autorizado' });
       let body;
-      try { body = JSON.parse(await readBody(req, 16 * 1024)); } catch { return send(res, 400, { error: 'JSON inválido' }); }
-      if (body.decision !== 'approved' && body.decision !== 'rejected') return send(res, 400, { error: 'decisión inválida' });
+      try {
+        body = JSON.parse(await readBody(req, 16 * 1024));
+      } catch {
+        return send(res, 400, { error: 'JSON inválido' });
+      }
+      if (body.decision !== 'approved' && body.decision !== 'rejected')
+        return send(res, 400, { error: 'decisión inválida' });
       let id;
-      try { id = decodeURIComponent(approvalMatch[1]); } catch { id = approvalMatch[1]; }
+      try {
+        id = decodeURIComponent(approvalMatch[1]);
+      } catch {
+        id = approvalMatch[1];
+      }
       const approval = store.resolveApproval(id, body.decision, body.comment, body.by || 'human');
       return approval ? send(res, 200, { ok: true, approval }) : send(res, 404, { error: 'aprobación no encontrada' });
     }
@@ -205,21 +260,38 @@ async function handle(req, res) {
     if (p === '/api/ai/config' && req.method === 'POST') {
       if (!canWrite(req)) return send(res, 403, { error: 'no autorizado' });
       let body;
-      try { body = JSON.parse(await readBody(req, 64 * 1024)); } catch { return send(res, 400, { error: 'JSON inválido' }); }
-      try { return send(res, 200, { ok: true, config: ai.saveConfig(body || {}) }); }
-      catch (e) { return sendStatus(res, e); }
+      try {
+        body = JSON.parse(await readBody(req, 64 * 1024));
+      } catch {
+        return send(res, 400, { error: 'JSON inválido' });
+      }
+      try {
+        return send(res, 200, { ok: true, config: ai.saveConfig(body || {}) });
+      } catch (e) {
+        return sendStatus(res, e);
+      }
     }
     if (p === '/api/ai/models' && req.method === 'GET') {
       if (!sameOrigin(req)) return send(res, 403, { error: 'origen no permitido' });
-      try { return send(res, 200, await ai.listModels()); }
-      catch (e) { return sendStatus(res, e); }
+      try {
+        return send(res, 200, await ai.listModels());
+      } catch (e) {
+        return sendStatus(res, e);
+      }
     }
     if (p === '/api/ai/analyze' && req.method === 'POST') {
       if (!canWrite(req)) return send(res, 403, { error: 'no autorizado' });
       let body;
-      try { body = JSON.parse(await readBody(req, 1024 * 1024)); } catch { return send(res, 400, { error: 'JSON inválido o demasiado grande' }); }
-      try { await ai.analyze(req, res, body || {}); }
-      catch (e) { if (!res.headersSent) sendStatus(res, e); }
+      try {
+        body = JSON.parse(await readBody(req, 1024 * 1024));
+      } catch {
+        return send(res, 400, { error: 'JSON inválido o demasiado grande' });
+      }
+      try {
+        await ai.analyze(req, res, body || {});
+      } catch (e) {
+        if (!res.headersSent) sendStatus(res, e);
+      }
       return;
     }
 
@@ -235,21 +307,40 @@ async function handle(req, res) {
     if (p === '/api/agent/start' && req.method === 'POST') {
       if (!canWrite(req)) return send(res, 403, { error: 'no autorizado' });
       let body;
-      try { body = JSON.parse(await readBody(req, 64 * 1024)); } catch { return send(res, 400, { error: 'JSON inválido' }); }
-      try { return send(res, 200, { ok: true, info: agent.start(body || {}) }); }
-      catch (e) { return sendStatus(res, e); }
+      try {
+        body = JSON.parse(await readBody(req, 64 * 1024));
+      } catch {
+        return send(res, 400, { error: 'JSON inválido' });
+      }
+      try {
+        return send(res, 200, { ok: true, info: agent.start(body || {}) });
+      } catch (e) {
+        return sendStatus(res, e);
+      }
     }
     if (p === '/api/agent/input' && req.method === 'POST') {
       if (!canWrite(req)) return send(res, 403, { error: 'no autorizado' });
       let body;
-      try { body = JSON.parse(await readBody(req, 256 * 1024)); } catch { return send(res, 400, { error: 'JSON inválido' }); }
-      try { agent.write(body && body.data); return send(res, 200, { ok: true }); }
-      catch (e) { return sendStatus(res, e); }
+      try {
+        body = JSON.parse(await readBody(req, 256 * 1024));
+      } catch {
+        return send(res, 400, { error: 'JSON inválido' });
+      }
+      try {
+        agent.write(body && body.data);
+        return send(res, 200, { ok: true });
+      } catch (e) {
+        return sendStatus(res, e);
+      }
     }
     if (p === '/api/agent/resize' && req.method === 'POST') {
       if (!canWrite(req)) return send(res, 403, { error: 'no autorizado' });
       let body;
-      try { body = JSON.parse(await readBody(req, 4 * 1024)); } catch { return send(res, 400, { error: 'JSON inválido' }); }
+      try {
+        body = JSON.parse(await readBody(req, 4 * 1024));
+      } catch {
+        return send(res, 400, { error: 'JSON inválido' });
+      }
       return send(res, 200, { info: agent.resize(body && body.cols, body && body.rows) });
     }
     if (p === '/api/agent/stop' && req.method === 'POST') {
@@ -261,8 +352,12 @@ async function handle(req, res) {
     if (p === '/api/overview') {
       const { space } = aidlc.spaceDir();
       return send(res, 200, {
-        root: config.root, project: config.projectRoot, space, exists: isDir(config.root),
-        intents: aidlc.listIntents(), token: sameOrigin(req) ? config.token : null,
+        root: config.root,
+        project: config.projectRoot,
+        space,
+        exists: isDir(config.root),
+        intents: aidlc.listIntents(),
+        token: sameOrigin(req) ? config.token : null,
       });
     }
     if (p === '/api/intent') {
@@ -270,30 +365,42 @@ async function handle(req, res) {
       return d ? send(res, 200, d) : send(res, 404, { error: 'intent no encontrado' });
     }
     if (p === '/api/stage') {
-      const list = aidlc.stageFiles(url.searchParams.get('intent'), url.searchParams.get('phase'), url.searchParams.get('stage'));
+      const list = aidlc.stageFiles(
+        url.searchParams.get('intent'),
+        url.searchParams.get('phase'),
+        url.searchParams.get('stage'),
+      );
       return list ? send(res, 200, { files: list }) : send(res, 404, { error: 'etapa no encontrada' });
     }
     if (p === '/api/ls') {
       const full = resolveSafe(url.searchParams.get('path') || '');
       if (!full || !isDir(full)) return send(res, 404, { error: 'ruta inválida' });
-      const items = listDir(full).filter((e) => !e.name.startsWith('.'))
+      const items = listDir(full)
+        .filter((e) => !e.name.startsWith('.'))
         .map((e) => ({ name: e.name, dir: e.isDirectory() }))
-        .sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name));
+        .sort((a, b) => b.dir - a.dir || a.name.localeCompare(b.name));
       return send(res, 200, { items });
     }
     if (p === '/api/file' && req.method === 'GET') {
-      // `/api/file` es la ruta heredada del visor clásico: conserva el cuerpo
-      // `{ error: string }` para que su mensaje siga siendo legible. La API
-      // nueva/reconciliada usa `application/problem+json` (RFC 9457).
       const full = resolveSafe(url.searchParams.get('path') || '');
       if (!full || !config.textExt.has(path.extname(full).toLowerCase())) {
-        return send(res, 400, { error: 'El archivo solicitado no está permitido.' });
+        return sendProblem(res, 400, {
+          ...PROBLEMS.invalidRequest,
+          detail: 'El archivo solicitado no está permitido.',
+        });
       }
       const st = statSafe(full);
       if (!st || !st.isFile() || st.size > config.maxFile) {
-        return send(res, 400, { error: 'El archivo solicitado no existe o excede el tamaño máximo.' });
+        return sendProblem(res, 400, {
+          ...PROBLEMS.invalidRequest,
+          detail: 'El archivo solicitado no existe o excede el tamaño máximo.',
+        });
       }
-      return send(res, 200, { content: fs.readFileSync(full, 'utf8'), mtimeMs: st.mtimeMs, editable: files.isEditable(full) });
+      return send(res, 200, {
+        content: fs.readFileSync(full, 'utf8'),
+        mtimeMs: st.mtimeMs,
+        editable: files.isEditable(full),
+      });
     }
     if (p === '/api/file' && req.method === 'PUT') return files.saveFile(req, res, url);
 
@@ -301,15 +408,26 @@ async function handle(req, res) {
     if (p === '/api/project') return send(res, 200, project.getProjectInfo());
     if (p === '/api/fs') {
       if (!sameOrigin(req)) return send(res, 403, { error: 'origen no permitido' });
-      try { return send(res, 200, project.browseData(url.searchParams.get('path') || '')); }
-      catch (e) { return sendStatus(res, e); }
+      try {
+        return send(res, 200, project.browseData(url.searchParams.get('path') || ''));
+      } catch (e) {
+        return sendStatus(res, e);
+      }
     }
     if (p === '/api/root' && req.method === 'POST') {
-      if (!sameOrigin(req) || req.headers['x-viewer-token'] !== config.token) return send(res, 403, { error: 'no autorizado' });
+      if (!sameOrigin(req) || req.headers['x-viewer-token'] !== config.token)
+        return send(res, 403, { error: 'no autorizado' });
       let body;
-      try { body = JSON.parse(await readBody(req, 64 * 1024)); } catch { return send(res, 400, { error: 'JSON inválido' }); }
-      try { return send(res, 200, project.applyProjectRoot(body && body.path)); }
-      catch (e) { return sendStatus(res, e); }
+      try {
+        body = JSON.parse(await readBody(req, 64 * 1024));
+      } catch {
+        return send(res, 400, { error: 'JSON inválido' });
+      }
+      try {
+        return send(res, 200, project.applyProjectRoot(body && body.path));
+      } catch (e) {
+        return sendStatus(res, e);
+      }
     }
 
     send(res, 404, { error: 'no encontrado' });

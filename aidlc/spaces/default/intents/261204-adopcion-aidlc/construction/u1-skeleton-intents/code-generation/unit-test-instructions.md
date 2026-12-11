@@ -48,3 +48,8 @@ Las dos usan `performance.now()` y corren dentro del comando scoped de la unidad
 
 - **T-RENDER** (`src/app/intents/intents-view/intents-view.component.spec.ts`, umbral < 1000 ms): el reloj arranca al crear el componente (`TestBed.createComponent`) y se detiene en el primer render con datos, cuando el DOM ya muestra los `intent-item` de la lista y el `intent-detail` del intent seleccionado. Usa el `ViewerStateService` real y la ACL real (`ViewerDataService` sobre `HttpClient` de pruebas), así que el tiempo recorre arranque, carga, adaptación de la API, señales y render; la API simulada responde al instante (el presupuesto de la API, < 200 ms, es otro).
 - **T-SSE** (`src/app/intents/services/viewer-state.service.spec.ts`, umbral < 1000 ms): el reloj arranca al emitir el evento por el `Subject` de eventos y se detiene cuando las señales del servicio reflejan el cambio (lista refrescada y etapa activa nueva). La prueba afirma además que el cambio se reflejó, para que la medición no pueda pasar en vacío.
+
+  Esta aserción mide la propagación hasta las señales del servicio. La
+  comprobación del DOM y del `EventSource` real queda pendiente del gate de
+  integración; esta medición aislada no se presenta como una medición completa
+  del presupuesto visible de UI.

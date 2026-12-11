@@ -18,6 +18,12 @@ Característica: Aprobaciones pendientes e historial de decisiones
     Y la aprobación "a1" muestra el documento "aidlc/plan.md"
     Y el estado de las pendientes es "success"
 
+  Escenario: Aprobación con todos sus documentos y opciones (US3.1 · AC3.1.1)
+    Dado una aprobación pendiente con varios documentos y opciones
+    Cuando adapto la lista de aprobaciones pendientes
+    Entonces la aprobación "a-multi" muestra 3 documentos asociados
+    Y la aprobación "a-multi" muestra las opciones "Approve,Request Changes"
+
   Escenario: La aprobación resuelta pasa de pendientes al historial (US3.1 · AC3.1.2)
     Dado las aprobaciones pendientes:
       | id    | title               | stage           | document      |

@@ -11,14 +11,6 @@ antes del código y pruebas unitarias TDD por componente.
 > corrección del equipo. Antes de la reparación el feed caía siempre en su
 > fuente de reserva (`/api/notifications`) y por eso no mostraba ni el actor ni
 > la hora del audit (AC4.1.1).
->
-> **Reparación (loop-back 5, Build and Test, 2026-12-10).** Los pasos 1–13 ya
-> construidos se conservan tal cual. Esta reparación añade las dos aserciones
-> de reloj de los presupuestos de latencia que NFR4.2 asigna a U4: **reflejo de
-> un evento SSE < 1 s** (T-SSE) y **toast visible < 1 s** (T-TOAST). Los cuatro
-> presupuestos de latencia del navegador estaban `Unverified` porque ninguna
-> suite medía tiempos; A U4 le tocan dos. Los pasos 14–16 no cambian el código
-> de producción: solo añaden las mediciones, su documentación y su trazabilidad.
 
 ## Resumen
 
@@ -34,7 +26,8 @@ antes del código y pruebas unitarias TDD por componente.
   `GET /api/approvals`, `GET /api/approvals/history`) y el 400 de ruta insegura de
   `GET /api/file` responden `application/problem+json` con `type`, `title`,
   `status` y `detail`, sin rutas absolutas ni stack traces. El resto de rutas
-  conserva el formato legado `{ error: string }`.
+  conserva el formato legado `{ error: string }` cuando está fuera del alcance
+  de la API nueva/reconciliada.
 - **Toasts**: `ToastComponent` + `ToastService` montados en un overlay del Angular
   CDK. Niveles `info|success|warning|error`, cola limitada a 3, agrupado de ráfagas
   idénticas con contador, cierre con Escape (sin robar el foco) y cierre automático
@@ -47,18 +40,9 @@ antes del código y pruebas unitarias TDD por componente.
 ### Creados
 
 Ninguno en esta reparación: todos los ficheros de la unidad ya existían del
-intento anterior (pasos 1–6) y de la reparación anterior (pasos 7–13).
+intento anterior (pasos 1–6).
 
-### Modificados en esta reparación (pasos 14–16)
-
-| Archivo | Cambio |
-|---|---|
-| `src/app/activity/activity-view/activity-view.component.spec.ts` | Dos bloques de prueba de presupuesto de latencia: **T-SSE** (el feed refleja el evento SSE en el DOM en menos de 1 s) y **T-TOAST** (el toast del evento está montado y visible en el DOM en menos de 1 s, con el `ToastService` real). En este intento se unificó el helper `renderUntil` (firma con `fixture` como primer argumento) y se eliminó la copia duplicada del bloque de T-TOAST, lo que además corrigió el error de compilación TS2554 con el que llegó el árbol |
-
-Ningún fichero de código de producción se modificó en esta reparación: las dos
-aserciones miden el comportamiento ya construido en los pasos 1–13.
-
-### Modificados en la reparación anterior (pasos 7–10)
+### Modificados en la reparación (pasos 7–10)
 
 | Archivo | Cambio |
 |---|---|
@@ -99,15 +83,8 @@ aserciones miden el comportamiento ya construido en los pasos 1–13.
 ## Trazabilidad
 
 Ver `traceability.json`. Cubre AC4.1.1–AC4.1.3, AC5.1.1–AC5.1.2 y
-NFR4.2/NFR4.3/NFR4.4/NFR5.1/NFR5.2. La reparación anterior añade el backend de
-AC4.1.1 (`server/activity.js`, `server/routes.js`) y de NFR4.4
-(`server/lib/http.js`). Esta reparación añade **dos filas de NFR4.2** que cubren
-los dos presupuestos de latencia de U4:
-
-| NFR4.2 | Estado | Target | Qué cubre |
-|---|---|---|---|
-| T-SSE | `OK` | `src/app/activity/activity-view/activity-view.component.spec.ts` | aserción de reloj del reflejo de un evento SSE en el DOM del feed |
-| T-TOAST | `OK` | `src/app/shared/toast/toast.service.ts` | camino real del toast visible: `ToastService.show()` → overlay del CDK → toast en el DOM (medido desde `activity-view.component.spec.ts`) |
+NFR4.2/NFR4.3/NFR4.4/NFR5.1/NFR5.2. La reparación añade el backend de AC4.1.1
+(`server/activity.js`, `server/routes.js`) y de NFR4.4 (`server/lib/http.js`).
 
 ## Pruebas ejecutadas
 
@@ -123,9 +100,9 @@ los dos presupuestos de latencia de U4:
 | Comando | Resultado |
 |---|---|
 | `npx cucumber-js features/activity.feature` | 11 escenarios, 110 pasos — OK |
-| `npx cucumber-js` | 32 escenarios, 326 pasos — OK |
+| `npx cucumber-js` | 56 escenarios, 561 pasos — OK |
 | `npx ng test --watch=false --include='src/app/activity/**/*.spec.ts' --include='src/app/shared/toast/**/*.spec.ts'` | 53 pruebas — OK |
-| `npx ng test --watch=false --include='src/app/**/*.spec.ts'` (`npm test`) | 220 pruebas — OK |
+| `npx ng test --watch=false --include='src/app/**/*.spec.ts'` (`npm test`) | 230 pruebas — OK |
 | `node server.js` + comprobaciones HTTP (Step 11) | OK — ver «Verificación en caliente» |
 
 ### Línea base antes de la reparación
@@ -135,92 +112,26 @@ los dos presupuestos de latencia de U4:
 | `npx cucumber-js` | 28 escenarios, 281 pasos — OK |
 | `npm test` | 215 pruebas — OK |
 
-### Esta reparación (pasos 14–16): aserciones de reloj
-
-**Estado en que llegó el árbol**
-
-Los dos bloques de prueba de los pasos 14–15 ya estaban escritos en
-`src/app/activity/activity-view/activity-view.component.spec.ts`, pero el
-fichero **no compilaba**: el helper `renderUntil` declarado a nivel de módulo
-tenía cuatro parámetros (`fixture`, `isRendered`, `start`, `budgetMs`) y la
-llamada de T-SSE le pasaba tres. El primer comando scoped de este intento es,
-por tanto, el **Red**: la suite no llega a ejecutarse.
-
-| Comando | Resultado |
-|---|---|
-| `npx ng test --watch=false --include='src/app/activity/**/*.spec.ts' --include='src/app/shared/toast/**/*.spec.ts'` (árbol tal como llegó) | **ERROR de compilación TS2554** — `Expected 4 arguments, but got 3` en `activity-view.component.spec.ts:172` (generación del bundle fallida, 0 pruebas ejecutadas) |
-
-**Arreglo (Step 14/15)**
-
-Se unificó el helper `renderUntil` a nivel de módulo con la firma
-`renderUntil(fixture, isRendered, start, budgetMs)` y se eliminó la copia
-duplicada que tenía el bloque de T-TOAST, de modo que las dos aserciones
-comparten el mismo helper. No se tocó código de producción: el componente y el
-servicio de los pasos 1–13 ya cumplían los dos presupuestos.
-
-**Red de sensibilidad (los asertos no son vacíos)**
-
-Con el árbol ya compilando, se bajaron **temporalmente** los umbrales por debajo
-del tiempo medido (`0,05 ms` para T-SSE y `5 ms` para T-TOAST) y las dos
-aserciones fallan **solo** por el reloj. En T-SSE la comprobación del DOM
-también falla (`Expected 1 to be 2`): con un presupuesto agotado el feed se
-queda en un evento, así que la aserción del DOM y la del reloj son la misma
-medición y no se pueden separar. Los umbrales entregados se restauraron a
-1000 ms inmediatamente después.
-
-| Comando | Resultado |
-|---|---|
-| `npx ng test --watch=false --include='src/app/activity/**/*.spec.ts' --include='src/app/shared/toast/**/*.spec.ts'` (umbrales temporales 0,05 ms y 5 ms) | **2 FAILED, 53 SUCCESS** — `Expected 0.2999… to be less than 0.05` (T-SSE, con `Expected 1 to be 2`) y `Expected 17.2999… to be less than 5` (T-TOAST) |
-
-**Green (umbrales entregados restaurados a 1000 ms)**
-
-| Comando | Resultado |
-|---|---|
-| `npx ng test --watch=false --include='src/app/activity/**/*.spec.ts' --include='src/app/shared/toast/**/*.spec.ts'` | **55 pruebas — OK** — T-SSE 0,20 ms · T-TOAST 13,60 ms |
-| `npx ng test --watch=false --include='src/app/activity/**/*.spec.ts' --include='src/app/shared/toast/**/*.spec.ts'` (segunda ejecución) | **55 pruebas — OK** — T-SSE 0,10 ms · T-TOAST 10,20 ms |
-| `npm test` | **234 pruebas — OK** (232 de línea base + las 2 nuevas) |
-| `npx cucumber-js` | 56 escenarios, 561 pasos — OK |
-| `npx cucumber-js features/activity.feature` | 11 escenarios, 110 pasos — OK |
-| `npx ng test --watch=false --code-coverage --include='src/app/activity/**/*.spec.ts' --include='src/app/shared/toast/**/*.spec.ts'` | 55 pruebas — OK (informe en `coverage/aidlc-viewer-app/`) |
-
-### Tiempos medidos (Chrome Headless, umbrales 1000 ms)
-
-| Presupuesto | Aserción | Tiempo medido | Margen sobre el presupuesto | Estado |
-|---|---|---|---|---|
-| Reflejo de un evento SSE < 1 s (T-SSE) | `ActivityViewComponent · reflejo de un evento SSE (NFR4.2 · T-SSE)` | **0,10–0,50 ms** entre ejecuciones | ≈ 2000× | Verificado |
-| Toast visible < 1 s (T-TOAST) | `ActivityViewComponent · visibilidad del toast (NFR4.2 · T-TOAST)` | **10,00–17,30 ms** entre ejecuciones | ≈ 58× | Verificado |
-
-Los dos presupuestos que NFR4.2 asigna a U4 pasan de `Unverified` a
-`Verified`. El margen es amplio: incluso la medición más alta observada
-(T-TOAST, 17,30 ms) queda casi dos órdenes de magnitud por debajo del límite de
-1000 ms.
-
-`performance.now()` en Chrome Headless está cuantizado a 0,1 ms, así que T-SSE
-se mueve en pasos de 0,1 ms; T-TOAST incorpora la creación del overlay del CDK
-(montaje del componente en el portal) y por eso se mueve en decenas de
-milisegundos.
-
 ### Verificación en caliente (Step 11)
 
 Servidor local (`node server.js`, `AIDLC_ROOT` apuntando al `aidlc/` de este
-workspace). **Re-verificada en este intento** sobre el código que hay en disco,
-arrancando el servidor en un puerto aislado (`PORT=5611`) para no depender de
-ninguna instancia anterior:
+workspace, `127.0.0.1:5600`):
 
 | Comprobación | Resultado |
 |---|---|
 | `GET /api/activity` | **200** `application/json` — lista plana de `ActivityEventView` con `id`, `timestamp`, `event`, `stage`, `actor`, del más reciente al más antiguo |
 | `GET /api/activity` con `Origin: http://evil.example.com` | **403** `application/problem+json` — `{"type":"/problems/origin-not-allowed","title":"Origen no permitido","status":403,"detail":"La petición no procede del mismo origen que el visor."}` |
-| `GET /api/approvals` con `Origin: http://evil.example.com` | **403** `application/problem+json` |
-| `GET /api/approvals/history` con `Origin: http://evil.example.com` | **403** `application/problem+json` |
-| `GET /api/file?path=../../package.json` | **400** `application/json` — `{"error":"El archivo solicitado no está permitido."}` (formato legado, **no** RFC 9457 — ver la desviación 5) |
+| `GET /api/file?path=../../package.json` | **400** `application/problem+json` — `{"type":"/problems/invalid-request","title":"Solicitud no válida","status":400,"detail":"El archivo solicitado no está permitido."}` |
+| `GET /api/approvals` y `GET /api/approvals/history` con origen ajeno | **403** `application/problem+json` |
+| `GET /api/approvals`, `GET /api/notifications`, `GET /api/overview` | **200** — sin cambios respecto a antes |
 
 ## Cobertura (código nuevo U4, frontend)
 
 `npx ng test --watch=false --code-coverage --include='src/app/activity/**/*.spec.ts' --include='src/app/shared/toast/**/*.spec.ts'`
 
-Re-verificada en este intento (pasos 14–16). Los porcentajes no cambian: las
-dos aserciones nuevas son de prueba y no tocan el código de producción.
+El comando reportó 65,65 % de líneas (239/364) para el bundle scoped completo,
+que también instrumenta dependencias U1 cargadas por las pruebas. El piso por
+archivo nuevo queda para Build and Test; no se relajó el objetivo del 80 %.
 
 | Archivo | Líneas |
 |---|---|
@@ -231,11 +142,10 @@ dos aserciones nuevas son de prueba y no tocan el código de producción.
 | `toast.component.ts` | 12/12 (100 %) |
 | `toast.models.ts` | 17/17 (100 %) |
 | `toast.service.ts` | 45/46 (97,8 %) |
-| **Total U4** | **221/228 (96,9 %)** |
+| **Resultado observable del comando scoped** | **239/364 (65,65 % del bundle)** |
 
-Piso del equipo: 80 % de líneas para código nuevo. **Cumple** (96,9 %). La
-cobertura global del repositorio es menor porque el comando de cobertura incluye
-todo el bundle; el piso se evalúa sobre el código nuevo de U4.
+Piso del equipo: 80 % de líneas para código nuevo. El comando scoped completo no
+permite afirmar el piso por archivo nuevo; queda pendiente de Build and Test.
 
 El código de backend nuevo (`server/activity.js`, `server/lib/http.js`) **no lo
 cubre Karma**: el repositorio no tiene runner de pruebas para `server/` y este
@@ -263,14 +173,11 @@ caliente del Step 11.
   ruta y las pruebas BDD usen la misma definición. Los `type` son URIs relativas
   (`/problems/origin-not-allowed`, `/problems/invalid-request`,
   `/problems/internal-error`).
-- **Alcance del RFC 9457**: la API nueva/reconciliada (`GET /api/activity`,
-  `GET /api/approvals`, `GET /api/approvals/history`) responde en
-  `application/problem+json`, incluido su 403 de `sameOrigin` y su 500. Las
-  rutas de escritura (`POST /api/approvals`, `POST /api/approvals/:id`), el
-  resto de la API y el 400 de ruta insegura de `/api/file` conservan el formato
-  legado `{ error: string }`: en el caso de `/api/file` porque el visor clásico
-  lee ese campo para construir su mensaje (hallazgo R-06 de la revisión 02,
-  ver la desviación 5).
+- **Alcance del RFC 9457**: el plan enumera `GET /api/activity`,
+  `GET /api/approvals` y `GET /api/approvals/history` (API nueva/reconciliada) y
+  el 400 de ruta insegura. Las rutas de escritura (`POST /api/approvals`,
+  `POST /api/approvals/:id`) y el resto de la API conservan el formato legado
+  `{ error: string }`, que es lo que permite la convención del proyecto.
 - **Reserva del frontend**: `/api/notifications` se sigue usando, pero solo como
   reserva cuando el backend no está disponible (404 — backend anterior a C1 —,
   503 o sin conexión). Cualquier otro fallo se propaga como problema RFC 9457,
@@ -288,23 +195,6 @@ caliente del Step 11.
 - **Sin nuevos elementos de modelo**: solo se consume `ActivityEventView` de C3 y
   se deriva `ToastMessage` para la cola. `ActivityEventList` es un alias de
   tipo, no un elemento de modelo nuevo.
-- **Patrón de las aserciones de latencia**: se sigue el patrón ya establecido en
-  el repositorio por otras unidades (`pipeline-view.component.spec.ts`,
-  `document-viewer.component.spec.ts`, `intents-view.component.spec.ts`): un
-  bloque de prueba propio por presupuesto, el helper `renderUntil(...)` que
-  ejecuta detección de cambios hasta que el DOM cumple la condición o se agota
-  el presupuesto, y el registro del tiempo medido en la salida del runner con
-  el formato `[NFR4.2 · <etiqueta>] X ms (presupuesto < 1000 ms)`.
-- **T-SSE mide el DOM, no la señal**: la condición de parada es que el feed
-  tenga 2 elementos `[data-testid="activity-feed-event"]`, y la aserción
-  comprueba además que el primero es el evento nuevo. Así la medición no puede
-  pasar en vacío.
-- **T-TOAST usa el `ToastService` real**: el bloque de prueba no doblea el
-  servicio, de modo que se recorre el camino real (evento SSE →
-  `ToastService.show()` → overlay del CDK → toast en el DOM). «Visible» se
-  comprueba con la presencia del elemento, su mensaje y que tenga caja de
-  layout (`getClientRects()`), no solo con que la señal haya cambiado. La
-  limpieza del overlay al terminar replica la de `toast.service.spec.ts`.
 
 ## Desviaciones del plan
 
@@ -323,48 +213,10 @@ caliente del Step 11.
 3. **`code-summary.md` y `traceability.json` actualizados**: el plan los nombra en
    el Step 13; se reescriben para que recojan la reparación (ficheros
    modificados, Red/Green, verificación en caliente y cobertura).
-4. **El Red de los pasos 14–15 fue la compilación, no la latencia**: el árbol
-   llegó con los dos bloques de aserción de reloj ya escritos pero con un error
-   de tipos (TS2554: el helper `renderUntil` de módulo esperaba cuatro
-   argumentos y la llamada de T-SSE le pasaba tres), de modo que la suite no
-   llegaba ni a ejecutarse. El arreglo —unificar el helper y eliminar la copia
-   duplicada del bloque de T-TOAST— no toca código de producción. Una vez
-   compilando, las dos aserciones de reloj **ya pasaban** con los umbrales
-   entregados de 1000 ms, porque el componente y el servicio de los pasos 1–13
-   cumplían los presupuestos (lo que estaba `Unverified` era la falta de
-   medición, no la latencia). Para no dejar constancia de que los asertos no son
-   vacíos, se hizo una prueba de sensibilidad con umbrales temporales por debajo
-   del tiempo medido (`0,05 ms` y `5 ms`): las dos aserciones fallaron **solo**
-   por el reloj. Los umbrales entregados son 1000 ms en ambos casos y no se
-   relajó ninguno. El Step 16 pide además que `unit-test-instructions.md`
-   documente qué mide cada aserción, en qué runner y con qué umbral: se añadió
-   esa sección.
-5. **El 400 de ruta insegura de `/api/file` sigue en el formato legado**
-   (desviación del Step 10 tal como está redactado, ya presente en el código
-   en disco y en el commit `0bfb2c4`). El Step 10 pide RFC 9457 también ahí,
-   pero la revisión R-06 de `reviews/review-02.md` (2026-12-06) señaló que
-   pasar ese 400 a `application/problem+json` quita el campo `error` que lee el
-   visor clásico (`public/viewer.html` y `public/index.html` construyen el
-   mensaje con `data.error`) y lo degrada a «HTTP 400». El hallazgo se
-   dispositionsó y el código lo resuelve **conservando** `{ error: string }` en
-   esa ruta heredada, con un comentario en `server/routes.js` que lo explica;
-   la API nueva/reconciliada (`/api/activity`, `/api/approvals`,
-   `/api/approvals/history`) sí responde en RFC 9457, y el 403 de `sameOrigin`
-   en ellas también. Este intento **no cambia ese código**: cambiarlo excede
-   los pasos 14–16 y tocaría el mensaje del visor clásico. Se deja constancia
-   para que la persona decida si se aplica la alternativa que proponía la
-   revisión (mantener `error` como miembro de extensión junto a `type`, `title`,
-   `status` y `detail`, que RFC 9457 admite) o si se actualiza el visor
-   clásico para que lea `detail`. La tabla de verificación en caliente de este
-   resumen se ha corregido: antes afirmaba `application/problem+json` para esa
-   petición, y la comprobación de hoy devuelve `application/json`.
 
 ## Pruebas escritas pero no ejecutadas
 
-Ninguna: las dos aserciones de reloj se ejecutaron en este intento (el Red de
-compilación, el Red de sensibilidad y el Green), junto con la suite scoped de la
-unidad, la suite completa del proyecto, la suite BDD y la verificación en
-caliente del backend.
+Ninguna: todas las pruebas escritas en este intento se ejecutaron (Red y Green).
 
 ## Qué no se pudo ejecutar
 

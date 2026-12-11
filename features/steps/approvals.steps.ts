@@ -5,6 +5,7 @@ import { Before, Given, Then, When } from '@cucumber/cucumber';
 import {
   adaptApprovalHistory,
   adaptApprovalList,
+  approvalDocuments,
   approvalHistoryStatus,
   approvalListStatus,
   hasDocument,
@@ -61,9 +62,7 @@ interface CapturedResponse {
 // Los módulos del backend son JavaScript sin declaraciones: se tipan aquí.
 const backendHistory = approvalHistoryModule as unknown as {
   toApprovalDecisions: (entries: readonly AuditEntry[], intent?: string) => BackendDecision[];
-  aggregateApprovalDecisions: (
-    intentLists: readonly IntentAudit[],
-  ) => BackendDecision[];
+  aggregateApprovalDecisions: (intentLists: readonly IntentAudit[]) => BackendDecision[];
   paginateApprovalDecisions: (
     decisions: readonly BackendDecision[],
     limit: number,
@@ -73,19 +72,11 @@ const backendHistory = approvalHistoryModule as unknown as {
   DEFAULT_HISTORY_LIMIT: number;
 };
 const backendHttp = httpModule as unknown as {
-  sendFailure: (
-    res: CapturedResponse,
-    status: number,
-    failure: unknown,
-    context: string,
-  ) => void;
+  sendFailure: (res: CapturedResponse, status: number, failure: unknown, context: string) => void;
 };
 const backendApprovals = approvalsModule as unknown as {
   WORKSPACE_SCOPE: string;
-  filterByScope: (
-    approvals: readonly PendingApproval[],
-    scope: string,
-  ) => PendingApproval[];
+  filterByScope: (approvals: readonly PendingApproval[], scope: string) => PendingApproval[];
 };
 
 interface ScenarioState {
@@ -164,6 +155,25 @@ Given('no hay aprobaciones pendientes', function () {
   state.pendingRaw = { approvals: [] };
 });
 
+Given('una aprobación pendiente con varios documentos y opciones', function () {
+  state.pendingRaw = {
+    approvals: [
+      {
+        id: 'a-multi',
+        title: 'Aprobación completa',
+        stage: 'code-generation',
+        status: 'pending',
+        choices: ['Approve', 'Request Changes'],
+        documents: [
+          { name: 'plan.md', label: 'Plan', path: 'aidlc/plan.md' },
+          { name: 'questions.md', label: 'Preguntas', path: 'aidlc/questions.md' },
+          { name: 'summary.md', label: 'Resumen', path: 'aidlc/summary.md' },
+        ],
+      },
+    ],
+  };
+});
+
 Given('el historial de decisiones:', function (table: { hashes(): Record<string, string>[] }) {
   const rows = table.hashes();
   state.historyRaw = { approvals: rows.map(decisionFromRow), total: rows.length };
@@ -231,6 +241,14 @@ Then('la aprobación {string} muestra el documento {string}', function (id: stri
   assert.equal(findApproval(id).documentPath, expected);
 });
 
+Then('la aprobación {string} muestra {int} documentos asociados', function (id: string, expected: number) {
+  assert.equal(approvalDocuments(findApproval(id)).length, expected);
+});
+
+Then('la aprobación {string} muestra las opciones {string}', function (id: string, expected: string) {
+  assert.equal((findApproval(id).choices ?? []).join(','), expected);
+});
+
 Then('la aprobación {string} no tiene documento disponible', function (id: string) {
   assert.equal(hasDocument(findApproval(id)), false);
 });
@@ -288,9 +306,7 @@ function workspacePendingFromRow(row: Record<string, string>): PendingApproval {
     unit: '',
     intent: row['intent'] ?? '',
     chat: '',
-    documents: path
-      ? [{ name: path.split('/').pop() ?? path, label: '', path, unit: '' }]
-      : [],
+    documents: path ? [{ name: path.split('/').pop() ?? path, label: '', path, unit: '' }] : [],
     questionsFile: '',
     createdAt: '2026-12-06T09:00:00.000Z',
     readOnly: true,
@@ -315,10 +331,7 @@ Given('las aprobaciones pendientes del workspace:', function (table: { hashes():
 });
 
 When('el backend filtra las aprobaciones por el ámbito del workspace', function () {
-  const filtered = backendApprovals.filterByScope(
-    state.workspacePending ?? [],
-    backendApprovals.WORKSPACE_SCOPE,
-  );
+  const filtered = backendApprovals.filterByScope(state.workspacePending ?? [], backendApprovals.WORKSPACE_SCOPE);
   state.pending = adaptBackendPending(filtered);
   state.pendingStatus = approvalListStatus(state.pending);
 });
@@ -442,25 +455,25 @@ Given(
 
 // El audit de cada intent del workspace: el backend los agrega en un solo
 // historial (la respuesta a Q1 = A de los NFR: «sin filtrar por intent»).
-Given('el audit de {int} intents del workspace:', function (
-  _count: number,
-  table: { hashes(): Record<string, string>[] },
-) {
-  const lists: IntentAudit[] = [];
-  const byIntent = new Map<string, AuditEntry[]>();
-  for (const row of table.hashes()) {
-    const intent = row['intent'] ?? '';
-    let entries = byIntent.get(intent);
-    if (!entries) {
-      entries = [];
-      byIntent.set(intent, entries);
-      lists.push({ intent, entries });
+Given(
+  'el audit de {int} intents del workspace:',
+  function (_count: number, table: { hashes(): Record<string, string>[] }) {
+    const lists: IntentAudit[] = [];
+    const byIntent = new Map<string, AuditEntry[]>();
+    for (const row of table.hashes()) {
+      const intent = row['intent'] ?? '';
+      let entries = byIntent.get(intent);
+      if (!entries) {
+        entries = [];
+        byIntent.set(intent, entries);
+        lists.push({ intent, entries });
+      }
+      entries.push(auditEntryFromRow(row));
     }
-    entries.push(auditEntryFromRow(row));
-  }
-  state.auditLists = lists;
-  state.auditEntries = lists[0]?.entries ?? [];
-});
+    state.auditLists = lists;
+    state.auditEntries = lists[0]?.entries ?? [];
+  },
+);
 
 When('el backend construye el historial de decisiones', function () {
   const decisions = backendHistory.toApprovalDecisions(state.auditEntries ?? []);
@@ -487,27 +500,20 @@ When('el backend agrega el historial de todos los intents', function () {
   state.historyStatus = approvalHistoryStatus(state.history);
 });
 
-When(
-  'el backend sirve el historial con límite {int} y desplazamiento {int}',
-  function (limit: number, offset: number) {
-    const decisions = backendHistory.aggregateApprovalDecisions(
-      state.auditLists ?? [{ intent: '', entries: state.auditEntries ?? [] }],
-    );
-    const page = backendHistory.paginateApprovalDecisions(decisions, limit, offset);
-    state.backendDecisions = page.approvals;
-    state.backendTotal = page.total;
-  },
-);
+When('el backend sirve el historial con límite {int} y desplazamiento {int}', function (limit: number, offset: number) {
+  const decisions = backendHistory.aggregateApprovalDecisions(
+    state.auditLists ?? [{ intent: '', entries: state.auditEntries ?? [] }],
+  );
+  const page = backendHistory.paginateApprovalDecisions(decisions, limit, offset);
+  state.backendDecisions = page.approvals;
+  state.backendTotal = page.total;
+});
 
 When('el backend sirve el historial con el límite por defecto', function () {
   const decisions = backendHistory.aggregateApprovalDecisions(
     state.auditLists ?? [{ intent: '', entries: state.auditEntries ?? [] }],
   );
-  const page = backendHistory.paginateApprovalDecisions(
-    decisions,
-    backendHistory.DEFAULT_HISTORY_LIMIT,
-    0,
-  );
+  const page = backendHistory.paginateApprovalDecisions(decisions, backendHistory.DEFAULT_HISTORY_LIMIT, 0);
   state.backendDecisions = page.approvals;
   state.backendTotal = page.total;
 });
@@ -551,14 +557,11 @@ Then(
   },
 );
 
-Then(
-  'la decisión {int} del historial adaptado muestra la fecha {string}',
-  function (index: number, expected: string) {
-    const decision = (state.history?.approvals ?? [])[index];
-    assert.ok(decision, `No se encontró la decisión ${index} del historial adaptado`);
-    assert.equal(decision.date, expected);
-  },
-);
+Then('la decisión {int} del historial adaptado muestra la fecha {string}', function (index: number, expected: string) {
+  const decision = (state.history?.approvals ?? [])[index];
+  assert.ok(decision, `No se encontró la decisión ${index} del historial adaptado`);
+  assert.equal(decision.date, expected);
+});
 
 // La fila declara el workspace del visor: no es una cadena vacía y es la misma
 // raíz AI-DLC que usa el backend (`config.root`).
@@ -609,26 +612,17 @@ Then('la respuesta de error tiene el estado {int}', function (expected: number) 
   assert.equal(state.backendResponse?.status, expected);
 });
 
-Then(
-  'el cuerpo del error de las aprobaciones tiene el tipo {string}',
-  function (expected: string) {
-    assert.equal(problemBodyOf()['type'], expected);
-  },
-);
+Then('el cuerpo del error de las aprobaciones tiene el tipo {string}', function (expected: string) {
+  assert.equal(problemBodyOf()['type'], expected);
+});
 
-Then(
-  'el cuerpo del error de las aprobaciones tiene el título {string}',
-  function (expected: string) {
-    assert.equal(problemBodyOf()['title'], expected);
-  },
-);
+Then('el cuerpo del error de las aprobaciones tiene el título {string}', function (expected: string) {
+  assert.equal(problemBodyOf()['title'], expected);
+});
 
-Then(
-  'el cuerpo del error de las aprobaciones tiene el estado {int}',
-  function (expected: number) {
-    assert.equal(problemBodyOf()['status'], expected);
-  },
-);
+Then('el cuerpo del error de las aprobaciones tiene el estado {int}', function (expected: number) {
+  assert.equal(problemBodyOf()['status'], expected);
+});
 
 Then('el cuerpo del error de las aprobaciones no expone el mensaje interno', function () {
   const body = String(state.backendResponse?.body ?? '');

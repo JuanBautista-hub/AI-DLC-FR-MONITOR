@@ -69,6 +69,7 @@ const KIND_ICONS: Readonly<Record<string, string>> = {
                 data-testid="stage-artifact"
                 class="w-full text-left flex items-center gap-2 rounded-lg border border-border px-2.5 py-1.5 transition-colors hover:bg-panel-2"
                 [class.opacity-60]="!artifact.readable"
+                [disabled]="!artifact.readable"
                 (click)="openArtifact(artifact)"
               >
                 <i [class]="'text-[12px] text-dim ' + iconFor(artifact.kind)"></i>

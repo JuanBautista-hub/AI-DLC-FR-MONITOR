@@ -93,7 +93,7 @@ Metodología `custom`: escenarios BDD primero; luego prueba unitaria antes de ca
       "Documentation and traceability."
     ]
   },
-  "input_sha256": "sha256:9ce9fcd516a44967536019f1ad71aafdb9930b031e15e851227d2af6593fde2c",
-  "contract_sha256": "sha256:95af571721358ae3cc17738ae876a60ce59c2b25df2c809b18dc79e66e84a8b5"
+  "input_sha256": "sha256:bb956bac437f9127cb2d4264bce21e5e3d70b5ca1dc4f2e328900791ca347e0e",
+  "contract_sha256": "sha256:9df6f503fb4bd4d1264848a5f2f8450daf10b924c637cf47ee8c48597e1a91e4"
 }
 ```

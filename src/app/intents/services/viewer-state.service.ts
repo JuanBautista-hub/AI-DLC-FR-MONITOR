@@ -1,6 +1,8 @@
 import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 
+import { toastFromViewerEvent } from '../../activity/models/activity-view.models';
+import { ToastService } from '../../shared/toast/toast.service';
 import {
   detailViewStatus,
   eventTriggersRefresh,
@@ -19,6 +21,7 @@ import { ViewerDataService, ViewerProblemError } from './viewer-data.service';
 @Injectable({ providedIn: 'root' })
 export class ViewerStateService implements OnDestroy {
   private readonly data = inject(ViewerDataService);
+  private readonly toasts = inject(ToastService);
 
   private readonly _intents = signal<readonly IntentView[]>([]);
   private readonly _selected = signal<IntentDetail | null>(null);
@@ -86,6 +89,8 @@ export class ViewerStateService implements OnDestroy {
   connectEvents(): void {
     if (this.eventsSubscription) return;
     this.eventsSubscription = this.data.subscribeEvents().subscribe((event) => {
+      const toast = toastFromViewerEvent(event);
+      if (toast) this.toasts.show(toast.level, toast.message);
       if (!eventTriggersRefresh(event)) return;
       this.loadIntents(true);
       const id = this._selectedId();

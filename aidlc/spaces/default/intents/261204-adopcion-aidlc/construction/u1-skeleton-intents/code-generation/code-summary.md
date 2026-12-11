@@ -49,12 +49,21 @@ Vista Angular de Intents (walking skeleton) sobre la API HTTP/SSE existente del 
 - Unitarias de la unidad:
   `npx ng test --watch=false --include='src/app/intents/**/*.spec.ts'`
   → **71 tests: PASS** (Chrome Headless 158.0.0.0)
-- Suite completa del proyecto (comprobación de no regresión):
+- Suite completa del proyecto:
   `npm test`
-  → **229 tests: PASS**; las dos aserciones de latencia también pasan dentro de la suite completa.
+  → **229 tests: PASS** (Chrome Headless 158.0.0.0)
+- Build Angular:
+  `npm run build:app` → **OK** (`dist/app/browser`), con avisos existentes de
+  hojas de estilo absolutas no localizadas.
+- Build Tailwind:
+  `npm run build:css` → **OK**.
+- La suite completa también ejecutó las dos aserciones de latencia y ambas
+  pasaron.
 - Tiempos medidos por las aserciones de reloj (NFR4.2):
-  `[T-RENDER]` **5,3 ms** y **4,3 ms** en las dos ejecuciones scoped, **2,4 ms** en la suite completa (umbral < 1000 ms);
-  `[T-SSE]` **0,00 ms** en las tres ejecuciones (umbral < 1000 ms; la propagación es síncrona y queda por debajo de la resolución del reloj).
+  `[T-RENDER]` **4,6 ms** en la ejecución scoped y **4,0 ms** en la suite completa
+  (umbral < 1000 ms); `[T-SSE]` **0,00 ms** en la ejecución scoped y en la
+  suite completa (umbral < 1000 ms; la propagación a señales es síncrona y
+  queda por debajo de la resolución del reloj).
 
 #### En el intento anterior (pasos 1–10; no se re-ejecutaron en esta reparación)
 
@@ -82,7 +91,7 @@ La cobertura supera el piso del equipo (80% de líneas). Build and Test debe med
 
 ## Reparación (Loop-back 5, Build and Test, 2026-12-10)
 
-Los pasos 1–10 se verificaron sin cambios: los ficheros que el plan nombra siguen construidos y las dos suites de la unidad estaban en verde antes de tocar nada (7 escenarios BDD; 69 pruebas unitarias en Chrome Headless).
+Los pasos 1–10 se verificaron sin cambios: los ficheros que el plan nombra siguen construidos y las dos suites de la unidad estaban en verde antes de tocar nada (7 escenarios BDD; 71 pruebas unitarias en Chrome Headless).
 
 Se añadieron las dos aserciones de reloj de los presupuestos de latencia que declara U1 (NFR4.2). Son pruebas nuevas dentro de los `*.spec.ts` que el plan nombra; no se añadió ninguna dependencia ni configuración y no se cambió ningún componente de producción.
 

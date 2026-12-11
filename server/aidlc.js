@@ -5,7 +5,10 @@ const { readText, isDir, listDir, countFiles, collectFiles, statSafe, path } = r
 
 // Título corto y legible a partir del slug/dirName (quita el prefijo de fecha y guiones).
 function prettyName(s) {
-  const t = String(s || '').replace(/^\d{6}-/, '').replace(/[-_]+/g, ' ').trim();
+  const t = String(s || '')
+    .replace(/^\d{6}-/, '')
+    .replace(/[-_]+/g, ' ')
+    .trim();
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
 }
 
@@ -17,12 +20,21 @@ function spaceDir() {
 function parseState(text) {
   const out = { info: {}, phaseProgress: {}, stages: {}, current: null };
   if (!text) return out;
-  let section = '', phase = null;
+  let section = '',
+    phase = null;
   for (const line of text.split(/\r?\n/)) {
     const h2 = line.match(/^## (.+)/);
-    if (h2) { section = h2[1].trim(); phase = null; continue; }
+    if (h2) {
+      section = h2[1].trim();
+      phase = null;
+      continue;
+    }
     const h3 = line.match(/^### (\w+) PHASE/);
-    if (h3) { phase = h3[1].toLowerCase(); out.stages[phase] = out.stages[phase] || []; continue; }
+    if (h3) {
+      phase = h3[1].toLowerCase();
+      out.stages[phase] = out.stages[phase] || [];
+      continue;
+    }
     const kv = line.match(/^- \*\*(.+?)\*\*:\s*(.*)$/);
     if (kv) {
       if (section === 'Phase Progress') out.phaseProgress[kv[1].toLowerCase()] = kv[2].trim();
@@ -31,7 +43,8 @@ function parseState(text) {
     }
     const st = line.match(/^- \[(.)\] (\S+)(?: — (\w+))?/);
     if (st && phase) {
-      const mark = st[1], action = st[3] || 'EXECUTE';
+      const mark = st[1],
+        action = st[3] || 'EXECUTE';
       let status = 'pending';
       if (action === 'SKIP' || mark === 'S') status = 'skipped';
       else if (mark === 'x') status = 'completed';
@@ -46,7 +59,9 @@ function parseState(text) {
 }
 
 function progressOf(state) {
-  const all = Object.values(state.stages).flat().filter((s) => s.status !== 'skipped');
+  const all = Object.values(state.stages)
+    .flat()
+    .filter((s) => s.status !== 'skipped');
   const done = all.filter((s) => s.status === 'completed').length;
   return { done, total: all.length, percent: all.length ? Math.round((done / all.length) * 100) : 0 };
 }
@@ -66,7 +81,9 @@ function activeIntentName() {
   const dir = intentDirs();
   const raw = (readText(path.join(dir, 'active-intent')) || '').trim();
   if (!raw) return '';
-  const names = listDir(dir).filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name);
+  const names = listDir(dir)
+    .filter((e) => e.isDirectory() && !e.name.startsWith('.'))
+    .map((e) => e.name);
   if (names.includes(raw)) return raw;
   return names.find((n) => n.endsWith('-' + raw)) || '';
 }
@@ -74,27 +91,43 @@ function activeIntentName() {
 function listIntents() {
   const base = intentDirs();
   let meta = [];
-  try { meta = JSON.parse(readText(path.join(base, 'intents.json')) || '[]'); } catch { meta = []; }
+  try {
+    meta = JSON.parse(readText(path.join(base, 'intents.json')) || '[]');
+  } catch {
+    meta = [];
+  }
   const active = (readText(path.join(base, 'active-intent')) || '').trim();
   const known = new Set(meta.map((m) => m.dirName));
   for (const e of listDir(base)) {
-    if (e.isDirectory() && !e.name.startsWith('.') && !known.has(e.name)) meta.push({ dirName: e.name, slug: e.name, status: 'unknown' });
+    if (e.isDirectory() && !e.name.startsWith('.') && !known.has(e.name))
+      meta.push({ dirName: e.name, slug: e.name, status: 'unknown' });
   }
-  return meta.map((m) => {
-    const intentPath = path.join(base, m.dirName);
-    const state = parseState(readText(path.join(intentPath, 'aidlc-state.md')));
-    const isActive = m.dirName === active || m.slug === active;
-    let current = state.current;
-    if (isActive) {
-      try { const live = deriveLive(state, parseAudit(intentPath, 120)); if (live.stage) current = live.stage; } catch { /* ignore */ }
-    }
-    return {
-      dirName: m.dirName, slug: m.slug, scope: m.scope || state.info['Scope'] || '', status: m.status,
-      active: isActive,
-      title: prettyName(m.slug || m.dirName),
-      current, progress: progressOf(state),
-    };
-  }).sort((a, b) => b.dirName.localeCompare(a.dirName));
+  return meta
+    .map((m) => {
+      const intentPath = path.join(base, m.dirName);
+      const state = parseState(readText(path.join(intentPath, 'aidlc-state.md')));
+      const isActive = m.dirName === active || m.slug === active;
+      let current = state.current;
+      if (isActive) {
+        try {
+          const live = deriveLive(state, parseAudit(intentPath, 120));
+          if (live.stage) current = live.stage;
+        } catch {
+          /* ignore */
+        }
+      }
+      return {
+        dirName: m.dirName,
+        slug: m.slug,
+        scope: m.scope || state.info['Scope'] || '',
+        status: m.status,
+        active: isActive,
+        title: prettyName(m.slug || m.dirName),
+        current,
+        progress: progressOf(state),
+      };
+    })
+    .sort((a, b) => b.dirName.localeCompare(a.dirName));
 }
 
 function parseUnitTable(text) {
@@ -103,7 +136,15 @@ function parseUnitTable(text) {
   for (const line of text.split(/\r?\n/)) {
     const c = line.split('|').map((s) => s.trim());
     if (c.length >= 7 && /^U\d+/i.test(c[1])) {
-      rows.push({ id: c[1], dir: c[2].replace(/`/g, ''), name: c[3], kind: c[4], responsibilities: c[5], deploy: c[6], complexity: c[7] || '' });
+      rows.push({
+        id: c[1],
+        dir: c[2].replace(/`/g, ''),
+        name: c[3],
+        kind: c[4],
+        responsibilities: c[5],
+        deploy: c[6],
+        complexity: c[7] || '',
+      });
     }
   }
   return rows;
@@ -113,7 +154,9 @@ function modulesOf(intentPath, state) {
   const cons = path.join(intentPath, 'construction');
   const table = parseUnitTable(readText(path.join(intentPath, 'inception', 'units-generation', 'unit-of-work.md')));
   const byDir = new Map(table.map((r) => [r.dir, r]));
-  const unitDirs = listDir(cons).filter((e) => e.isDirectory() && /^u\d+-/i.test(e.name)).map((e) => e.name);
+  const unitDirs = listDir(cons)
+    .filter((e) => e.isDirectory() && /^u\d+-/i.test(e.name))
+    .map((e) => e.name);
   for (const r of table) if (!unitDirs.includes(r.dir)) unitDirs.push(r.dir);
   unitDirs.sort();
   const constructionActive = state.phaseProgress.construction === 'Active';
@@ -128,20 +171,45 @@ function modulesOf(intentPath, state) {
     let status = 'pending';
     if (stages[stages.length - 1].done) status = 'completed';
     else if (doneCount > 0 || (constructionActive && !runningAssigned)) {
-      if (constructionActive && !runningAssigned) { status = 'running'; runningAssigned = true; } else status = 'running';
+      if (constructionActive && !runningAssigned) {
+        status = 'running';
+        runningAssigned = true;
+      } else status = 'running';
     }
     return {
-      id: info.id || d.split('-')[0].toUpperCase(), dir: d, name: info.name || d, kind: info.kind || '',
-      responsibilities: info.responsibilities || '', deploy: info.deploy || '', complexity: info.complexity || '',
-      stages, status, percent: Math.round((doneCount / config.unitStages.length) * 100),
+      id: info.id || d.split('-')[0].toUpperCase(),
+      dir: d,
+      name: info.name || d,
+      kind: info.kind || '',
+      responsibilities: info.responsibilities || '',
+      deploy: info.deploy || '',
+      complexity: info.complexity || '',
+      stages,
+      status,
+      percent: Math.round((doneCount / config.unitStages.length) * 100),
     };
   });
-  const artifacts = listDir(cons).filter((e) => e.isDirectory() && !/^u\d+-/i.test(e.name) && !e.name.startsWith('.'))
+  const artifacts = listDir(cons)
+    .filter((e) => e.isDirectory() && !/^u\d+-/i.test(e.name) && !e.name.startsWith('.'))
     .map((e) => ({ name: e.name, files: countFiles(path.join(cons, e.name)) }));
   return { units, artifacts };
 }
 
-const DETAIL_KEYS = ['Phase', 'Stage', 'Unit', 'Agent', 'Agent Type', 'Tool', 'File', 'Guard', 'Reason', 'Result', 'Status', 'Reviewer'];
+const DETAIL_KEYS = [
+  'Phase',
+  'Stage',
+  'Unit',
+  'Agent',
+  'Agent Type',
+  'Tool',
+  'File',
+  'Guard',
+  'Reason',
+  'Result',
+  'Status',
+  'Reviewer',
+];
+const PIPELINE_TIMING_EVENTS = new Set(['WORKFLOW_STARTED', 'WORKFLOW_COMPLETED', 'STAGE_STARTED', 'STAGE_COMPLETED']);
 
 function parseAudit(intentPath, limit) {
   const dir = path.join(intentPath, 'audit');
@@ -156,17 +224,25 @@ function parseAudit(intentPath, limit) {
       const title = (block.match(/^##\s+(.+)$/m) || [])[1] || '';
       const fields = {};
       for (const m of block.matchAll(/^\*\*([^*]+)\*\*:\s*(.+)$/gm)) fields[m[1].trim()] = m[2].trim();
-      const detail = DETAIL_KEYS.filter((k) => fields[k]).map((k) => `${k.toLowerCase().replace(/\s+/g, '_')}=${fields[k]}`).join(' ');
+      const detail = DETAIL_KEYS.filter((k) => fields[k])
+        .map((k) => `${k.toLowerCase().replace(/\s+/g, '_')}=${fields[k]}`)
+        .join(' ');
       const actorRaw = (fields.Actor || '').toLowerCase();
       let actor = 'unknown';
-      if (actorRaw === 'subagent' || /SUBAGENT/i.test(ev[1]) || fields['Agent Type']
-        || /reviewer/i.test(fields.Reviewer || '') || /reviewer/i.test(fields.Agent || '')) actor = 'subagent';
+      if (
+        actorRaw === 'subagent' ||
+        /SUBAGENT/i.test(ev[1]) ||
+        fields['Agent Type'] ||
+        /reviewer/i.test(fields.Reviewer || '') ||
+        /reviewer/i.test(fields.Agent || '')
+      )
+        actor = 'subagent';
       else if (actorRaw === 'agent' || fields.Agent) actor = 'agent';
       entries.push({ time: ts[1], event: ev[1], title, fields, detail, actor });
     }
   }
   entries.sort((a, b) => a.time.localeCompare(b.time));
-  return entries.slice(-limit);
+  return limit === Infinity ? entries : entries.slice(-limit);
 }
 
 // Deduce la actividad real (etapa/unidad/agente/herramienta) a partir del audit reciente.
@@ -184,16 +260,26 @@ function deriveLive(state, logs) {
   const agent = pick('Agent') || pick('Agent Type') || pick('Reviewer') || state.info['Active Agent'] || '';
   let phase = '';
   for (const [ph, arr] of Object.entries(state.stages || {})) {
-    if ((arr || []).some((s) => s.name === stage)) { phase = ph; break; }
+    if ((arr || []).some((s) => s.name === stage)) {
+      phase = ph;
+      break;
+    }
   }
   const mainAgent = state.info['Active Agent'] || '';
   let actor = '';
   for (let i = logs.length - 1; i >= 0; i--) {
-    if (logs[i].actor && logs[i].actor !== 'unknown') { actor = logs[i].actor; break; }
+    if (logs[i].actor && logs[i].actor !== 'unknown') {
+      actor = logs[i].actor;
+      break;
+    }
   }
-  if (!actor) actor = (agent && mainAgent && agent !== mainAgent) ? 'subagent' : 'agent';
+  if (!actor) actor = agent && mainAgent && agent !== mainAgent ? 'subagent' : 'agent';
   return {
-    stage, unit, agent, actor, phase,
+    stage,
+    unit,
+    agent,
+    actor,
+    phase,
     stateCurrent: state.current || '',
     mismatch: !!(stage && state.current && stage !== state.current),
     event: last ? last.event : '',
@@ -212,8 +298,13 @@ function reconcileLive(state, live) {
   const stage = all.find((s) => s.name === live.stage);
   if (!stage || stage.status === 'completed' || stage.status === 'skipped') return false;
   for (const s of all) {
-    if (s === stage) { s.status = 'running'; s.live = true; if (live.unit) s.liveUnit = live.unit; }
-    else if (s.status === 'running') { s.status = 'declared'; }
+    if (s === stage) {
+      s.status = 'running';
+      s.live = true;
+      if (live.unit) s.liveUnit = live.unit;
+    } else if (s.status === 'running') {
+      s.status = 'declared';
+    }
   }
   return true;
 }
@@ -234,7 +325,8 @@ function stageFiles(intentName, phase, stage) {
   const targets = [{ unit: '', dir: path.join(ip, phase, stage) }];
   if (phase === 'construction') {
     for (const e of listDir(path.join(ip, phase))) {
-      if (e.isDirectory() && /^u\d+-/i.test(e.name)) targets.push({ unit: e.name, dir: path.join(ip, phase, e.name, stage) });
+      if (e.isDirectory() && /^u\d+-/i.test(e.name))
+        targets.push({ unit: e.name, dir: path.join(ip, phase, e.name, stage) });
     }
   }
   const files = [];
@@ -245,9 +337,12 @@ function stageFiles(intentName, phase, stage) {
       const st = statSafe(f);
       if (!st) continue;
       files.push({
-        unit: t.unit, name: path.relative(t.dir, f).split(path.sep).join('/'),
+        unit: t.unit,
+        name: path.relative(t.dir, f).split(path.sep).join('/'),
         path: path.relative(config.root, f).split(path.sep).join('/'),
-        size: st.size, mtimeMs: st.mtimeMs, rank: fileRank(path.basename(f)),
+        size: st.size,
+        mtimeMs: st.mtimeMs,
+        rank: fileRank(path.basename(f)),
       });
     }
   }
@@ -259,19 +354,51 @@ function intentDetail(name) {
   const p = safeIntent(name);
   if (!p) return null;
   const state = parseState(readText(path.join(p, 'aidlc-state.md')));
-  const logs = parseAudit(p, 400);
+  const allLogs = parseAudit(p, Infinity);
+  const logs = allLogs.slice(-400);
+  const pipelineEvents = allLogs
+    .filter((entry) => PIPELINE_TIMING_EVENTS.has(entry.event) || entry.fields.File)
+    .map((entry) => ({
+      time: entry.time,
+      event: entry.event,
+      fields: Object.fromEntries(
+        Object.entries(entry.fields).filter(([key]) => ['Phase', 'Stage', 'Unit', 'File'].includes(key)),
+      ),
+    }));
   const live = deriveLive(state, logs);
   reconcileLive(state, live);
   const mods = modulesOf(p, state);
   return {
-    dirName: name, slug: name.replace(/^\d{6}-/, ''), title: prettyName(name),
-    info: state.info, phaseProgress: state.phaseProgress, stages: state.stages,
-    current: live.stage || state.current, progress: progressOf(state), units: mods.units, artifacts: mods.artifacts,
-    live, logs, updatedAt: new Date().toISOString(),
+    dirName: name,
+    slug: name.replace(/^\d{6}-/, ''),
+    title: prettyName(name),
+    info: state.info,
+    phaseProgress: state.phaseProgress,
+    stages: state.stages,
+    current: live.stage || state.current,
+    progress: progressOf(state),
+    units: mods.units,
+    artifacts: mods.artifacts,
+    live,
+    logs,
+    pipelineEvents,
+    workflowOpen: state.info.Status === 'In Progress',
+    updatedAt: new Date().toISOString(),
   };
 }
 
 module.exports = {
-  spaceDir, parseState, progressOf, intentDirs, safeIntent, activeIntentName, listIntents,
-  parseUnitTable, modulesOf, parseAudit, stageFiles, intentDetail, fileRank,
+  spaceDir,
+  parseState,
+  progressOf,
+  intentDirs,
+  safeIntent,
+  activeIntentName,
+  listIntents,
+  parseUnitTable,
+  modulesOf,
+  parseAudit,
+  stageFiles,
+  intentDetail,
+  fileRank,
 };

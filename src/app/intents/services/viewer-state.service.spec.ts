@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, Subject } from 'rxjs';
 
 import { adaptIntentDetail, type IntentDetail, type IntentView, type ViewerEvent } from '../models/intent-view.models';
+import { ToastService } from '../../shared/toast/toast.service';
 import { ViewerDataService, ViewerProblemError } from './viewer-data.service';
 import { ViewerStateService } from './viewer-state.service';
 
@@ -55,11 +56,17 @@ function detail(stageName: string): IntentDetail {
 describe('ViewerStateService', () => {
   let service: ViewerStateService;
   let data: FakeViewerDataService;
+  let toasts: { show: jasmine.Spy };
 
   beforeEach(() => {
     data = new FakeViewerDataService();
+    toasts = { show: jasmine.createSpy('show') };
     TestBed.configureTestingModule({
-      providers: [ViewerStateService, { provide: ViewerDataService, useValue: data }],
+      providers: [
+        ViewerStateService,
+        { provide: ViewerDataService, useValue: data },
+        { provide: ToastService, useValue: toasts },
+      ],
     });
     service = TestBed.inject(ViewerStateService);
   });
@@ -159,6 +166,25 @@ describe('ViewerStateService', () => {
     expect(data.intentsCalls).toBe(intentsBefore);
   });
 
+  it('muestra un toast para una notificación SSE legible mientras está en Intents', () => {
+    service.connectEvents();
+
+    data.eventsSubject.next({
+      type: 'notify',
+      notification: { message: 'Etapa fallida: code-generation', level: 'error' },
+    });
+
+    expect(toasts.show).toHaveBeenCalledOnceWith('error', 'Etapa fallida: code-generation');
+  });
+
+  it('no muestra un toast vacío para eventos de sincronización', () => {
+    service.connectEvents();
+
+    data.eventsSubject.next({ type: 'sync', source: 'aidlc' });
+
+    expect(toasts.show).not.toHaveBeenCalled();
+  });
+
   it('no duplica la suscripción SSE si se conecta dos veces', () => {
     service.loadIntents();
     service.connectEvents();
@@ -229,9 +255,7 @@ describe('ViewerStateService', () => {
       service.intents().length === refreshed.length && service.selected()?.activeStage === 'domain-design';
     const elapsedMs = performance.now() - startedAt;
 
-    console.info(
-      `[T-SSE] reflejo de un evento SSE: ${elapsedMs.toFixed(2)} ms (presupuesto < ${SSE_BUDGET_MS} ms)`,
-    );
+    console.info(`[T-SSE] reflejo de un evento SSE: ${elapsedMs.toFixed(2)} ms (presupuesto < ${SSE_BUDGET_MS} ms)`);
 
     expect(reflected).toBeTrue();
     expect(elapsedMs).toBeLessThan(SSE_BUDGET_MS);

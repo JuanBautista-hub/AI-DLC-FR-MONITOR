@@ -4,7 +4,23 @@
     "slug": "adopcion-aidlc",
     "dirName": "261204-adopcion-aidlc",
     "scope": "workshop",
-    "status": "in-flight",
+    "status": "complete",
     "request": "bca9c812"
+  },
+  {
+    "uuid": "01a26307-a6e1-787a-af87-b48737b96acb",
+    "slug": "pipeline-tiempo-archivo",
+    "dirName": "261211-pipeline-tiempo-archivo",
+    "scope": "express",
+    "status": "complete",
+    "request": "33707e4e"
+  },
+  {
+    "uuid": "01a2636a-7ae7-7540-9782-57763666f700",
+    "slug": "intents-activity-gap",
+    "dirName": "261211-intents-activity-gap",
+    "scope": "bugfix",
+    "status": "in-flight",
+    "request": "3d8d4c99"
   }
 ]

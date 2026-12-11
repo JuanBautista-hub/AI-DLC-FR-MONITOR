@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { provideRouter } from '@angular/router';
 
 import { adaptIntentDetail, type IntentDetail, type ViewStatus } from '../models/intent-view.models';
 import { ViewerStateService } from '../services/viewer-state.service';
@@ -24,7 +25,7 @@ describe('IntentDetailComponent', () => {
     state = new StateStub();
     await TestBed.configureTestingModule({
       imports: [IntentDetailComponent],
-      providers: [{ provide: ViewerStateService, useValue: state }],
+      providers: [provideRouter([]), { provide: ViewerStateService, useValue: state }],
     }).compileComponents();
     fixture = TestBed.createComponent(IntentDetailComponent);
   });
@@ -50,7 +51,7 @@ describe('IntentDetailComponent', () => {
     expect(state.refresh).toHaveBeenCalled();
   });
 
-  it('muestra el progreso por etapa con su estado', () => {
+  it('muestra el resumen del intent y remite a Intents sin duplicar sus fases', () => {
     state.selected.set(
       adaptIntentDetail({
         dirName: '261204-adopcion-aidlc',
@@ -67,64 +68,19 @@ describe('IntentDetailComponent', () => {
     state.detailStatus.set('success');
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelectorAll('[data-testid="phase-item"]').length).toBe(2);
-    expect(fixture.nativeElement.querySelectorAll('[data-testid="stage-item"]').length).toBe(2);
-    expect(find('intent-detail')?.textContent).toContain('Completada');
-    expect(find('intent-detail')?.textContent).toContain('En curso');
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="phase-item"]').length).toBe(0);
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="stage-item"]').length).toBe(0);
+    expect(find('intent-detail')?.textContent).toContain('Adopcion aidlc');
     expect(find('detail-progress')?.textContent).toContain('50%');
+    expect(find('intent-open-intents')).not.toBeNull();
   });
 
-  it('resalta la etapa activa real', () => {
-    state.selected.set(
-      adaptIntentDetail({
-        dirName: '261204-adopcion-aidlc',
-        current: 'code-generation',
-        stages: { construction: [{ name: 'code-generation', status: 'running' }] },
-        live: { stage: 'code-generation' },
-      }),
-    );
-    state.detailStatus.set('success');
-    fixture.detectChanges();
-
-    const active = find('stage-active');
-    expect(active).not.toBeNull();
-    expect(active?.closest('[data-testid="stage-item"]')?.textContent).toContain('code-generation');
-  });
-
-  it('muestra un estado vacío explicativo cuando el intent no tiene etapas', () => {
+  it('mantiene el acceso a Intents cuando el intent todavía no tiene etapas', () => {
     state.selected.set(adaptIntentDetail({ dirName: '261204-adopcion-aidlc', stages: {} }));
     state.detailStatus.set('empty');
     fixture.detectChanges();
 
-    expect(find('detail-empty')?.textContent).toContain('no tiene etapas');
-  });
-
-  it('señala la discrepancia estado/audit', () => {
-    state.selected.set(
-      adaptIntentDetail({
-        dirName: '261204-adopcion-aidlc',
-        current: 'code-generation',
-        stages: {
-          construction: [
-            { name: 'domain-design', status: 'running' },
-            { name: 'code-generation', status: 'declared' },
-          ],
-        },
-        live: { stage: 'domain-design', mismatch: true },
-      }),
-    );
-    state.detailStatus.set('success');
-    fixture.detectChanges();
-
-    expect(find('detail-mismatch')?.textContent).toContain('audit');
-  });
-
-  it('señala el estado parcial del detalle', () => {
-    state.selected.set(adaptIntentDetail({ stages: { construction: [{ name: 'x', status: 'raro' }] } }));
-    state.detailStatus.set('partial');
-    fixture.detectChanges();
-
-    expect(find('detail-partial')).not.toBeNull();
-    expect(find('intent-detail')?.textContent).toContain('Desconocida');
+    expect(find('intent-open-intents')).not.toBeNull();
+    expect(find('stage-item')).toBeNull();
   });
 });

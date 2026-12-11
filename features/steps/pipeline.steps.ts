@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 import { Before, Given, Then, When } from '@cucumber/cucumber';
 
@@ -20,6 +22,11 @@ import {
   stageStatusLabel,
   type PhaseGroup,
 } from '../../src/app/pipeline/models/pipeline-view.models';
+import {
+  calculatePipelineMetrics,
+  type PipelineTimingEvent,
+  type StageTimingStatus,
+} from '../../src/app/pipeline/models/pipeline-timing.models';
 import { documentViewStatus, renderMarkdown } from '../../src/app/document/models/document-view.models';
 
 interface ScenarioState {
@@ -35,6 +42,11 @@ interface ScenarioState {
   documentPath?: string;
   documentStatus?: ViewStatus;
   documentHtml?: string;
+  timingEvents?: PipelineTimingEvent[];
+  timingNow?: number;
+  pipelineMetrics?: ReturnType<typeof calculatePipelineMetrics>;
+  rootSelector?: string;
+  mountedRootSelector?: string;
 }
 
 let state: ScenarioState = {};
@@ -275,4 +287,112 @@ Then(
 Then('el aviso indica que el documento no está disponible', function () {
   assert.equal(state.documentStatus, 'error');
   assert.equal(isSafeDocumentPath(state.documentPath ?? ''), false);
+});
+
+Given(
+  'un historial de auditoría con una etapa activa y un workflow iniciado',
+  function (table: { hashes(): Record<string, string>[] }) {
+    state.timingEvents = table.hashes().map(timingEvent);
+  },
+);
+
+Given(
+  'un historial de auditoría con una etapa completada y un workflow cerrado',
+  function (table: { hashes(): Record<string, string>[] }) {
+    state.timingEvents = table.hashes().map(timingEvent);
+  },
+);
+
+Given(
+  'un historial de auditoría con marcas ambiguas para la etapa {string}',
+  function (stageName: string) {
+    state.timingEvents = [
+      timingEvent({ time: '2026-12-11T10:01:00Z', event: 'STAGE_STARTED', phase: 'construction', stage: stageName }),
+      timingEvent({ time: '2026-12-11T10:02:00Z', event: 'STAGE_STARTED', phase: 'construction', stage: stageName }),
+    ];
+  },
+);
+
+Given(
+  'un historial de auditoría con una mención de archivo sin operación explícita',
+  function (table: { hashes(): Record<string, string>[] }) {
+    state.timingEvents = table.hashes().map(timingEvent);
+  },
+);
+
+When('calculo las métricas del pipeline a las {string}', function (now: string) {
+  state.timingNow = Date.parse(now);
+  state.pipelineMetrics = calculatePipelineMetrics(
+    state.timingEvents ?? [],
+    [
+      { phase: 'construction', name: 'code-generation' },
+      { phase: 'construction', name: 'build-and-test' },
+    ],
+    'construction:code-generation',
+    true,
+    state.timingNow,
+  );
+});
+
+Then(
+  'la etapa {string} lleva {int} milisegundos transcurridos',
+  function (stageId: string, elapsedMs: number) {
+    assert.equal(state.pipelineMetrics?.stages[stageId]?.elapsedMs, elapsedMs);
+  },
+);
+
+Then(
+  'el workflow lleva {int} milisegundos transcurridos',
+  function (elapsedMs: number) {
+    assert.equal(state.pipelineMetrics?.workflow.elapsedMs, elapsedMs);
+  },
+);
+
+Then(
+  'la duración de la etapa {string} está {string}',
+  function (stageId: string, status: string) {
+    assert.equal(state.pipelineMetrics?.stages[stageId]?.status, status as StageTimingStatus);
+    assert.equal(state.pipelineMetrics?.stages[stageId]?.elapsedMs, null);
+  },
+);
+
+Then('el último archivo registrado es {string}', function (expectedPath: string) {
+  assert.equal(state.pipelineMetrics?.latestFile?.path, expectedPath);
+  assert.equal(state.pipelineMetrics?.latestFile?.time, '2026-12-11T10:04:00Z');
+});
+
+Then('el contexto del último archivo pertenece a {string}', function (expected: string) {
+  const file = state.pipelineMetrics?.latestFile;
+  assert.equal(`${file?.phase}:${file?.stage}`, expected);
+  assert.equal(file?.unit, 'u1-demo');
+});
+
+Then('no hay archivo en curso verificado', function () {
+  assert.equal(state.pipelineMetrics?.activeFile, null);
+});
+
+function timingEvent(row: Record<string, string>): PipelineTimingEvent {
+  const fields: Record<string, string> = {};
+  if (row.phase) fields.Phase = row.phase;
+  if (row.stage) fields.Stage = row.stage;
+  if (row.unit) fields.Unit = row.unit;
+  if (row.file) fields.File = row.file;
+  return { time: row.time ?? '', event: row.event ?? '', fields };
+}
+
+Given(
+  'que el componente raíz Angular se registra con el selector {string}',
+  function (selector: string) {
+    state.rootSelector = selector;
+  },
+);
+
+When('verifico el elemento raíz en {string}', function (indexPath: string) {
+  const html = readFileSync(resolve(indexPath), 'utf8');
+  const selector = state.rootSelector ?? '';
+  state.mountedRootSelector = new RegExp(`<${selector}(?:\\s|>)`).test(html) ? selector : '';
+});
+
+Then('el documento monta el selector {string}', function (expected: string) {
+  assert.equal(state.mountedRootSelector, expected);
 });

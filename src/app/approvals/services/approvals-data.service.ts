@@ -56,9 +56,7 @@ export class ApprovalsDataService {
 function pendingOnly(raw: RawApprovalList | null | undefined): RawApproval[] {
   const items = raw?.approvals;
   if (!Array.isArray(items)) return [];
-  return items.filter(
-    (item): item is RawApproval => item !== null && item !== undefined && item.status === 'pending',
-  );
+  return items.filter((item): item is RawApproval => item !== null && item !== undefined && item.status === 'pending');
 }
 
 function toApprovalsError(error: unknown): ViewerProblemError {

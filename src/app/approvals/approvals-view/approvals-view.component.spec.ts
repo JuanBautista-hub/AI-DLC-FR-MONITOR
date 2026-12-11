@@ -88,6 +88,10 @@ describe('ApprovalsViewComponent', () => {
     expect(find('approvals-view-document')).not.toBeNull();
     expect(find('approvals-panel')).not.toBeNull();
     expect(find('approval-history')).not.toBeNull();
+    expect(find('approvals-document-panel')?.contains(find('approvals-view-document'))).toBeTrue();
+    expect(find('approvals-view-document')?.querySelector('[data-testid="document-close"]')?.textContent).toContain(
+      'Volver a aprobaciones',
+    );
   });
 
   it('cierra el documento abierto', () => {

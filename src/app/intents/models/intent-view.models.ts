@@ -5,14 +5,7 @@
  * componentes y los escenarios BDD.
  */
 export type StageStatus =
-  | 'pending'
-  | 'running'
-  | 'completed'
-  | 'skipped'
-  | 'awaiting'
-  | 'revising'
-  | 'declared'
-  | 'unknown';
+  'pending' | 'running' | 'completed' | 'skipped' | 'awaiting' | 'revising' | 'declared' | 'unknown';
 
 export type ViewStatus = 'idle' | 'loading' | 'success' | 'empty' | 'error' | 'partial';
 
@@ -78,6 +71,8 @@ export interface IntentDetail {
   readonly activeStage: string;
   readonly mismatch: boolean;
   readonly live: LiveView;
+  readonly timingEvents: readonly PipelineTimingEventView[];
+  readonly workflowOpen: boolean;
   readonly available: boolean;
 }
 
@@ -148,7 +143,21 @@ export interface RawIntentDetail {
   readonly phaseProgress?: Readonly<Record<string, string>>;
   readonly progress?: RawProgress;
   readonly live?: RawLiveInfo;
+  readonly pipelineEvents?: ReadonlyArray<RawPipelineTimingEvent | null> | null;
+  readonly workflowOpen?: boolean;
   readonly unreadable?: boolean;
+}
+
+export interface RawPipelineTimingEvent {
+  readonly time?: string;
+  readonly event?: string;
+  readonly fields?: Readonly<Record<string, string>>;
+}
+
+export interface PipelineTimingEventView {
+  readonly time: string;
+  readonly event: string;
+  readonly fields: Readonly<Record<string, string>>;
 }
 
 const PHASE_ORDER: readonly string[] = ['initialization', 'ideation', 'inception', 'construction', 'operation'];
@@ -208,7 +217,10 @@ function toProgress(raw: RawProgress | undefined): ProgressView {
 
 /** Título legible a partir del slug o del directorio (sin prefijo de fecha). */
 export function prettyName(value: string): string {
-  const text = value.replace(/^\d{6}-/, '').replace(/[-_]+/g, ' ').trim();
+  const text = value
+    .replace(/^\d{6}-/, '')
+    .replace(/[-_]+/g, ' ')
+    .trim();
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : '';
 }
 
@@ -328,6 +340,8 @@ export function adaptIntentDetail(raw: RawIntentDetail | null | undefined): Inte
       activeStage: '',
       mismatch: false,
       live: EMPTY_LIVE,
+      timingEvents: [],
+      workflowOpen: false,
       available: false,
     };
   }
@@ -362,6 +376,16 @@ export function adaptIntentDetail(raw: RawIntentDetail | null | undefined): Inte
     activeStage,
     mismatch: raw.live?.mismatch === true,
     live,
+    timingEvents: Array.isArray(raw.pipelineEvents)
+      ? raw.pipelineEvents
+          .filter((event): event is RawPipelineTimingEvent => Boolean(event))
+          .map((event) => ({
+            time: toStringValue(event.time),
+            event: toStringValue(event.event),
+            fields: event.fields && typeof event.fields === 'object' ? event.fields : {},
+          }))
+      : [],
+    workflowOpen: raw.workflowOpen === true,
     available: raw.unreadable !== true,
   };
 }
@@ -418,6 +442,8 @@ export interface DocumentView {
   readonly path: string;
   readonly content: string;
   readonly kind: DocumentKind;
+  readonly editable?: boolean;
+  readonly mtimeMs?: number;
 }
 
 export interface RawStageFile {
@@ -509,5 +535,7 @@ export function adaptDocument(path: string, raw: RawDocument | null | undefined)
     path,
     content: typeof raw?.content === 'string' ? raw.content : '',
     kind: documentKindFromPath(path),
+    editable: raw?.editable === true,
+    mtimeMs: typeof raw?.mtimeMs === 'number' ? raw.mtimeMs : undefined,
   };
 }

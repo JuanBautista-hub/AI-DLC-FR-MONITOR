@@ -2,7 +2,7 @@ import { Component, input, output } from '@angular/core';
 
 import { documentFileLabel } from '../../document/models/document-view.models';
 import type { ViewStatus } from '../../intents/models/intent-view.models';
-import { hasDocument, type ApprovalView } from '../models/approval-view.models';
+import { approvalDocuments, hasDocument, type ApprovalView } from '../models/approval-view.models';
 
 /**
  * Panel de aprobaciones pendientes (US3.1). Presentacional: recibe las
@@ -63,24 +63,33 @@ import { hasDocument, type ApprovalView } from '../models/approval-view.models';
                 }
               </div>
 
+              @if (approval.choices?.length) {
+                <div
+                  data-testid="approvals-panel-options"
+                  class="mt-2 flex flex-wrap gap-1"
+                  aria-label="Opciones de respuesta"
+                >
+                  @for (choice of approval.choices; track choice) {
+                    <span data-testid="approvals-panel-option" class="tag">{{ choice }}</span>
+                  }
+                </div>
+              }
+
               @if (hasDocument(approval)) {
-                <div class="mt-1 flex flex-wrap items-center gap-2">
-                  <span
-                    data-testid="approvals-panel-document"
-                    class="mono text-[11px] text-dim truncate"
-                    [attr.title]="approval.documentPath"
-                  >
-                    {{ documentLabel(approval.documentPath) }}
-                  </span>
-                  <button
-                    data-testid="approvals-panel-view-document"
-                    class="btn"
-                    type="button"
-                    (click)="openDocument.emit(approval.documentPath)"
-                  >
-                    <i class="fa-solid fa-file-lines"></i>
-                    <span>Ver documento</span>
-                  </button>
+                <div class="mt-2 flex flex-wrap gap-1.5">
+                  @for (document of documents(approval); track document.path) {
+                    <button
+                      data-testid="approvals-panel-view-document"
+                      class="btn"
+                      type="button"
+                      [attr.title]="document.path"
+                      [attr.aria-label]="'Ver documento ' + document.label"
+                      (click)="openDocument.emit(document.path)"
+                    >
+                      <i class="fa-solid fa-file-lines"></i>
+                      <span>{{ document.label || documentLabel(document.path) }}</span>
+                    </button>
+                  }
                 </div>
               } @else {
                 <p data-testid="approvals-panel-no-document" class="mt-1 text-[12px] text-yellow">
@@ -107,6 +116,10 @@ export class ApprovalsPanelComponent {
 
   protected hasDocument(approval: ApprovalView): boolean {
     return hasDocument(approval);
+  }
+
+  protected documents(approval: ApprovalView) {
+    return approvalDocuments(approval);
   }
 
   protected documentLabel(path: string): string {

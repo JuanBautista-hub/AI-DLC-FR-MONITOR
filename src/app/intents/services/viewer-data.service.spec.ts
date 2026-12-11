@@ -43,6 +43,33 @@ describe('ViewerDataService', () => {
     http.verify();
   });
 
+  it('guarda el documento usando token y versión de archivo', () => {
+    let saved: number | undefined;
+    service.saveDocument('aidlc/doc.md', 'texto nuevo', 123).subscribe((mtime) => {
+      saved = mtime;
+    });
+    http.expectOne('/api/overview').flush({ token: 'token-local', intents: [] });
+    const request = http.expectOne((req) => req.url === '/api/file' && req.method === 'PUT');
+    expect(request.request.headers.get('x-viewer-token')).toBe('token-local');
+    expect(request.request.body).toEqual({ content: 'texto nuevo', baseMtime: 123 });
+    request.flush({ ok: true, mtimeMs: 456 });
+    expect(saved).toBe(456);
+  });
+
+  it('propaga el conflicto al guardar sin sobrescribir la versión nueva', () => {
+    let failure: unknown;
+    service.saveDocument('aidlc/doc.md', 'texto', 123).subscribe({
+      error: (error: unknown) => {
+        failure = error;
+      },
+    });
+    http.expectOne('/api/overview').flush({ token: 'token-local', intents: [] });
+    http
+      .expectOne((req) => req.url === '/api/file' && req.method === 'PUT')
+      .flush({ error: 'El archivo cambió en disco' }, { status: 409, statusText: 'Conflict' });
+    expect((failure as ViewerProblemError).problem.status).toBe(409);
+  });
+
   it('adapta /api/overview a view models de intents', () => {
     let result: IntentView[] | undefined;
 
@@ -100,12 +127,18 @@ describe('ViewerDataService', () => {
   it('propaga un error RFC 9457 como ViewerProblemError', () => {
     let received: unknown;
 
-    service.getIntents().subscribe({ error: (error: unknown) => { received = error; } });
+    service.getIntents().subscribe({
+      error: (error: unknown) => {
+        received = error;
+      },
+    });
 
-    http.expectOne('/api/overview').flush(
-      { type: 'about:blank', title: 'Fallo del servidor', status: 500, detail: 'No se pudo leer el workspace' },
-      { status: 500, statusText: 'Server Error', headers: { 'Content-Type': 'application/problem+json' } },
-    );
+    http
+      .expectOne('/api/overview')
+      .flush(
+        { type: 'about:blank', title: 'Fallo del servidor', status: 500, detail: 'No se pudo leer el workspace' },
+        { status: 500, statusText: 'Server Error', headers: { 'Content-Type': 'application/problem+json' } },
+      );
 
     expect(received instanceof ViewerProblemError).toBeTrue();
     const problem = (received as ViewerProblemError).problem;
@@ -116,7 +149,11 @@ describe('ViewerDataService', () => {
   it('tolera el formato legado { error } en los fallos', () => {
     let received: unknown;
 
-    service.getIntentState('no-existe').subscribe({ error: (error: unknown) => { received = error; } });
+    service.getIntentState('no-existe').subscribe({
+      error: (error: unknown) => {
+        received = error;
+      },
+    });
 
     http
       .expectOne((candidate) => candidate.url === '/api/intent')
@@ -169,8 +206,7 @@ describe('ViewerDataService', () => {
 
     const request = http.expectOne(
       (candidate) =>
-        candidate.url === '/api/file' &&
-        candidate.params.get('path') === 'aidlc/spaces/default/intents/x/spec.md',
+        candidate.url === '/api/file' && candidate.params.get('path') === 'aidlc/spaces/default/intents/x/spec.md',
     );
     request.flush({ content: '# Título', mtimeMs: 10 });
 
@@ -181,7 +217,11 @@ describe('ViewerDataService', () => {
   it('rechaza una ruta de documento no confinada sin llamar a la API', () => {
     let received: unknown;
 
-    service.getDocument('../secreto.md').subscribe({ error: (error: unknown) => { received = error; } });
+    service.getDocument('../secreto.md').subscribe({
+      error: (error: unknown) => {
+        received = error;
+      },
+    });
 
     http.expectNone((candidate) => candidate.url === '/api/file');
     expect(received instanceof ViewerProblemError).toBeTrue();
@@ -222,7 +262,9 @@ describe('ViewerDataService', () => {
       const source = FakeEventSource.instances[0];
       expect(source.url).toBe('/api/events');
 
-      source.onmessage?.(new MessageEvent('message', { data: JSON.stringify({ type: 'change', time: '2026-12-05T00:00:00Z' }) }));
+      source.onmessage?.(
+        new MessageEvent('message', { data: JSON.stringify({ type: 'change', time: '2026-12-05T00:00:00Z' }) }),
+      );
 
       expect(events.length).toBe(1);
       expect(events[0].type).toBe('change');

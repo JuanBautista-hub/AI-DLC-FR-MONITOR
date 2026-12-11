@@ -84,6 +84,10 @@ revisión 02). La API nueva/reconciliada es la que responde en RFC 9457.
 
 - Piso del equipo: 80% de líneas para código nuevo (Build and Test sobre la suite completa).
 - Comando: `npx ng test --watch=false --code-coverage --include='src/app/activity/**/*.spec.ts' --include='src/app/shared/toast/**/*.spec.ts'`
+- Resultado de esta ejecución: 53 pruebas exitosas; el informe combinado del
+  bundle scoped mostró 65,65 % de líneas (239/364). La medición por archivos
+  nuevos queda para Build and Test, que es el gate que verifica el piso de 80 %.
+- Informe generado por Karma: `coverage/` (salida local no versionada).
 - El código de `server/` no lo cubre Karma: se cubre con aserciones BDD sobre las
   funciones puras (`toActivityEvents`, `problemBody`) y con la verificación en caliente.
 

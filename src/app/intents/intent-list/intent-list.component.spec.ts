@@ -95,10 +95,7 @@ describe('IntentListComponent', () => {
 
   it('muestra el estado parcial con la marca de no disponible', () => {
     state.status.set('partial');
-    state.intents.set([
-      intent('261204-adopcion-aidlc', 'Adopcion aidlc'),
-      intent('261204-roto', 'Roto', false),
-    ]);
+    state.intents.set([intent('261204-adopcion-aidlc', 'Adopcion aidlc'), intent('261204-roto', 'Roto', false)]);
     fixture.detectChanges();
 
     expect(find('intents-partial')).not.toBeNull();
@@ -109,10 +106,7 @@ describe('IntentListComponent', () => {
 
   it('filtra la lista por la búsqueda recortando espacios', () => {
     state.status.set('success');
-    state.intents.set([
-      intent('261204-adopcion-aidlc', 'Adopcion aidlc'),
-      intent('261205-otro', 'Otro intent'),
-    ]);
+    state.intents.set([intent('261204-adopcion-aidlc', 'Adopcion aidlc'), intent('261205-otro', 'Otro intent')]);
     fixture.detectChanges();
 
     const search = find('intents-search') as HTMLInputElement;

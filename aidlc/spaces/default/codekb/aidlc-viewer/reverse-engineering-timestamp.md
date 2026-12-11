@@ -2,38 +2,27 @@
 
 ## Run Record
 
-- Date: 2026-12-04T17:25:53Z
-- Commit: b52c9e28a0376b312abddc458bf7693d755761f4
+- Date: 2026-12-11
+- Commit: 518c4ccdf9e7fb860b52a626c6591ddcc3baa834
 
 ## Scope of Analysis
 
 ```yaml
 scope_version: 1
 kind: full
-intent: adopcion-aidlc
-fingerprint: 36790065c1c8853ca76e0f61c50b97cf0b1e1118
+intent: intents-activity-gap
+fingerprint: 95d54c944d6f49606d3131cad5dcc9c021028531
 analyzed:
   paths:
     - ./
   components:
-    - HTTP Server & Router
-    - Configuration
-    - Filesystem Utilities
-    - Persistence Store
-    - AI-DLC Domain Reader
-    - Project Scanner
-    - File Editor & Raw Server
-    - Shared Store & SSE Hub
-    - Approvals Collector
-    - Activity Notifier
-    - Filesystem Watcher
-    - MCP Server
-    - AI Provider Gateway
-    - Agent PTY Terminal
-    - Web UI
-    - Document Viewer
-    - Styling & Theme
+    - aidlc-viewer
 shallow:
   paths:
-    - package-lock.json
+    - src/
+    - server/
+    - features/
+    - public/
+    - web/
+    - .github/
 ```

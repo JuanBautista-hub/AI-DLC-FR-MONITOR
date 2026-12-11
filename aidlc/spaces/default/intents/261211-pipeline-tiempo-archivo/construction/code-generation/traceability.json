@@ -1,0 +1,103 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": [
+    "FR1.1",
+    "FR1.2",
+    "FR1.3",
+    "FR1.4",
+    "FR2.1",
+    "FR2.2",
+    "FR2.3",
+    "FR3.1",
+    "FR3.2",
+    "FR4.1",
+    "FR4.2",
+    "FR4.3",
+    "FR4.4",
+    "NFR1",
+    "NFR2",
+    "NFR3"
+  ],
+  "coverage": [
+    {
+      "id": "FR1.1",
+      "status": "OK",
+      "target": "src/app/pipeline/pipeline-view/pipeline-view.component.ts"
+    },
+    {
+      "id": "FR1.2",
+      "status": "OK",
+      "target": "src/app/pipeline/models/pipeline-timing.models.ts"
+    },
+    {
+      "id": "FR1.3",
+      "status": "OK",
+      "target": "src/app/pipeline/pipeline-timeline/pipeline-timeline.component.ts"
+    },
+    {
+      "id": "FR1.4",
+      "status": "OK",
+      "target": "src/app/pipeline/models/pipeline-timing.models.ts"
+    },
+    {
+      "id": "FR2.1",
+      "status": "OK",
+      "target": "src/app/pipeline/models/pipeline-timing.models.ts"
+    },
+    {
+      "id": "FR2.2",
+      "status": "OK",
+      "target": "src/app/pipeline/pipeline-timeline/pipeline-timeline.component.ts"
+    },
+    {
+      "id": "FR2.3",
+      "status": "OK",
+      "target": "src/app/pipeline/pipeline-view/pipeline-view.component.ts"
+    },
+    {
+      "id": "FR3.1",
+      "status": "OK",
+      "target": "src/app/pipeline/pipeline-timeline/pipeline-timeline.component.ts"
+    },
+    {
+      "id": "FR3.2",
+      "status": "N/A",
+      "target": "El audit actual no contiene señales explícitas suficientes para medir tiempo activo; por eso se muestra como no disponible y no se inventa una cifra."
+    },
+    {
+      "id": "FR4.1",
+      "status": "OK",
+      "target": "src/app/pipeline/pipeline-timeline/pipeline-timeline.component.ts"
+    },
+    {
+      "id": "FR4.2",
+      "status": "N/A",
+      "target": "No hay eventos explícitos de inicio y fin de operación de archivo en la fuente actual; la vista no afirma que un archivo continúe en uso."
+    },
+    {
+      "id": "FR4.3",
+      "status": "OK",
+      "target": "src/app/pipeline/models/pipeline-timing.models.ts"
+    },
+    {
+      "id": "FR4.4",
+      "status": "N/A",
+      "target": "El pipeline solo muestra la ruta como texto escapado y no permite navegar ni abrirla; conserva intacta la ruta segura existente para el visor de documentos."
+    },
+    {
+      "id": "NFR1",
+      "status": "OK",
+      "target": "src/app/pipeline/pipeline-view/pipeline-view.component.ts"
+    },
+    {
+      "id": "NFR2",
+      "status": "OK",
+      "target": "src/app/pipeline/models/pipeline-timing.models.ts"
+    },
+    {
+      "id": "NFR3",
+      "status": "OK",
+      "target": "src/app/pipeline/pipeline-timeline/pipeline-timeline.component.ts"
+    }
+  ]
+}

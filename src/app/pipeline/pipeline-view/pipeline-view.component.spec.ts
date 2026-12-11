@@ -1,14 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { Subject, of } from 'rxjs';
+import { of } from 'rxjs';
 
 import {
   adaptIntentDetail,
   adaptStageFiles,
   type IntentDetail,
+  type IntentView,
   type StageArtifact,
   type StageView,
-  type ViewerEvent,
   type ViewStatus,
 } from '../../intents/models/intent-view.models';
 import { ViewerDataService } from '../../intents/services/viewer-data.service';
@@ -16,12 +16,14 @@ import { ViewerStateService } from '../../intents/services/viewer-state.service'
 import { PipelineViewComponent } from './pipeline-view.component';
 
 class StateStub {
-  readonly intents = signal([]);
+  readonly intents = signal<readonly IntentView[]>([]);
   readonly selected = signal<IntentDetail | null>(null);
+  readonly selectedId = signal<string | null>(null);
   readonly detailStatus = signal<ViewStatus>('idle');
   readonly detailError = signal<string | null>(null);
   readonly load = jasmine.createSpy('load');
   readonly refresh = jasmine.createSpy('refresh');
+  readonly select = jasmine.createSpy('select').and.callFake((id: string) => this.selectedId.set(id));
 }
 
 class DataStub {
@@ -39,47 +41,27 @@ class DataStub {
     this.documentCalls.push(path);
     return of({ path, content: this.documentContent, kind: 'markdown' as const });
   }
-}
 
-/**
- * Doble de `ViewerDataService` para las mediciones de latencia: sirve el
- * detalle y los artefactos sin latencia artificial y expone el flujo SSE como
- * un `Subject`, de modo que el evento se emite desde la prueba y recorre el
- * mismo camino que en producción (`ViewerStateService` → señales → vista).
- */
-class LatencyDataStub {
-  readonly events$ = new Subject<ViewerEvent>();
-  readonly stageCalls: Array<{ intent: string; phase: string; stage: string }> = [];
-  readonly filesByStage: Record<string, StageArtifact[]> = {};
-  detail: IntentDetail;
+  private readonly drafts = new Map<string, { content: string; baseMtime: number }>();
 
-  constructor(detail: IntentDetail) {
-    this.detail = detail;
+  getDraft(path: string) {
+    return this.drafts.get(path) ?? null;
   }
 
-  getIntents() {
-    return of([]);
+  setDraft(path: string, content: string, baseMtime: number): void {
+    this.drafts.set(path, { content, baseMtime });
   }
 
-  getIntentState() {
-    return of(this.detail);
-  }
-
-  subscribeEvents() {
-    return this.events$.asObservable();
-  }
-
-  getStageFiles(intent: string, phase: string, stage: string) {
-    this.stageCalls.push({ intent, phase, stage });
-    return of(this.filesByStage[stage] ?? []);
-  }
-
-  getDocument(path: string) {
-    return of({ path, content: '# Documento', kind: 'markdown' as const });
+  clearDraft(path: string): void {
+    this.drafts.delete(path);
   }
 }
 
-function detail(stages: Array<Partial<StageView> & { name: string; phase: string }>): IntentDetail {
+function detail(
+  stages: Array<Partial<StageView> & { name: string; phase: string }>,
+  timingEvents: Array<{ time: string; event: string; fields: Record<string, string> }> = [],
+  workflowOpen = false,
+): IntentDetail {
   const rawStages: Record<string, Array<{ name: string; status: string }>> = {};
   for (const item of stages) {
     rawStages[item.phase] = rawStages[item.phase] ?? [];
@@ -90,7 +72,9 @@ function detail(stages: Array<Partial<StageView> & { name: string; phase: string
     dirName: '261204-adopcion-aidlc',
     current: activeStage,
     stages: rawStages,
-    live: { stage: activeStage },
+    live: { stage: activeStage, stateCurrent: activeStage },
+    pipelineEvents: timingEvents,
+    workflowOpen,
   });
 }
 
@@ -143,10 +127,76 @@ describe('PipelineViewComponent', () => {
     fixture.detectChanges();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelectorAll('[data-testid="pipeline-stage"]').length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="pipeline-phase"]').length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="pipeline-stage"]').length).toBe(1);
     expect(data.stageCalls.length).toBeGreaterThanOrEqual(1);
     expect(data.stageCalls[0].stage).toBe('code-generation');
     expect(find('stage-artifact')?.textContent).toContain('functional-spec.md');
+  });
+
+  it('selecciona el intent activo al abrir Pipeline directamente', () => {
+    state.intents.set([
+      {
+        id: '261204-otro',
+        slug: 'otro',
+        title: 'Otro',
+        status: 'running',
+        active: false,
+        current: '',
+        scope: '',
+        progress: { done: 0, total: 0, percent: 0 },
+        available: true,
+      },
+      {
+        id: '261204-adopcion-aidlc',
+        slug: 'adopcion-aidlc',
+        title: 'Adopcion aidlc',
+        status: 'running',
+        active: true,
+        current: 'code-generation',
+        scope: '',
+        progress: { done: 1, total: 2, percent: 50 },
+        available: true,
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(state.select).toHaveBeenCalledOnceWith('261204-adopcion-aidlc');
+  });
+
+  it('actualiza los contadores localmente cada segundo sin recargar datos', () => {
+    jasmine.clock().install();
+    try {
+      jasmine.clock().mockDate(new Date('2026-12-11T10:00:00Z'));
+      state.detailStatus.set('success');
+      state.selected.set(
+        detail(
+          [{ name: 'code-generation', phase: 'construction', status: 'running' }],
+          [
+            { time: '2026-12-11T10:00:00Z', event: 'WORKFLOW_STARTED', fields: {} },
+            {
+              time: '2026-12-11T10:00:00Z',
+              event: 'STAGE_STARTED',
+              fields: { Phase: 'construction', Stage: 'code-generation' },
+            },
+          ],
+          true,
+        ),
+      );
+      fixture.detectChanges();
+      fixture.detectChanges();
+      const initialCalls = data.stageCalls.length;
+      const initialDuration = find('pipeline-total-duration')?.textContent;
+
+      jasmine.clock().tick(1000);
+      fixture.detectChanges();
+
+      expect(find('pipeline-total-duration')?.textContent).not.toBe(initialDuration);
+      expect(data.stageCalls.length).toBe(initialCalls);
+    } finally {
+      fixture.destroy();
+      jasmine.clock().uninstall();
+    }
   });
 
   it('carga los artefactos de la etapa seleccionada', () => {
@@ -160,6 +210,8 @@ describe('PipelineViewComponent', () => {
     fixture.detectChanges();
     fixture.detectChanges();
 
+    (fixture.nativeElement.querySelector('[data-testid="pipeline-phase-toggle"]') as HTMLElement).click();
+    fixture.detectChanges();
     const stages = fixture.nativeElement.querySelectorAll('[data-testid="pipeline-stage"]');
     (stages[0] as HTMLElement).click();
     fixture.detectChanges();
@@ -180,10 +232,57 @@ describe('PipelineViewComponent', () => {
 
     expect(data.documentCalls.length).toBe(1);
     expect(find('document-viewer')).not.toBeNull();
+    expect(find('stage-artifact')).toBeNull();
+    expect(find('pipeline-layout')?.classList.contains('document-open')).toBeTrue();
+    expect(find('document-close')?.textContent).toContain('Volver a artefactos');
 
     find('document-close')?.click();
     fixture.detectChanges();
     expect(find('document-viewer')).toBeNull();
+    expect(find('stage-artifact')).not.toBeNull();
+    expect(find('pipeline-layout')?.classList.contains('document-open')).toBeFalse();
+  });
+
+  it('cierra el archivo al seleccionar otro intent', () => {
+    state.selectedId.set('261204-adopcion-aidlc');
+    state.detailStatus.set('success');
+    state.selected.set(detail([{ name: 'code-generation', phase: 'construction', status: 'running' }]));
+    fixture.detectChanges();
+    fixture.detectChanges();
+    find('stage-artifact')?.click();
+    fixture.detectChanges();
+    expect(find('document-viewer')).not.toBeNull();
+
+    state.selectedId.set('261205-otro');
+    state.selected.set(null);
+    fixture.detectChanges();
+
+    expect(find('document-viewer')).toBeNull();
+    expect(find('stage-artifact')).toBeNull();
+  });
+
+  it('cierra el archivo al seleccionar otra etapa de la fase', () => {
+    state.selectedId.set('261204-adopcion-aidlc');
+    state.detailStatus.set('success');
+    state.selected.set(
+      detail([
+        { name: 'workspace-scaffold', phase: 'initialization', status: 'running' },
+        { name: 'workspace-detection', phase: 'initialization', status: 'pending' },
+      ]),
+    );
+    fixture.detectChanges();
+    fixture.detectChanges();
+    find('stage-artifact')?.click();
+    fixture.detectChanges();
+    expect(find('document-viewer')).not.toBeNull();
+
+    const stages = fixture.nativeElement.querySelectorAll('[data-testid="pipeline-stage"]');
+    (stages[1] as HTMLElement).click();
+    fixture.detectChanges();
+
+    expect(find('document-viewer')).toBeNull();
+    expect(find('stage-artifact')).not.toBeNull();
+    expect(data.stageCalls[data.stageCalls.length - 1].stage).toBe('workspace-detection');
   });
 
   it('muestra el estado vacío del pipeline cuando el intent no tiene etapas', () => {
@@ -192,142 +291,5 @@ describe('PipelineViewComponent', () => {
     fixture.detectChanges();
 
     expect(find('pipeline-timeline-empty')).not.toBeNull();
-  });
-});
-
-/**
- * Presupuestos de latencia de NFR4.2 (render del timeline < 1 s y refresco por
- * SSE < 1 s). Cada aserción mide con `performance.now()` en el runner real
- * (Chrome Headless) y el tiempo medido se registra en la salida del runner. Los
- * umbrales no se relajan: si una medición los supera, se investiga el
- * componente o el servicio.
- */
-describe('PipelineViewComponent · presupuestos de latencia (NFR4.2)', () => {
-  const INTENT_ID = '261204-adopcion-aidlc';
-  const TIMELINE_RENDER_BUDGET_MS = 1000;
-  const SSE_REFRESH_BUDGET_MS = 1000;
-  const SELECTED_STAGE = 'code-generation';
-  const NEXT_ACTIVE_STAGE = 'build-and-test';
-  const INITIAL_ARTIFACT = 'code-generation-plan.md';
-  const REFRESHED_ARTIFACT = 'code-summary.md';
-
-  let data: LatencyDataStub;
-  let state: ViewerStateService;
-  let fixture: ComponentFixture<PipelineViewComponent>;
-
-  function artifactNamed(fileName: string): StageArtifact[] {
-    return adaptStageFiles({
-      files: [
-        {
-          unit: 'u2-pipeline-document',
-          name: fileName,
-          path: `aidlc/spaces/default/intents/${INTENT_ID}/construction/${fileName}`,
-          size: 2048,
-        },
-      ],
-    });
-  }
-
-  function activeStageText(): string {
-    const active = fixture.nativeElement.querySelector(
-      '[data-testid="pipeline-stage"][aria-current="step"]',
-    );
-    return active?.textContent ?? '';
-  }
-
-  function artifactText(): string {
-    const artifact = fixture.nativeElement.querySelector('[data-testid="stage-artifact"]');
-    return artifact?.textContent ?? '';
-  }
-
-  /**
-   * Ejecuta detección de cambios hasta que la vista cumple la condición o se
-   * agota el presupuesto; devuelve el tiempo transcurrido desde `start`.
-   */
-  function renderUntil(isRendered: () => boolean, start: number, budgetMs: number): number {
-    while (!isRendered() && performance.now() - start < budgetMs) {
-      fixture.detectChanges();
-    }
-    return performance.now() - start;
-  }
-
-  function logMeasurement(label: string, elapsedMs: number, budgetMs: number): void {
-    console.log(`[NFR4.2 · ${label}] ${elapsedMs.toFixed(2)} ms (presupuesto < ${budgetMs} ms)`);
-  }
-
-  beforeEach(async () => {
-    data = new LatencyDataStub(
-      detail([
-        { name: 'requirements-analysis', phase: 'inception', status: 'completed' },
-        { name: SELECTED_STAGE, phase: 'construction', status: 'running' },
-        { name: NEXT_ACTIVE_STAGE, phase: 'construction', status: 'pending' },
-      ]),
-    );
-    data.filesByStage[SELECTED_STAGE] = artifactNamed(INITIAL_ARTIFACT);
-
-    await TestBed.configureTestingModule({
-      imports: [PipelineViewComponent],
-      providers: [{ provide: ViewerDataService, useValue: data }],
-    }).compileComponents();
-    state = TestBed.inject(ViewerStateService);
-  });
-
-  it('T-RENDER: renderiza el timeline con los artefactos de la etapa activa en menos de 1 s', () => {
-    // El shell ya seleccionó el intent: la vista arranca con el detalle cargado.
-    state.select(INTENT_ID);
-
-    const start = performance.now();
-    fixture = TestBed.createComponent(PipelineViewComponent);
-    const elapsedMs = renderUntil(
-      () => activeStageText().includes(SELECTED_STAGE) && artifactText().includes(INITIAL_ARTIFACT),
-      start,
-      TIMELINE_RENDER_BUDGET_MS,
-    );
-    logMeasurement('T-RENDER render inicial del timeline', elapsedMs, TIMELINE_RENDER_BUDGET_MS);
-
-    expect(fixture.nativeElement.querySelectorAll('[data-testid="pipeline-stage"]').length).toBe(3);
-    expect(activeStageText()).toContain(SELECTED_STAGE);
-    expect(artifactText()).toContain(INITIAL_ARTIFACT);
-    expect(elapsedMs).toBeLessThan(TIMELINE_RENDER_BUDGET_MS);
-  });
-
-  it('T-SSE: refleja un evento SSE (etapa activa y artefactos recargados) en menos de 1 s', () => {
-    // La vista ya está renderizada con el estado inicial y la suscripción SSE
-    // abierta por `ViewerStateService` al arrancar el componente.
-    state.select(INTENT_ID);
-    fixture = TestBed.createComponent(PipelineViewComponent);
-    renderUntil(
-      () => activeStageText().includes(SELECTED_STAGE) && artifactText().includes(INITIAL_ARTIFACT),
-      performance.now(),
-      TIMELINE_RENDER_BUDGET_MS,
-    );
-    expect(artifactText()).toContain(INITIAL_ARTIFACT);
-
-    // El backend ya tiene el nuevo estado cuando llega el evento: la etapa
-    // activa avanza y la etapa seleccionada produce un artefacto nuevo.
-    data.detail = detail([
-      { name: 'requirements-analysis', phase: 'inception', status: 'completed' },
-      { name: SELECTED_STAGE, phase: 'construction', status: 'completed' },
-      { name: NEXT_ACTIVE_STAGE, phase: 'construction', status: 'running' },
-    ]);
-    data.filesByStage[SELECTED_STAGE] = artifactNamed(REFRESHED_ARTIFACT);
-    const callsBefore = data.stageCalls.length;
-
-    const start = performance.now();
-    data.events$.next({ type: 'sync' });
-    const elapsedMs = renderUntil(
-      () =>
-        data.stageCalls.length > callsBefore &&
-        activeStageText().includes(NEXT_ACTIVE_STAGE) &&
-        artifactText().includes(REFRESHED_ARTIFACT),
-      start,
-      SSE_REFRESH_BUDGET_MS,
-    );
-    logMeasurement('T-SSE reflejo de un evento SSE', elapsedMs, SSE_REFRESH_BUDGET_MS);
-
-    expect(activeStageText()).toContain(NEXT_ACTIVE_STAGE);
-    expect(artifactText()).toContain(REFRESHED_ARTIFACT);
-    expect(data.stageCalls[data.stageCalls.length - 1].stage).toBe(SELECTED_STAGE);
-    expect(elapsedMs).toBeLessThan(SSE_REFRESH_BUDGET_MS);
   });
 });

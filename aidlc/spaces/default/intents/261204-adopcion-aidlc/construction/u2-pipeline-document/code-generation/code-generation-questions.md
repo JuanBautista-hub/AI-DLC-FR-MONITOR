@@ -1,11 +1,12 @@
 # Code Generation Plan Approval
 
-AI-DLC writes this file when it asks you to approve the plan. To answer here
-instead of in chat, write your answer after `[Answer]:` and tell me in chat when you are done.
+AI-DLC built this plan without asking because plan approval is off for this
+piece of work. This file is the record and asks nothing; to look at a plan
+before it is built, ask in chat.
 
 ## Plan Approval
 
-Approve the code plan for u2-pipeline-document?
+Built without asking: plan approval is off for this piece of work (from AIDLC_DISABLE_PLAN_APPROVAL_GUARD in C:\Users\dios_\AppData\Local\aidlc\aidlc.settings.json).
 
 - Builds: vistas Angular de pipeline y de documento (US2.1, US2.2)
 - Touches: `src/app/pipeline/**`, `src/app/document/**`, `src/app/app.routes.ts`, `features/**`
@@ -15,11 +16,8 @@ Approve the code plan for u2-pipeline-document?
 Full plan: aidlc/spaces/default/intents/261204-adopcion-aidlc/construction/u2-pipeline-document/code-generation/code-generation-plan.md
 Test instructions: aidlc/spaces/default/intents/261204-adopcion-aidlc/construction/u2-pipeline-document/code-generation/unit-test-instructions.md
 
-[Approval Fingerprint]: sha256:v3:0a399773742b27dbe280f6af6c8f0e1d671a6e26f18262c977071db2640097c8
-[Planned Source]: c742307891d5e55276b276e59c1e64ffe5fa555a68e9dc1eb762d0ce27f08d4e
+[Approval Fingerprint]: sha256:v3:822eae6bb3e340c298222f7751d62a3678c4a89be41e3445d8483792d296ac55
+[Planned Source]: 8653ab8013df08f982f6c27a2fc0d5a0d91ece3ff7f192a97188a96d96b0906e
 
-- A. Approve Plan
-- B. Request Changes
-- C. I'll edit the files
 
-[Answer]: A. Approve Plan
+[Answer]: Plan approval off

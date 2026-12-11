@@ -1,14 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import type { StageView, ViewStatus } from '../../intents/models/intent-view.models';
+import { calculatePipelineMetrics } from '../models/pipeline-timing.models';
 import { PipelineTimelineComponent } from './pipeline-timeline.component';
 
-function stage(
-  name: string,
-  phase: string,
-  status: StageView['status'],
-  active = false,
-): StageView {
+function stage(name: string, phase: string, status: StageView['status'], active = false): StageView {
   return {
     id: `${phase}:${name}`,
     name,
@@ -76,8 +72,89 @@ describe('PipelineTimelineComponent', () => {
     expect(phases.length).toBe(2);
     expect(phases[0].textContent).toContain('Incepción');
     expect(phases[1].textContent).toContain('Construcción');
+    (phases[0].querySelector('[data-testid="pipeline-phase-toggle"]') as HTMLElement).click();
+    fixture.detectChanges();
     expect(find('pipeline-timeline')?.textContent).toContain('Completada');
     expect(find('pipeline-timeline')?.textContent).toContain('En curso');
+  });
+
+  it('muestra el tiempo total y la duración transcurrida junto a cada etapa', () => {
+    const stages = [
+      stage('code-generation', 'construction', 'running', true),
+      stage('build-and-test', 'construction', 'pending'),
+    ];
+    setStatus('success');
+    fixture.componentRef.setInput('stages', stages);
+    fixture.componentRef.setInput(
+      'metrics',
+      calculatePipelineMetrics(
+        [
+          { time: '2026-12-11T10:00:00Z', event: 'WORKFLOW_STARTED', fields: {} },
+          {
+            time: '2026-12-11T10:02:00Z',
+            event: 'STAGE_STARTED',
+            fields: { Phase: 'construction', Stage: 'code-generation' },
+          },
+        ],
+        stages,
+        'construction:code-generation',
+        true,
+        Date.parse('2026-12-11T10:05:00Z'),
+      ),
+    );
+    fixture.detectChanges();
+
+    expect(find('pipeline-total-duration')?.textContent).toContain('5 min 0 s');
+    expect(find('pipeline-stage-duration')?.textContent).toContain('3 min 0 s');
+    expect(find('pipeline-active-time-unavailable')?.textContent).toContain('Tiempo activo: no disponible');
+  });
+
+  it('distingue el último archivo observado de uno que está realmente en curso', () => {
+    const stages = [stage('code-generation', 'construction', 'running', true)];
+    setStatus('success');
+    fixture.componentRef.setInput('stages', stages);
+    fixture.componentRef.setInput(
+      'metrics',
+      calculatePipelineMetrics(
+        [
+          {
+            time: '2026-12-11T10:04:00Z',
+            event: 'ARTIFACT_UPDATED',
+            fields: {
+              File: 'aidlc/spaces/default/intents/demo/output.md',
+              Phase: 'construction',
+              Stage: 'code-generation',
+              Unit: 'u1-demo',
+            },
+          },
+        ],
+        stages,
+        'construction:code-generation',
+        true,
+        Date.parse('2026-12-11T10:05:00Z'),
+      ),
+    );
+    fixture.detectChanges();
+
+    expect(find('pipeline-last-file')?.textContent).toContain('Último archivo registrado');
+    expect(find('pipeline-last-file')?.textContent).toContain('output.md');
+    expect(find('pipeline-current-file')).toBeNull();
+  });
+
+  it('indica que la duración no está disponible si una etapa finalizada carece de marcas', () => {
+    const stages = [stage('code-generation', 'construction', 'completed')];
+    setStatus('success');
+    fixture.componentRef.setInput('stages', stages);
+    fixture.componentRef.setInput(
+      'metrics',
+      calculatePipelineMetrics([], stages, '', false, Date.parse('2026-12-11T10:05:00Z')),
+    );
+    fixture.detectChanges();
+
+    find('pipeline-phase-toggle')?.click();
+    fixture.detectChanges();
+
+    expect(find('pipeline-stage-duration-unavailable')?.textContent).toContain('No disponible');
   });
 
   it('etiqueta un estado desconocido sin romper el timeline', () => {
@@ -86,6 +163,9 @@ describe('PipelineTimelineComponent', () => {
       stage('code-generation', 'construction', 'running'),
       stage('mystery-stage', 'construction', 'unknown'),
     ]);
+    fixture.detectChanges();
+
+    find('pipeline-phase-toggle')?.click();
     fixture.detectChanges();
 
     expect(find('pipeline-partial')).not.toBeNull();
@@ -97,6 +177,8 @@ describe('PipelineTimelineComponent', () => {
   it('emite la etapa seleccionada al hacer clic', () => {
     setStatus('success');
     fixture.componentRef.setInput('stages', [stage('code-generation', 'construction', 'running')]);
+    fixture.detectChanges();
+    find('pipeline-phase-toggle')?.click();
     fixture.detectChanges();
 
     const selected: StageView[] = [];
@@ -115,6 +197,11 @@ describe('PipelineTimelineComponent', () => {
     ]);
     fixture.detectChanges();
 
+    for (const button of fixture.nativeElement.querySelectorAll('[data-testid="pipeline-phase-toggle"]')) {
+      (button as HTMLElement).click();
+    }
+    fixture.detectChanges();
+
     const host = fixture.nativeElement as HTMLElement;
     const buttons = host.querySelectorAll<HTMLButtonElement>('[data-testid="pipeline-stage"]');
     buttons[0].focus();
@@ -122,5 +209,24 @@ describe('PipelineTimelineComponent', () => {
     fixture.detectChanges();
 
     expect(document.activeElement).toBe(buttons[1]);
+  });
+
+  it('contrae las fases inactivas y permite abrir y cerrar sus etapas', () => {
+    setStatus('success');
+    fixture.componentRef.setInput('stages', [
+      stage('workspace-scaffold', 'initialization', 'completed'),
+      stage('code-generation', 'construction', 'running', true),
+    ]);
+    fixture.detectChanges();
+    const toggles = fixture.nativeElement.querySelectorAll('[data-testid="pipeline-phase-toggle"]');
+    expect(toggles[0].getAttribute('aria-expanded')).toBe('false');
+    expect(toggles[1].getAttribute('aria-expanded')).toBe('true');
+    expect(fixture.nativeElement.textContent).not.toContain('workspace-scaffold');
+    (toggles[0] as HTMLElement).click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('workspace-scaffold');
+    (toggles[0] as HTMLElement).click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('workspace-scaffold');
   });
 });

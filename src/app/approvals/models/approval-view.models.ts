@@ -12,12 +12,22 @@ export interface ApprovalView {
   readonly stage: string;
   readonly title: string;
   readonly documentPath: string;
+  readonly documents?: readonly ApprovalDocument[];
+  readonly choices?: readonly string[];
   readonly decision: string;
   readonly date: string;
   /** Trabajo (intent) del que viene la fila: distinte las de otros trabajos. */
   readonly intent: string;
   /** Workspace (raíz AI-DLC) del que viene la fila. */
   readonly workspace: string;
+}
+
+/** Documento asociado a una aprobación pendiente. */
+export interface ApprovalDocument {
+  readonly name: string;
+  readonly label: string;
+  readonly path: string;
+  readonly unit: string;
 }
 
 /** Tramo de historial adaptado: decisiones cargadas y total de decisiones. */
@@ -35,7 +45,14 @@ export interface RawApproval {
   readonly status?: string;
   readonly createdAt?: string;
   readonly decidedAt?: string;
-  readonly documents?: ReadonlyArray<{ readonly path?: string } | null> | null;
+  readonly documents?: ReadonlyArray<{
+    readonly name?: string;
+    readonly label?: string;
+    readonly path?: string;
+    readonly unit?: string;
+  } | null> | null;
+  readonly choices?: ReadonlyArray<string | null> | null;
+  readonly options?: ReadonlyArray<string | null> | null;
   /** Trabajo (intent) al que pertenece la fila. */
   readonly intent?: string;
   /** Workspace (raíz AI-DLC) al que pertenece la fila. */
@@ -65,14 +82,22 @@ function toNumberValue(value: unknown): number {
  * Ruta del documento a revisar: la del primer documento que la trae. Queda vacía
  * cuando la aprobación no trae documento (estado «no disponible», AC3.1.4).
  */
-function documentPathOf(raw: RawApproval | null | undefined): string {
+function documentsOf(raw: RawApproval | null | undefined): ApprovalDocument[] {
   const documents = raw?.documents;
-  if (!Array.isArray(documents)) return '';
-  for (const document of documents) {
+  if (!Array.isArray(documents)) return [];
+  return documents.flatMap((document) => {
     const path = toStringValue(document?.path);
-    if (path) return path;
-  }
-  return '';
+    if (!path) return [];
+    const name = toStringValue(document?.name) || path.split(/[\\/]/).pop() || '';
+    return [{ name, label: toStringValue(document?.label) || name, path, unit: toStringValue(document?.unit) }];
+  });
+}
+
+function choicesOf(raw: RawApproval | null | undefined): string[] {
+  const values = Array.isArray(raw?.choices) ? raw.choices : raw?.options;
+  return Array.isArray(values)
+    ? values.filter((value): value is string => typeof value === 'string' && value.length > 0)
+    : [];
 }
 
 /** Decisión registrada ('approved'/'rejected'); vacía si la aprobación sigue pendiente. */
@@ -83,11 +108,14 @@ function decisionOf(raw: RawApproval | null | undefined): string {
 
 /** Adapta una aprobación del backend al view model compartido (C3). */
 export function adaptApproval(raw: RawApproval | null | undefined): ApprovalView {
+  const documents = documentsOf(raw);
   return {
     id: toStringValue(raw?.id),
     stage: toStringValue(raw?.stage),
     title: toStringValue(raw?.title),
-    documentPath: documentPathOf(raw),
+    documentPath: documents[0]?.path ?? '',
+    documents,
+    choices: choicesOf(raw),
     decision: decisionOf(raw),
     date: toStringValue(raw?.decidedAt),
     intent: toStringValue(raw?.intent),
@@ -111,7 +139,16 @@ export function adaptApprovalHistory(raw: RawApprovalHistory | null | undefined)
 
 /** ¿La aprobación trae documento para revisar? */
 export function hasDocument(approval: ApprovalView): boolean {
-  return Boolean(approval?.documentPath);
+  return approvalDocuments(approval).length > 0;
+}
+
+/** Todos los documentos asociados, tolerando filas legadas con una sola ruta. */
+export function approvalDocuments(approval: ApprovalView): readonly ApprovalDocument[] {
+  if (Array.isArray(approval?.documents) && approval.documents.length > 0) return approval.documents;
+  const path = toStringValue(approval?.documentPath);
+  if (!path) return [];
+  const name = path.split(/[\\/]/).pop() || path;
+  return [{ name, label: name, path, unit: '' }];
 }
 
 /** Estado de las pendientes: vacío, parcial (falta un documento) o éxito. */

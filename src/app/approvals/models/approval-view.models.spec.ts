@@ -79,14 +79,27 @@ describe('approval-view.models', () => {
       expect(adaptApproval(decidedRaw('rejected')).decision).toBe('rejected');
     });
 
+    it('conserva todos los documentos y opciones de una aprobación', () => {
+      const approval = adaptApproval({
+        ...pendingRaw(),
+        choices: ['Approve', 'Request Changes'],
+        documents: [
+          { name: 'plan.md', label: 'Plan', path: 'aidlc/plan.md' },
+          { name: 'questions.md', label: 'Preguntas', path: 'aidlc/questions.md' },
+        ],
+      });
+      const extended = approval as unknown as { documents: Array<{ path: string; label: string }>; choices: string[] };
+      expect(extended.documents.map((document) => document.path)).toEqual(['aidlc/plan.md', 'aidlc/questions.md']);
+      expect(extended.documents.map((document) => document.label)).toEqual(['Plan', 'Preguntas']);
+      expect(extended.choices).toEqual(['Approve', 'Request Changes']);
+    });
+
     it('ignora un estado que no es una decisión', () => {
       expect(adaptApproval(decidedRaw('cancelled')).decision).toBe('');
     });
 
     it('mapea el intent y el workspace de origen de la fila', () => {
-      const approval = adaptApproval(
-        decidedRawWithOrigin('261204-adopcion-aidlc', 'C:\\proyectos\\visor\\aidlc'),
-      );
+      const approval = adaptApproval(decidedRawWithOrigin('261204-adopcion-aidlc', 'C:\\proyectos\\visor\\aidlc'));
 
       expect(approval.intent).toBe('261204-adopcion-aidlc');
       expect(approval.workspace).toBe('C:\\proyectos\\visor\\aidlc');

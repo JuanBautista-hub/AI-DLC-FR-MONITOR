@@ -60,3 +60,9 @@ Característica: Estado real de los intents en el visor
     Cuando llega un evento de tipo "change"
     Entonces la vista solicita refrescar los intents
     Y no se recarga la página
+
+  Escenario: Un evento notable informa actividad sin recargar
+    Dado una vista conectada a los eventos SSE
+    Cuando llega un evento notable de tipo "STAGE_COMPLETED"
+    Entonces se muestra un aviso de éxito para la actividad "Etapa completada"
+    Y no se recarga la página

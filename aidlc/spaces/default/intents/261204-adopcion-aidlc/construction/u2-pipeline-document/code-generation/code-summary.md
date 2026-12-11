@@ -10,7 +10,7 @@ Vista Angular de pipeline y de documento sobre la API HTTP/SSE existente del bac
 
 ### Componentes de pipeline
 - `src/app/pipeline/pipeline-timeline/pipeline-timeline.component.ts` (+ spec) — timeline presentacional con los cinco estados; selección por clic y navegación con flechas/Home/End; etiqueta explícita del estado desconocido.
-- `src/app/pipeline/stage-artifacts/stage-artifacts.component.ts` (+ spec) — lista de artefactos con unidad, tamaño y tipo; estados vacío/carga/error/parcial; abre un artefacto.
+- `src/app/pipeline/stage-artifacts/stage-artifacts.component.ts` (+ spec) — lista de artefactos con unidad, tamaño y tipo; estados vacío/carga/error/parcial; abre artefactos legibles y deshabilita los no disponibles.
 - `src/app/pipeline/pipeline-view/pipeline-view.component.ts` (+ spec) — contenedor de `/pipeline`: reutiliza el intent seleccionado de U1, auto-selecciona la etapa activa, carga artefactos bajo demanda y refresca por SSE (el detalle se recarga con `ViewerStateService` y el efecto recarga los artefactos).
 
 ### Visor de documento
@@ -44,16 +44,16 @@ Vista Angular de pipeline y de documento sobre la API HTTP/SSE existente del bac
 
 - BDD de la unidad:
   `npx cucumber-js features/pipeline.feature`
-  → **7 escenarios, 55 pasos: PASS**
+  → **7 escenarios, 69 pasos: PASS**
 - BDD completo:
   `npx cucumber-js`
   → **14 escenarios, 111 pasos: PASS** (Intents + Pipeline)
 - Unitarias de la unidad (comando exacto de las instrucciones):
-  `npx ng test --watch=false --include='src/app/pipeline/**/*.spec.ts' --include='src/app/document/**/*.spec.ts'`
-  → **50 tests: PASS**
+   `npx ng test --watch=false --include='src/app/pipeline/**/*.spec.ts' --include='src/app/document/**/*.spec.ts'`
+  → **51 tests: PASS**
 - Suite completa + cobertura:
-  `npx ng test --watch=false --code-coverage`
-  → **121 tests: PASS**; líneas **90%**, ramas **73.86%**, sentencias **88.54%**, funciones **91.77%**
+   `npx ng test --watch=false --code-coverage`
+  → **230 tests: PASS**; líneas **93.10%**, ramas **74.25%**, sentencias **90.67%**, funciones **93.40%**
 - Build:
   `npm run build:app` → **OK** (`dist/app`)
   `npm run build:css` → **OK**

@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ApprovalsStateService } from '../approvals/services/approvals-state.service';
 
 interface ShellTab {
   readonly key: string;
@@ -10,8 +11,7 @@ interface ShellTab {
 
 /**
  * Shell raíz de la aplicación: cabecera con pestañas y `router-outlet`.
- * En la unidad U1 solo la pestaña de Intents está habilitada; el resto se
- * muestra deshabilitado hasta que sus unidades las implementen.
+ * Navegación principal de la aplicación Angular.
  */
 @Component({
   selector: 'app-shell',
@@ -38,6 +38,14 @@ interface ShellTab {
             >
               <i [class]="'fa-solid ' + tab.icon"></i>
               <span>{{ tab.label }}</span>
+              @if (tab.key === 'approvals' && approvals.pending().length > 0) {
+                <span
+                  data-testid="approvals-count"
+                  class="approval-count"
+                  [attr.aria-label]="approvals.pending().length + ' aprobaciones pendientes'"
+                  >{{ approvals.pending().length }}</span
+                >
+              }
             </a>
           } @else {
             <span
@@ -58,12 +66,33 @@ interface ShellTab {
       <router-outlet />
     </main>
   `,
+  styles: [
+    `
+      .approval-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 1.2rem;
+        height: 1.2rem;
+        border-radius: 999px;
+        background: #dc2626;
+        color: white;
+        font-size: 0.7rem;
+        font-weight: 700;
+        padding: 0 0.25rem;
+      }
+    `,
+  ],
 })
-export class AppShellComponent {
+export class AppShellComponent implements OnInit {
+  protected readonly approvals = inject(ApprovalsStateService);
+
+  ngOnInit(): void {
+    this.approvals.load();
+  }
   readonly tabs: readonly ShellTab[] = [
     { key: 'intents', label: 'Intents', icon: 'fa-diagram-project', enabled: true },
-    { key: 'pipeline', label: 'Pipeline', icon: 'fa-bars-staggered', enabled: true },
-    { key: 'approvals', label: 'Aprobaciones', icon: 'fa-check-double', enabled: false },
-    { key: 'activity', label: 'Actividad', icon: 'fa-bolt', enabled: false },
+    { key: 'approvals', label: 'Aprobaciones', icon: 'fa-check-double', enabled: true },
+    { key: 'activity', label: 'Actividad', icon: 'fa-bolt', enabled: true },
   ];
 }
