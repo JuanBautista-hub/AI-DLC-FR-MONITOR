@@ -1,31 +1,40 @@
-# Code Quality Assessment
+# Evaluación de calidad
 
-## Tests and Validation Infrastructure
+## Pruebas
 
-- Angular: co-located Jasmine specs for all feature components/services/models under `src/app`; `angular.json` uses Karma/ChromeHeadless, coverage disabled by default (`:71-83`). `package.json` defines full and feature-focused test scripts.
-- Server: four Node test files (`aidlc.test.js`, `files-save.test.js`, `routes-intents.test.js`, `store-sync.test.js`) using built-in `node:test`.
-- BDD: five Gherkin features and five TS step files cover intents, route entry, pipeline/documents, approvals/history, activity/toasts; Cucumber uses tsx (`cucumber.js:4-11`).
-- Routing tests directly establish default redirect and legacy UI availability (`routes-intents.test.js:8-58`). Angular shell specs assert three tabs (`app-shell.component.spec.ts:21-38`) but do not test parity of feature surface; this is an integration coverage gap.
-- No isolated AI/PTY/project picker server tests found in the inventoried tests; `features` exercises workspace root routing but not picker/terminal/AI browser operations.
-- Tests, builds and programs were not run per instruction; no pass/fail or runtime behavior is inferred.
+- Backend tiene pruebas node:test junto a funcionalidades: `aidlc.test.js`, `activity.test.js`, `ai.test.js`, `approvals.test.js`, `approval-history.test.js`, `project.test.js`, `routes.test.js`, `routes-intents.test.js`, `files-save.test.js`, `store-sync.test.js`.
+- Angular cuenta con Jasmine/Karma specs por componentes, servicios y modelos; Cucumber ofrece escenarios funcionales en `features/`.
+- Scripts `test`, subconjuntos `test:intents`, `test:pipeline-document`, `test:approvals`, `test:bdd` y BDD segmentado.
+- CI `.github/workflows/ci.yml` cubre BDD, Angular tests, cobertura Angular solicitada y builds Angular/CSS; no se aprecia una ejecución explícita del suite backend, ESLint o Prettier en CI. `angular.json` marca cobertura false por defecto, el job CI solicita cobertura en el comando correspondiente. No se ejecutaron pruebas ni se calculó cobertura en este análisis estático.
 
-## Lint, Formatting, CI, Documentation
+## Calidad rápida
 
-- ESLint flat config targets server JavaScript, `cucumber.js`, `server.js` (`eslint.config.js:1-35`); npm lint targets these.
-- Prettier config enforces single quotes, semicolons, 120-column width, LF. `format:check` is an enumerated file list; `format:check:all` includes all app TS/server JS/feature TS.
-- No `.github/` files found by pattern inventory; no CI workflow identified.
-- README documents local startup, feature list and structure. It reflects legacy capabilities; does not call out that root now opens Angular without picker/AI/terminal, contributing to discoverability drift.
+| Dimensión | Evaluación | Evidencia |
+|---|---|---|
+| Nombres | Buena | Módulos por dominio y nombres descriptivos, convenciones JS coherentes |
+| Tamaño/responsabilidad | Regular | `routes.js` 441 líneas y `ai.js` 729 mezclan varios concerns; otros módulos tienen límites más claros |
+| Errores | Regular | Helpers de error y problem details; todavía hay catch silenciosos/comportamiento tolerante y envelopes heredados |
+| Tests | Buena/regular | Cobertura amplia visible en inventario; CI no integra claramente backend/lint/format |
+| Duplicación | Regular | Parsing JSON/body/auth/error se repite en rutas; algunos patterns provider stream comparten estructura |
+| Código muerto | Sin confirmar | No se ejecutó detector estático ni revisión exhaustiva de referencias |
 
-## Issue-specific Root Cause
+## Mantenibilidad y riesgos relevantes
 
-**Confirmed:** default route mismatch hides existing controls. `/` -> `/app/intents` and `/legacy` -> legacy HTML are implemented in `server/routes.js:129-145`, and route test verifies it (`routes-intents.test.js:8-58`). Angular shell has only three links (`app-shell.component.ts:93-97`); five routes omit root picker, AI and terminal (`app.routes.ts:4-37`). `public/index.html` has the picker/AI/terminal controls and JavaScript. This directly explains “does not appear”.
+- El server es JavaScript sin typecheck; `.d.ts` cubren solo ciertos módulos. Datos externos y JSON parseados son `any` implícito/no validados de modo uniforme.
+- `routes.js` combina selección de rutas, parsing de cuerpos, auth, respuestas y streaming; aumenta riesgo al dividir por responsabilidades.
+- `ai.js` concentra secretos, migraciones, normalización, proveedor/model discovery, retry y parsing de tres variantes SSE; requiere tests contractuales al extraer.
+- Error responses mixtas son una superficie de compatibilidad; existe política de proyecto de RFC 9457 para API.
+- `agent.js` contiene procesos, callbacks/timers y normalización de paths; testear condiciones de carrera y cleanup en refactor.
+- `approval-history.js` cachea por firma mtime/tamaño; revisar validez ante modificaciones con misma firma.
 
-**Separate possible operational issues, not confirmed incident causes:** PTY module unavailable -> 501 (`server/agent.js:10-13,163-167`); AI requires nonempty model/base URL and provider key except keyless providers (`server/ai.js:136-151`); missing files/unreadable extensions can reject analysis. These affect operation after opening legacy interface, not control visibility.
+## Herramientas y documentación
 
-## Quality Signals and Risks
+ESLint configurado por `eslint.config.js` para servidor y runner; Prettier tiene lista de archivos en `format:check` y variante amplia. README/doc fuente existen; esta inspección no mide calidad de comentarios/documentación. CI Github Actions en `.github/workflows/ci.yml`, Node 22.
 
-- Naming and module responsibilities: generally clear in inspected server and Angular component/service/model separation.
-- Error handling: API uses RFC 9457 for newer endpoints and explicit validation; older API routes still return `{error}` in several paths, with frontend adapters accepting both.
-- Security: safe path confinement, same-origin/token write protection, restricted editability and sandboxed raw HTML/MIME limits. AI text input has file/count/character caps.
-- Architectural debt: legacy monolithic inline app and new Angular app overlap, but feature migration is incomplete. Route tests assert root to new Angular app without assertions that feature capabilities remain available; README's general picker promise no longer matches default shell.
-- MCP auth is localhost host check and optional token. No MCP-specific tests were located.
+## Indicadores de deuda
+
+Concentración de responsabilidades en router y proveedor AI; tipado incompleto de backend; duplicación de parseos/error boundary; CI no verifica de manera visible todos los tests backend y validaciones de lint/format; dependencias de servicios compartidos vía imports directos en lugar de contratos inyectados. No se ejecutaron tests, build, lint, formato ni audit de seguridad en reverse engineering.
+
+`server/lib/http.d.ts:30` declara `readBody` como `Promise<Buffer>`, mientras que `server/lib/http.js:71` devuelve texto UTF-8. La migración debe reconciliar las declaraciones existentes con el comportamiento real.
+
+La lectura de las pruebas Node, specs Angular y seis escenarios con sus steps confirma aserciones sobre autorización, guardado con conflicto y copia, historial, parsing, SSE y configuración de IA; no demuestra ejecución satisfactoria ni cobertura cuantificada. Varios steps de `features/steps/workspace-tools.steps.ts:42-55` solo asignan y verifican estado local: no demuestran interacción UI-servidor. Las pruebas de terminal ejercitan la serialización FIFO y la parada tras drenar entrada; las del visor cubren borradores y conflictos de versión.

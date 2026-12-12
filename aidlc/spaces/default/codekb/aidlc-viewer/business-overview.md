@@ -1,17 +1,21 @@
-# Business Overview
+# Panorama del producto
 
-AI-DLC Viewer is a local observability and assistance app for AI-DLC workspaces: it presents intents, phase/stage progress, artifacts/documents, approvals, history and activity. The Node server can also browse/select a workspace, provide an agent terminal, stream document-grounded AI analysis, and expose MCP integrations. README describes local Node.js usage on port 5600 and a folder selector; the full legacy client implements these capabilities.
+## Dominio y propósito
 
-## Product surfaces
+AI-DLC Viewer es una herramienta local para explorar y gestionar visualmente los registros de workflows AI-DLC. Lee el árbol `aidlc/` de un workspace, muestra intents, fases, artefactos, actividad/auditoría, aprobaciones, documentos y el estado de ejecución; incluye exploración del proyecto, una terminal PTY y asistencia de IA opcional.
 
-Two browser clients coexist. Default `GET /` and `/index.html` redirect to `/app/intents` (`server/routes.js:129-145`) and route tests assert that redirect and `/legacy` response (`server/routes-intents.test.js:8-58`). Angular starts at `src/main.ts:1-9`, with routes `src/app/app.routes.ts:4-37` and only three shell tabs (`app-shell.component.ts:93-97`). It intentionally implements the observability subset, not picker/AI/terminal. `/legacy` serves `public/index.html`, which contains picker (`:73-78,1373-1414`), AI/config (`:817-1104`) and terminal (`:1106-1308`).
+## Funcionalidad principal
 
-## Causes and fix direction for reported visibility
+- Explorar intents y sus artefactos con navegación Angular; leer archivos de texto, abrir recursos raw permitidos y guardar Markdown editable con control optimista por `mtime` y copia de seguridad.
+- Seguir actividad y cambios en tiempo real mediante SSE; observar y resolver aprobaciones del visor, y mostrar preguntas/aprobaciones durables derivadas de AI-DLC.
+- Analizar documentos seleccionados con proveedores LLM compatibles mediante streaming, y ofrecer integración MCP por HTTP.
+- Ejecutar una terminal local PTY y detectar rutas de archivos citadas para abrirlas desde la interfaz.
+- La aplicación Angular mantiene el asistente de IA sobre la vista activa y muestra historial conversacional con documentos opcionales; la interfaz legacy requiere seleccionar documentos para el análisis.
 
-- **Folder selection does not appear:** confirmed route/UI capability mismatch, not missing backend: default route selects Angular UI lacking picker; legacy UI has it and `/api/fs`, `/api/root` connect to `server/project.js:browseData` and `applyProjectRoot` (`project.js:77-110`). Use `/legacy` or port picker controls into Angular and its shell.
-- **Terminal does not appear:** same confirmed default-route mismatch. Legacy tab mounts xterm and connects to `/api/agent*`; backend `server/agent.js` has PTY session functions. Distinct potential runtime failure: optional `node-pty` load failure produces 501 on startup (`agent.js:10-13,163-167`); this does not explain a missing tab in the default Angular page.
-- **AI mode does not appear:** same confirmed default-route mismatch. Legacy IA and configuration views call `/api/ai/config`, `/models`, `/analyze`; backend `server/ai.js` implements provider configuration and streamed analysis. Missing credentials, invalid provider configuration or provider/API errors can block analysis after the UI is opened (`ai.js:136-151,221-246`), but are not the cause of the control being absent in Angular.
+## Usuarios y límites
 
-## Evidence boundary
+Herramienta de desarrollo local, enlazada a `127.0.0.1:5600`; no es un servicio multiusuario ni un producto remoto. El backend es quien aplica límites, autorización de origen/token, rutas seguras, filtrado de secretos y límites de tamaño. La UI cliente no es una frontera de seguridad.
 
-The issue-specific source trace and the repository's human-authored application source/tests/configuration have been read deeply; excluded AI-DLC framework/runtime, installed dependencies, ignored local data and generated/build outputs were not opened. Tests/builds/programs were not run. See `reverse-engineering-timestamp.md` for exact scope and exclusions.
+## Relación con la solicitud activa
+
+El servidor Node/CommonJS es funcional pero concentra despacho HTTP y varios módulos amplios sin tipos estáticos. La iniciativa `server-typescript` pretende migrarlo a TypeScript y separar responsabilidades. Preservar las rutas y los contratos actuales (incluidos RFC 9457 donde ya se usa, formatos heredados, SSE, MCP, autenticación y persistencia) es requisito de compatibilidad derivado del sistema existente.

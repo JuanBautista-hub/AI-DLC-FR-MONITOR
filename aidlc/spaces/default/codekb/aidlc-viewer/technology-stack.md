@@ -1,26 +1,32 @@
-# Technology Stack
+# Pila tecnológica
 
-Versions are declared semver ranges from `package.json`, not confirmed installed versions.
+Versiones de dependencias según `package.json` (rangos declarados, no versiones instaladas exactas).
 
-## Runtime and application
+| Tecnología | Versión declarada | Uso |
+|---|---|---|
+| Node.js | `>=18` | Backend local; ejecución probada/configuración CI usa Node 22 |
+| JavaScript CommonJS | nativo | Backend `server/`, arranque `node server.js` |
+| Angular | `^20.3.0` | SPA del visor |
+| TypeScript | `~5.9.3` | Frontend y steps BDD; backend destino aún no TS |
+| `@angular/build` / CLI | `^20.3.0` | Build y pruebas Angular |
+| RxJS | `^7.8.2` | Flujos frontend |
+| `@modelcontextprotocol/sdk` | `^1.32.2` | MCP Streamable HTTP |
+| `node-pty` | `^1.1.0` | Terminal PTY opcional |
+| Tailwind CSS CLI | `^4.3.5` | CSS generado desde `web/tailwind.css` |
+| Mermaid | `^12.4.1` | Diagrama cliente servido desde vendor route |
+| xterm / addon-fit | `^5.5.0` / `^0.10.0` | Terminal navegador |
+| Font Awesome | `^7.3.1` | Iconografía |
+| Cucumber | `^13.3.0` | BDD TypeScript |
+| Jasmine/Karma | `^5.12.0` / `^6.4.0` | Unit tests Angular |
+| ESLint / Prettier | `^10.16.0` / `^3.10.2` | Lint y formato |
+| tsx | `^4.23.15` | Ejecución TS de herramientas/pruebas |
 
-- Node.js `>=18`, JavaScript CommonJS backend; built-in HTTP, filesystem, child process, crypto, `node:test`. `node:sqlite` is tried opportunistically with JSON file fallback (`server/db.js:13-24,69-77`).
-- Angular `^20.3.0`, Angular CLI/build `^20.3.0`, CDK `~20.2.0`, TypeScript `~5.9.3`, RxJS `^7.8.2`, Zone.js `~0.15.0`; standalone SPA under `/app`.
-- Retained browser-native JavaScript/HTML client in `public/`; same Node API backend.
+## Build y ejecución
 
-## Libraries
+npm es el package manager, con `package-lock.json`. `npm start` activa `prestart` que compila CSS y Angular; `start` ejecuta `node server.js`. Scripts independientes `build:css`, `build:app`, `build`, tests Angular, BDD, lint y formato. `angular.json`, `tsconfig.json`, `tsconfig.app.json` y `tsconfig.spec.json` configuran compilación/pruebas TS del cliente.
 
-- `@modelcontextprotocol/sdk ^1.32.2` Streamable HTTP server.
-- `node-pty ^1.1.0`; `@xterm/xterm ^5.5.0`, `@xterm/addon-fit ^0.10.0` for browser terminal.
-- `mermaid ^12.4.1`; `@fortawesome/fontawesome-free ^7.3.1`; `tailwindcss ^4.3.5`, CLI `^4.3.5`.
-- `tslib ^2.8.1`.
+La compilación TS del cliente usa resolución `bundler` y bibliotecas DOM; las pruebas BDD cargan los steps con `tsx/cjs`. La configuración ESLint actual solo apunta a archivos JS del servidor y del runner.
 
-## Testing / quality
+## Persistencia e infraestructura
 
-- Jasmine `@types/jasmine ^5.1.0`, `jasmine-core ^5.12.0`, Karma `^6.4.0`, Chrome launcher `^3.2.0`, coverage `^2.2.1`.
-- Cucumber `^13.3.0` + tsx `^4.23.15` to load TS steps.
-- ESLint `^10.16.0`; Prettier `^3.10.2`.
-
-## Build
-
-npm scripts sequence Tailwind CSS and Angular CLI builds; `prestart` runs both before `node server.js`. Angular build outputs `dist/app`, baseHref `/app/`; Tailwind input is `web/tailwind.css`, generated output `public/tailwind.css`.
+Sin framework HTTP ni framework de persistencia backend. APIs nativas `node:http`, `fs`, `fetch`; `node:sqlite` es opcional en runtime y fallback JSON. Solo instalación local; no Docker/CI deploy según prácticas del equipo. CI GitHub Actions realiza tests/build y CSS.

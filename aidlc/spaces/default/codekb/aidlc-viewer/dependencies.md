@@ -1,21 +1,25 @@
-# Dependencies
+# Dependencias
 
-## External Runtime Dependencies
+## Runtime externo
 
-- Angular browser stack: `@angular/common`, `compiler`, `core`, `platform-browser`, `router` (`^20.3.0`), CDK `~20.2.0`, RxJS, tslib, Zone.js.
-- MCP SDK, xterm + fit addon, node-pty, Mermaid, Font Awesome.
-- Server otherwise uses Node built-ins; `node:sqlite` is optional runtime capability (fallback JSON).
+- Angular: `@angular/core`, `common`, `compiler`, `platform-browser`, `router`, `cdk` — SPA.
+- IA/contexto: `@modelcontextprotocol/sdk` (carga dinámica); proveedores LLM mediante `fetch` nativo, sin SDK proveedor.
+- Terminal: `node-pty` (optional graceful fallback si falta); xterm en browser.
+- UI: Mermaid, Font Awesome, RxJS, tslib, zone.js, Tailwind CSS.
+- Backend depende principalmente de APIs nativas Node (`http`, `fs`, `path`, `crypto`, `child_process`, `node:util`, `node:sqlite` opcional).
 
-## Development Dependencies
+## Desarrollo y pruebas
 
-Angular build/CLI/compiler, Tailwind CLI, TypeScript, Jasmine/Karma/Chrome launcher/coverage, Cucumber, tsx, ESLint, Prettier. See `technology-stack.md` for declared versions.
+Angular CLI/build/compiler-cli, TypeScript 5.9, tsx, Cucumber 13, Jasmine 5, Karma 6 y adaptadores de Chrome, ESLint 10, Prettier 3, Tailwind CLI.
 
-## Internal Dependency Graph
+## Dependencias internas
 
-- `server.js` -> `server/app.js` -> `server/routes.js` -> `aidlc`, `project`, `files`, `approvals`, `approval-history`, `activity`, `ai`, `agent`, `mcp`, `store`, `lib/http`, `lib/fs-utils`.
-- `watcher` -> `spaceDir`/`approvals.sync`/`activity.sync` -> `store.publish`; `mcp`, routes and watcher share `store`.
-- `approval-history` -> `approvals.listIntentNames` + `aidlc.parseAudit`; `approvals` -> workspace state/audit/stage files + store.
-- Angular `AppShell` -> approvals state; `IntentsView` -> intent list + pipeline + viewer state; viewer state -> viewer data + toast service; viewer data -> models/HTTP; Pipeline -> intent state/data + timeline/artifact/document components; Approvals view -> approval state, panel/history/document; Activity view -> activity data/model/toast; Toast service -> CDK Overlay + toast component/model.
-- Cucumber steps import pure Angular view-model modules and selected server modules directly, not an HTTP test server, except `intents-entry.steps.ts` which calls `routes.handle`.
+`app -> routes -> (aidlc, project, files, store, mcp, approvals, approval-history, activity, ai, agent)`; `app -> config, watcher, agent`. Infraestructura compartida `config -> db`; `http -> config`; `fs-utils -> config`. `project -> aidlc, watcher, db`; `watcher -> store, aidlc, approvals, activity`; `activity -> aidlc, store`; `approvals -> aidlc, store`; `approval-history -> aidlc, approvals`. AI usa config/db/fs-utils; PTY usa config/store; MCP usa config/http/fs-utils/store/aidlc.
 
-No circular dependency was established in the completed source review. Lockfile is intentionally treated as dependency resolution data, not human-authored application source.
+Frontend consume REST/SSE; `HttpClient`/servicios por feature gestionan solicitudes, los modelos TypeScript definen shape de presentaciones. BDD steps reutilizan backend a través del runtime TS y existen declaraciones `.d.ts` para imports CommonJS.
+
+El componente de documentos utiliza `ViewerDataService` para lecturas y guardados versionados; actividad y aprobaciones reutilizan su flujo SSE. El componente de terminal usa xterm, `EventSource` y una cola FIFO de solicitudes HTTP. El shell inyecta el estado de aprobaciones y monta el asistente de IA diferidamente.
+
+## Observaciones de versiones
+
+Las versiones son rangos del manifest; no se hizo auditoría de advisories ni comparación de lockfile por vulnerabilidades. No concluir actualización obsoleta sin análisis específico. El paso de backend a TS necesitará decidir emisión CommonJS/NodeNext e interoperabilidad con `require`, ESM dinámico de MCP, node-pty y tests `node:test`; esos son puntos de diseño, no dependencias incorporadas.

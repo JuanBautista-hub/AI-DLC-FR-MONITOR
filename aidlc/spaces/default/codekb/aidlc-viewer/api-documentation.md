@@ -1,40 +1,48 @@
-# API Documentation
+# Superficies API
 
-All routes are in `server/routes.js:86-439`; `server/app.js:createServer` delegates requests to `handle`. Root and client pages: GET `/` and `/index.html` -> 302 `/app/intents`; GET `/legacy` -> `public/index.html`; GET `/view` or `/viewer.html` -> `public/viewer.html`; `/app/*` serves built Angular with SPA fallback. A production build is required for Angular route response (`routes.js:65-83`).
+Servidor HTTP nativo en loopback `127.0.0.1:5600` (configurable por `PORT`, aunque host permanece loopback). El middleware/ruta valida host y origen; escrituras requieren misma procedencia y token `x-viewer-token`, salvo llamada confiable local sin `Origin`. MCP tiene regla propia y token opcional.
 
-## Workspace / Viewer
+Las comprobaciones se aplican por ruta, no mediante un middleware global: por ejemplo `/api/overview`, `/api/intent`, `/api/stage`, `/api/ls` y `/api/project` no comprueban `sameOrigin` en su rama. Algunas ramas de la tabla no verifican explícitamente el método; el método indicado describe su uso habitual, no una restricción universal.
 
-| Method + path | Request | Response / behavior | Guard |
-|---|---|---|---|
-| GET `/api/overview` | none | root, project, space, exists, intents, per-origin write token | token only returned same-origin |
-| GET `/api/intent?name=` | intent dirName | detail: stages, live/audit, units, progress, logs, timing events; 404 absent | safe intent-name check |
-| GET `/api/stage?intent=&phase=&stage=` | query | `{files}` ordered stage artifacts; 404 invalid/nonexistent stage | names/path constrained |
-| GET `/api/ls?path=` | path relative AI-DLC root | child file/dir names, hidden names omitted | `resolveSafe` confines root |
-| GET `/api/file?path=` | allowed text extension | `{content,mtimeMs,editable}`; Problem 400 invalid/missing/too large | safe path, extension + 512KiB max |
-| PUT `/api/file?path=` | `{content,baseMtime}` | `{ok,mtimeMs}`, backup before replace; 409 stale mtime | same-origin + viewer token; markdown only; excludes protected files/directories |
-| GET `/raw/<path>` | raw asset URL | bounded image/HTML bytes with sandbox CSP | localhost host, safe root, allowed MIME, 15MiB max |
-| GET `/api/project` | none | package/module/migration/container/codekb metadata | local server |
-| GET `/api/fs?path=<absolute>` | directory path | path,parent,roots,dirs,hasAidlc,isAidlc,project; folder picker uses it | same-origin |
-| POST `/api/root` | `{path}` | validates project with `aidlc/` or AI-DLC root with `spaces/`, persists and restarts watcher | same-origin + viewer token |
+## Rutas observadas en `server/routes.js`
 
-## Activity and Approvals
+| Método y ruta | Función/contrato |
+|---|---|
+| `GET /`, `/index.html` | Redirección a `/app/intents` |
+| `GET /app[/...]` | Sirve build Angular y fallback SPA |
+| `GET /legacy`, `/view`, `/viewer.html` | Vistas estáticas anteriores |
+| `GET /vendor/*`, `GET /<asset>` | Activos whitelisted desde dependencias/public |
+| `GET /raw/<path>` | Archivo raw permitido, limitado y con CSP sandbox |
+| `POST/GET /mcp` y métodos del transporte | MCP Streamable HTTP; tools notify, approvals, intents y read_file |
+| `GET /api/events` | SSE de aprobaciones/notificaciones/cambios |
+| `GET /api/notifications` | `{ notifications }` |
+| `GET /api/activity` | Lista descendente de eventos de actividad; error RFC 9457 |
+| `POST /api/notify` | Crea aviso; JSON con `message`, `level`, `intent` |
+| `GET /api/approvals?status=` | Lista approvals locales con sync externo |
+| `POST /api/approvals` | Crea approval: `title`, detail/context opcionales |
+| `POST /api/approvals/{id}` | Resuelve approved/rejected y comentario |
+| `GET /api/approvals/history?limit=&offset=` | Historial paginado desde audit, `{ approvals, total }` |
+| `GET /api/aidlc-approvals` | Preguntas pendientes del motor |
+| `GET/POST /api/ai/config` | Config pública/guardado de proveedor; no devuelve claves |
+| `GET /api/ai/models` | Modelos del proveedor configurado |
+| `POST /api/ai/analyze` | Análisis de contexto con respuesta SSE |
+| `GET /api/agent`, `/api/agent/files` | Estado y archivos detectados del PTY |
+| `POST /api/agent/start`, `/input`, `/resize`, `/stop` | Control PTY |
+| `GET /api/overview` | Root/proyecto/space/intents y token si origen válido |
+| `GET /api/intent?name=` | Detalle de intent |
+| `GET /api/stage?intent=&phase=&stage=` | Lista de artefactos |
+| `GET /api/ls?path=` | Directorio listado dentro del root |
+| `GET /api/file?path=` | Texto permitido, máximo `maxFile`, mtime y editable |
+| `PUT /api/file?path=` | Guarda Markdown editable con `baseMtime`, backup y atomic rename |
+| `GET /api/project`, `/api/fs?path=` | Info del proyecto y navegación de carpetas |
+| `POST /api/root` | Cambia root/proyecto con token de UI |
 
-- GET `/api/events`: SSE snapshot and change/approval/decision/notify/agent events; same-origin.
-- GET `/api/notifications`: recent 50, same-origin; POST `/api/notify` `{message,level,intent}` requires write access.
-- GET `/api/activity`: flat audit activity list, same-origin.
-- GET `/api/approvals?status=` and GET `/api/aidlc-approvals`: approval lists (the latter AI-DLC pending); same-origin.
-- POST `/api/approvals` request custom approval (`title` required), POST `/api/approvals/:id` decision `approved|rejected`; write access required.
-- GET `/api/approvals/history?limit=&offset=` paginated audit history, bounded default/max limits and same-origin.
+## Errores y límites
 
-## AI and Terminal (legacy client integrations)
-
-- AI GET `/api/ai/config`; POST `/api/ai/config` accepts provider/model/baseUrl/apiKey/clearKey (write token); GET `/api/ai/models`; POST `/api/ai/analyze` accepts `{paths,prompt,provider?,model?,...}` and streams SSE `start/delta/retry/notice/usage/done/error`. `server/ai.js:14-24` supports OpenAI, Gemini, Anthropic, DeepSeek, MiniMax, Groq, OpenRouter, Ollama and custom OpenAI-compatible endpoints; `:136-180` validates selected files and limits context.
-- Terminal GET `/api/agent` returns info/buffer/files; GET `/api/agent/files`; POST `/api/agent/start` `{command,cols,rows,cwd?}`, `/input` `{data}`, `/resize` `{cols,rows}`, `/stop`. Writes require same-origin token or trusted local process. PTY unavailable -> 501; no active input session -> 409.
+Conviven respuestas heredadas `{ error: string }` y endpoints RFC 9457 (`application/problem+json`); error interno RFC omite mensajes privados y los registra en servidor. Códigos usados incluyen 302, 200, 400, 401, 403, 404, 409, 500 y 503. Límites body varían por endpoint (4 KiB–4 MiB); límites de archivo y raw están en `config.js`. SSE usa `text/event-stream`; el análisis LLM transmite eventos JSON `start`, `delta`, `retry`, `notice`, `usage`, `done`, `aborted` y `error`.
 
 ## MCP
 
-POST `/mcp` uses Streamable HTTP JSON-RPC; host must be localhost and optional `AIDLC_MCP_TOKEN` is checked. `server/mcp.js:23-113` lists tools: `notify`, `request_approval`, `list_pending`, `list_approvals`, `resolve_approval`, `wait_for_decision`, `list_intents`, `get_intent`, `read_file`. No MCP-specific tests were found among `server/*test.js` or `features/`.
+`server/mcp.js` carga dinámicamente `@modelcontextprotocol/sdk`, crea sesiones Streamable HTTP e implementa `notify`, `request_approval`, `list_pending`, `list_approvals`, `resolve_approval`, `wait_for_decision`, `list_intents`, `get_intent`, `read_file`. Acceso local host allowlist; `AIDLC_MCP_TOKEN` activa Bearer o `x-mcp-token`.
 
-## Route Visibility Diagnosis
-
-Browser `/` goes to Angular; none of its five routes provide project picker, AI or terminal. Those APIs are exposed and the legacy UI calls them. The confirmed issue is route/UI selection; a 501 PTY availability or provider/key error is a distinct operational failure.
+Inventario funcional, no contrato OpenAPI formal. Migración TS debe tipar DTOs/errores/streams sin cambiar estructuras de respuesta inadvertidamente.
