@@ -20,15 +20,31 @@
     "slug": "intents-activity-gap",
     "dirName": "261211-intents-activity-gap",
     "scope": "bugfix",
-    "status": "in-flight",
+    "status": "complete",
     "request": "3d8d4c99"
+  },
+  {
+    "uuid": "01a2663e-3d39-7758-a19d-c2383317fa38",
+    "slug": "bugfix-ui-terminal",
+    "dirName": "261211-bugfix-ui-terminal",
+    "scope": "bugfix",
+    "status": "in-flight",
+    "request": "a71203f4"
   },
   {
     "uuid": "01a26640-bb9d-7e3f-9ad3-1562747c60a4",
     "slug": "carpeta-terminal-ia",
     "dirName": "261211-carpeta-terminal-ia",
     "scope": "bugfix",
-    "status": "in-flight",
+    "status": "complete",
     "request": "48e40a6c"
+  },
+  {
+    "uuid": "01a267ad-cc4c-7106-8d1b-9db0f5016d0e",
+    "slug": "server-typescript",
+    "dirName": "261212-server-typescript",
+    "scope": "refactor",
+    "status": "in-flight",
+    "request": "1fdee1d0"
   }
 ]

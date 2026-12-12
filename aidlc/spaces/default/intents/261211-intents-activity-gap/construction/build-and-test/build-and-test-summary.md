@@ -1,38 +1,44 @@
-# Build and Test Summary — intents-activity-gap
+# Resumen de compilación y pruebas — intents-activity-gap
 
-## Estado del build
+## Estado general
 
-Éxito. `npm run build:app` compila la aplicación Angular sin errores.
+La compilación de producción y las pruebas ejecutadas finalizaron correctamente. El resultado es **listo para revisión**, sujeto a las dos advertencias conocidas de rutas de hojas de estilo no localizadas por Angular.
 
-## Inventario de tipos de prueba
+## Fuentes analizadas
 
-- Pruebas unitarias Angular (Jasmine/Karma, Chrome Headless) — generadas en Code Generation.
-- Escenarios BDD (Cucumber.js) — generados en Code Generation.
-- Pruebas de servidor (`node:test`) — generadas en Code Generation.
-- Estrategia Minimal: no se generan instrucciones adicionales de integración, rendimiento ni seguridad.
+- `aidlc/spaces/default/intents/261211-intents-activity-gap/construction/code-generation/code-generation-plan.md`
+- `aidlc/spaces/default/intents/261211-intents-activity-gap/construction/code-generation/unit-test-instructions.md`
+- `aidlc/spaces/default/intents/261211-intents-activity-gap/construction/code-generation/code-summary.md`
 
-## Cobertura esperada y obtenida
+## Tipos de pruebas ejecutadas
 
-Piso del proyecto: 80 % de líneas. Obtenido: **93.57 %** sobre el conjunto completo.
+- BDD con Cucumber: 64 escenarios y 630 pasos.
+- Angular/Jasmine/Karma en ChromeHeadless: 266 pruebas.
+- Pruebas Node con `node:test`: 7 pruebas de servidor.
+- Cobertura completa de Angular: 93.35 % de líneas (1039/1113), por encima del piso de 80 %.
+- ESLint y comprobación Prettier de los archivos incluidos en el cambio.
+- Compilación Tailwind y Angular de producción.
 
-## Target Verification Matrix
+## Matriz de verificación de objetivos
 
-| Target ID | Source | Expected | Actual | Evidence | Owning Stage | Verdict |
+| Target ID | Fuente | Esperado | Actual | Evidencia | Etapa responsable | Veredicto |
 |---|---|---|---|---|---|---|
-| T1 | Testing Contract + `team.md` | ≥ 80 % de líneas | 93.57 % | `npx ng test --watch=false --code-coverage` | build-and-test | Met |
-| T2 | Alcance bugfix | Suite existente verde | 262 + 64 + 7 aprobadas | `test-results.md` | build-and-test | Met |
-| T3 | Testing Contract | BDD antes de implementar, unitarias antes del código | Orden respetado | `construction/code-generation/code-summary.md` | build-and-test | Met |
-| T4 | `team.md` / `project.md` | ESLint + Prettier sin hallazgos | No ejecutable | `npx --no-install eslint/prettier` fallan | build-and-test | Unverified |
-| T5 | Testing Contract / `team.md` | Pruebas en CI antes de integrar | No aplica | El plan no ejecuta CI Pipeline | — | N/A |
-| T6 | Comportamiento de la interfaz | Verificado en navegador real | 262 pruebas en Chrome Headless | `test-results.md` | build-and-test | Met |
+| QG-COV-01 | `memory/project.md` — piso de cobertura; `unit-test-instructions.md` | >=80 % de cobertura de líneas en la suite completa | 93.35 % (1039/1113) | `npx ng test --watch=false --code-coverage` | Build and Test | Met |
+| QG-REG-01 | Plan, paso 9; instrucciones de pruebas | BDD, Angular y Node sin regresiones | 64 escenarios/630 pasos; 266 pruebas Angular; 7 pruebas Node; todas aprobadas | `npm run test:bdd`; `npm test`; `node --test server/routes-intents.test.js server/store-sync.test.js server/files-save.test.js` | Build and Test | Met |
+| QG-T4-01 | Plan, paso 11; `memory/project.md` | ESLint y formato en el alcance acordado | Ambos aprobados | `npm run lint`; `npm run format:check` | Build and Test | Met |
+| QG-BUILD-01 | Plan, paso 9; instrucciones de compilación | Build de producción exitoso | Salida exitosa; dos advertencias de hojas de estilo | `npm run build` | Build and Test | Met |
+| QG-CI-01 | Testing posture y configuración de alcance | Cobertura ejecutada en CI antes de integrar, cuando aplica | N/A: el plan excluye CI Pipeline | `aidlc-state.md`, etapa `ci-pipeline` marcada `SKIP` | CI Pipeline | N/A |
+
+No existen objetivos de NFR adicionales en los artefactos de requisitos, y no hay otros Targets pendientes. La traza de requisitos detectó 16 IDs, todos cubiertos.
 
 ## Preparación
 
-- **Build-ready**: sí.
-- **Test-ready**: sí; todas las pruebas pasan.
-- **Deployment-ready**: pendiente del objetivo T4 (lint/formato) y de las etapas de operación del plan.
+- **Build-ready:** sí; Tailwind y Angular compilaron.
+- **Test-ready:** sí; comandos BDD, Angular, Node, cobertura, lint y formato se ejecutaron.
+- **Deployment-ready:** no evaluado por Build and Test; la ejecución y publicación pertenecen a etapas de operación.
 
 ## Limitaciones conocidas
 
-- El objetivo de lint y formato no puede verificarse: el repositorio no declara ESLint ni Prettier y el plan no ejecuta CI Pipeline.
-- El build emite avisos no bloqueantes por hojas de estilo declaradas en `src/index.html` que Angular no copia.
+- Angular mostró avisos por `C:\vendor\fontawesome\css\all.min.css` y `C:\tailwind.css`, rutas declaradas que no fueron localizadas durante el build.
+- La etapa no ejecutó `npm audit`; las vulnerabilidades mencionadas durante Code Generation no son un resultado de auditoría reproducido aquí.
+- La comprobación de lint/formato se mantiene en los archivos explícitamente incluidos para este cambio.

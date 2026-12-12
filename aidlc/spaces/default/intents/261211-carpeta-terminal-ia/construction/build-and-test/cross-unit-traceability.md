@@ -1,18 +1,18 @@
-# Trazabilidad final
+# Trazabilidad entre requisitos y código
 
-## Veredicto: FAIL
+Resultado de `aidlc engine sensor-traceability --stage build-and-test`: **fallo**, con NFR2 sin cobertura identificada.
 
-No hay DAG de Units en este alcance; la trazabilidad se valida en el nivel de etapa.
+| ID | Estado | Implementación reportada | Archivo objetivo |
+|---|---|---|---|
+| FR1.1 | Cubierto | Selector de carpeta Angular | `src/app/project/project-picker/project-picker.component.ts` |
+| FR1.2 | Cubierto | Terminal Angular | `src/app/terminal/terminal-view/terminal-view.component.ts` |
+| FR1.3 | Cubierto | Experiencia IA Angular | `src/app/ai/ai-view/ai-view.component.ts` |
+| FR1.4 | Cubierto | Conversación IA en servidor | `server/ai.js` |
+| NFR1 | Cubierto | Pruebas de privacidad y configuración IA | `server/ai.test.js` |
+| NFR2 | Sin cobertura | El análisis determinista no encontró implementación/prueba asociada al requisito de cobertura | No identificado |
 
-| ID | Estado | Etapa responsable | Archivo objetivo | Evidencia |
-|---|---|---|---|---|
-| FR1.1 | Cubierto | Code Generation | `src/app/project/project-picker/project-picker.component.ts` | Pruebas de selector y escenarios BDD |
-| FR1.2 | Cubierto | Code Generation | `src/app/terminal/terminal-view/terminal-view.component.ts` | Pruebas de cola FIFO y estados PTY |
-| FR1.3 | Cubierto | Code Generation | `src/app/ai/ai-view/ai-view.component.ts` | Pruebas de selección/configuración IA |
-| FR1.4 | Cubierto | Code Generation | `server/ai.js` | Pruebas de historial y chat sin documentos |
-| NFR1 | Cubierto | Code Generation | `server/ai.js` | Prueba de configuración pública sin claves secretas |
-| NFR2 | No cubierto | Build and Test | Suite completa Angular y Node | Angular: 88.41 % (1145/1295 líneas). Node: 46.51 % en 22 archivos medidos (16 módulos de servidor y 6 pruebas), por debajo del 80 %. No hay una medición combinada con denominador común. |
+## Hallazgos
 
-### Evidencia
-
-`aidlc engine sensor-traceability --stage build-and-test` devolvió `pass: false` y `uncovered: ["NFR2"]`. No se ha reducido ningún umbral ni se ha afirmado que el requisito de cobertura global esté cumplido.
+- FR1.1, FR1.2, FR1.3, FR1.4 y NFR1 tienen rutas de código reportadas por el verificador.
+- NFR2 queda descubierto por el análisis de trazabilidad. La ejecución de cobertura demuestra 88.41 % para Angular y 56.65 % para Node; por tanto, el objetivo global permanece incumplido en Node.
+- No se registraron criterios entregados entre unidades sin destino: el plan no define DAG de unidades y el verificador no reportó elementos `handed_off`.

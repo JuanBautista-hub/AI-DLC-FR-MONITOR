@@ -16,23 +16,28 @@ export const routes: Routes = [
   {
     path: 'document',
     loadComponent: () =>
-      import('./document/document-viewer/document-viewer.component').then(
-        (module) => module.DocumentViewerComponent,
-      ),
+      import('./document/document-viewer/document-viewer.component').then((module) => module.DocumentViewerComponent),
   },
   {
     path: 'activity',
     loadComponent: () =>
-      import('./activity/activity-view/activity-view.component').then(
-        (module) => module.ActivityViewComponent,
-      ),
+      import('./activity/activity-view/activity-view.component').then((module) => module.ActivityViewComponent),
   },
   {
     path: 'approvals',
     loadComponent: () =>
-      import('./approvals/approvals-view/approvals-view.component').then(
-        (module) => module.ApprovalsViewComponent,
-      ),
+      import('./approvals/approvals-view/approvals-view.component').then((module) => module.ApprovalsViewComponent),
   },
+  {
+    path: 'project',
+    loadComponent: () =>
+      import('./project/project-picker/project-picker.component').then((m) => m.ProjectPickerComponent),
+  },
+  {
+    path: 'terminal',
+    loadComponent: () =>
+      import('./terminal/terminal-view/terminal-view.component').then((m) => m.TerminalViewComponent),
+  },
+  { path: 'ai', pathMatch: 'full', redirectTo: '/intents?assistant=1' },
   { path: '**', redirectTo: 'intents' },
 ];

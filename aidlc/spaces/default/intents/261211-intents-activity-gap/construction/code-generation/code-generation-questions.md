@@ -1,12 +1,11 @@
 # Code Generation Plan Approval
 
-AI-DLC built this plan without asking because plan approval is off for this
-piece of work. This file is the record and asks nothing; to look at a plan
-before it is built, ask in chat.
+AI-DLC writes this file when it asks you to approve the plan. To answer here
+instead of in chat, write your answer after `[Answer]:` and tell me in chat when you are done.
 
 ## Plan Approval
 
-Built without asking: plan approval is off for this piece of work (from AIDLC_DISABLE_PLAN_APPROVAL_GUARD in C:\Users\dios_\AppData\Local\aidlc\aidlc.settings.json).
+Approve the code plan?
 
 - Builds: listado de Intents con pipeline de fases en el detalle, visor de archivos editable y aprobaciones con todos los documentos/opciones.
 - Touches: `src/app/intents/`, `src/app/pipeline/`, `src/app/approvals/`, `src/app/document/`, `server/routes.js`, `server/store.js`, `server/files.js` y pruebas relacionadas.
@@ -15,8 +14,11 @@ Built without asking: plan approval is off for this piece of work (from AIDLC_DI
 Full plan: aidlc/spaces/default/intents/261211-intents-activity-gap/construction/code-generation/code-generation-plan.md
 Test instructions: aidlc/spaces/default/intents/261211-intents-activity-gap/construction/code-generation/unit-test-instructions.md
 
-[Approval Fingerprint]: sha256:v3:78dc76ffbaacfdd6c3cfd3897241b530018e32ddddcecd08e01612a5b7dc7adf
-[Planned Source]: dc17ecb41acfeb4e8c1d6a47ebedaf20ae6bc06e06bc10532f303c2bb3755af3
+[Approval Fingerprint]: sha256:v3:af0ae11864f654c4676dca228d862598f98c31a362ed2e918b28ed57c3f0f942
+[Planned Source]: 9d257780ca077cac501fda1d7a4d76f4eb994981e34f730cb901d118bc5ed15d
 
+- A. Approve Plan
+- B. Request Changes
+- C. I'll edit the files
 
-[Answer]: Plan approval off
+[Answer]: A. Approve Plan

@@ -1,44 +1,31 @@
-# Instrucciones de build y verificación
+# Instrucciones de compilación
 
-## Requisitos previos
+## Dependencias y entorno
 
-- Node.js `>=18` y npm.
-- Las dependencias del repositorio están disponibles en `node_modules`. En una instalación limpia, ejecutar `npm ci` antes de las verificaciones.
-- El visor y las pruebas usan servicios locales; las pruebas no requieren claves reales de IA ni una sesión PTY interactiva.
+- Usar las dependencias ya instaladas del proyecto; no se requieren servicios ni credenciales externos para compilar.
+- Ejecutar los comandos desde la raíz del workspace.
 
-## Build
-
-Desde la raíz del repositorio:
+## Compilación
 
 ```text
 npm run build
 ```
 
-El comando regenera Tailwind (`public/tailwind.css`) y compila la aplicación Angular para `/app/`.
+El comando regenera Tailwind mediante `npm run build:css` y compila Angular mediante `npm run build:app`.
 
-## Suites de pruebas
+## Verificación
 
-Ejecutar una vez cada comando:
+- Confirmar que Angular termina la generación de bundles.
+- Registrar los avisos de dependencias CommonJS sin tratarlos como fallos cuando el proceso termina con código cero.
+- Para lint, ejecutar `npm run lint`.
 
-```text
-npx ng test --watch=false --include=src/app/app-shell/app-shell.component.spec.ts --include=src/app/project/project-picker/project-picker.component.spec.ts --include=src/app/terminal/terminal-view/terminal-view.component.spec.ts --include=src/app/ai/ai-view/ai-view.component.spec.ts
-node --test server/project.test.js server/ai.test.js server/routes-intents.test.js
-npm run test:bdd -- features/workspace-tools.feature
-npm run test:bdd
-npx ng test --watch=false --code-coverage
-node --experimental-test-coverage --test server/aidlc.test.js server/files-save.test.js server/routes-intents.test.js server/store-sync.test.js server/ai.test.js server/project.test.js
-```
+## Problemas conocidos
 
-El reporte Angular cubre el conjunto Jasmine; el reporte Node incluye todos los archivos que Node cargue en la ejecución indicada. Registrar ambos como mediciones separadas y no sumarlos ni promediarlos sin un denominador común.
+- Angular informa avisos CommonJS para `@xterm/xterm` y `@xterm/addon-fit`; no bloquean la compilación.
+- npm informa que `always-auth` es una configuración no reconocida que dejará de admitirse en una versión mayor.
 
-## Calidad y formato
+## Fuentes
 
-```text
-npm run lint
-npx prettier --check src/app/app-shell/app-shell.component.ts src/app/app-shell/app-shell.component.spec.ts src/app/app.routes.ts src/app/project/project-picker/project-picker.component.ts src/app/project/project-picker/project-picker.component.spec.ts src/app/terminal/terminal-view/terminal-view.component.ts src/app/terminal/terminal-view/terminal-view.component.spec.ts src/app/ai/ai-view/ai-view.component.ts src/app/ai/ai-view/ai-view.component.spec.ts src/styles.css server/ai.js server/ai.test.js
-```
-
-## Verificaciones visuales y manuales
-
-- Las pruebas Jasmine se ejecutan en Chrome Headless pero verifican los componentes de forma automatizada; no sustituyen una inspección visual de escritorio/móvil.
-- La terminal PTY real y un proveedor remoto de IA no se inician durante estas pruebas. Registrar esas limitaciones sin presentar los dobles de prueba como una sesión real.
+- `aidlc/spaces/default/intents/261211-carpeta-terminal-ia/construction/code-generation/code-generation-plan.md`
+- `aidlc/spaces/default/intents/261211-carpeta-terminal-ia/construction/code-generation/code-summary.md`
+- `aidlc/spaces/default/intents/261211-carpeta-terminal-ia/construction/code-generation/unit-test-instructions.md`

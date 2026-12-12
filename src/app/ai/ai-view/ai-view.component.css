@@ -1,0 +1,122 @@
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  gap: 0.875rem;
+  overflow: auto;
+  padding: 0.875rem;
+  font-size: 0.8125rem;
+}
+
+.provider-settings,
+.context-card,
+.conversation,
+.composer {
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  padding: 0.625rem;
+  overflow-wrap: anywhere;
+}
+
+.provider-settings,
+.composer {
+  background: color-mix(in srgb, var(--color-panel-2) 55%, var(--color-panel));
+}
+
+.provider-settings summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.provider-fields {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.625rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.provider-fields .btn {
+  justify-self: start;
+}
+
+.context-card h3 {
+  margin-bottom: 0.375rem;
+  font-weight: 600;
+}
+
+.current-directory {
+  flex: 1 1 9rem;
+  min-width: 0;
+  font-size: 0.75rem;
+}
+
+.context-entries {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.375rem;
+}
+
+.context-entries li {
+  max-width: 100%;
+}
+
+.compact {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.folder {
+  border-radius: 999px;
+}
+
+.folder i {
+  color: var(--color-yellow);
+}
+
+.context-count {
+  margin-top: 0.375rem;
+  color: var(--color-dim);
+  font-size: 0.75rem;
+}
+
+.context-entries,
+.selected-documents {
+  max-height: 8rem;
+  overflow: auto;
+}
+
+.conversation {
+  flex: 1 0 7rem;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.875rem;
+  background: var(--color-panel-2);
+}
+
+.conversation article + article {
+  margin-block-start: 0.5rem;
+}
+
+.composer {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.composer textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  max-height: 8rem;
+  resize: vertical;
+}
+
+.composer .btn {
+  justify-self: end;
+}

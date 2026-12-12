@@ -1,32 +1,22 @@
 # Code Structure
 
-## Packages
+## Repository Layout and File Classification
 
-- `src/`: Angular client, split by feature (`intents`, `pipeline`, `document`, `activity`, `approvals`) and shared toast.
-- `server/`: CommonJS HTTP/domain-support modules; `server.js` is the entry point.
-- `features/`: Cucumber Gherkin feature files and TypeScript step definitions.
-- `public/`, `web/`: static public content and Tailwind input styles.
+- `src/`: Angular TypeScript application, standalone UI components, API/state services, pure DTO/model adapters, styles and co-located Jasmine specs. `main.ts` bootstrap; `app/` features grouped by intents, pipeline, document, approvals, activity, shared toast.
+- `server/`: CommonJS Node modules, routes, domain/service logic, config/persistence/filesystem helpers and Node `node:test` tests. `.d.ts` declarations define contracts for JS modules consumed by BDD.
+- `public/`: hand-authored `index.html` legacy application and `viewer.html`; `tailwind.css` is generated build output.
+- `web/`: Tailwind source CSS with source scanning for both legacy and Angular.
+- `features/`: Spanish Gherkin specifications and TS Cucumber step definitions. Step files import frontend pure models and selected server services directly.
+- Root: `server.js` entry; package/build manifests; Angular/TypeScript/Cucumber/ESLint/Prettier configuration; README.
 
-## Classification (key inspected files)
+## Dependency/Control Flow
 
-| File | Category | Responsibility |
-|---|---|---|
-| `src/app/app.routes.ts` | Configuration | Angular route table and root redirect |
-| `src/app/app-shell/app-shell.component.ts` | UI | Shared navigation and route outlet |
-| `src/app/activity/activity-view/activity-view.component.ts` | UI | Activity loading, SSE updates and rendering |
-| `src/app/activity/services/activity-data.service.ts` | Service | Activity API and notification fallback |
-| `src/app/approvals/approvals-view/approvals-view.component.ts` | UI | Pending approvals, history and document opening |
-| `src/app/approvals/services/approvals-data.service.ts` | Service | Pending/history API adaptation |
-| `server/routes.js` | Controller/handler | HTTP route dispatch and response boundaries |
-| `server/activity.js` | Service/utility | Audit parsing, notification sync, activity adaptation |
-| `server/approvals.js` | Service | AI-DLC pending approval discovery |
-| `server/store.js` | Repository/state service | In-memory approvals, notifications and SSE subscribers |
-| `server/config.js` | Configuration | Host, port, paths and limits |
+`server.js` -> `server/app.js` -> `server/routes.js` -> domain modules (`aidlc`, `project`, `files`, `approvals`, `approval-history`, `activity`, `ai`, `agent`, `mcp`, `store`). `routes.js` also serves Angular output and public pages. `watcher.js` schedules reloads and synchronizes approvals/activity via `store`.
 
-## Patterns
+Angular flow: `main.ts` -> `AppShellComponent` / router -> views -> state services -> data ACL -> HttpClient + model adapters. `IntentsViewComponent` composes intent list and embedded pipeline. Document viewer is reused by Pipeline and Approvals. Activity uses shared ToastService/CDK overlay.
 
-Angular standalone components, lazy-loaded routes, injectable services, RxJS and signals; backend CommonJS modules grouped by responsibility; in-memory store publishes SSE; frontend adapters translate API payloads to view models. `server/routes.js` delegates to modules and validates at HTTP boundaries.
+Legacy client: one large inline script in `public/index.html` includes UI and browser services for route-specific tabs, project picker, IA streaming, xterm PTY and approvals/SSE. `public/viewer.html` is a separate read-only document client.
 
-## Navigation Finding
+## Full-Scan Coverage
 
-Angular route table exposes `/activity` and `/approvals`, but shell renders disabled spans for those tabs. The server serves legacy content at `/`; `/intents` redirects to `/app/intents`. Therefore `:5600/` is not Angular root. `/app/intents` is the Angular app's Intents route.
+Deep read covered every human-authored application source and test under `src/app/`, all human-authored server `.js`/`.d.ts` and Node tests, `features/` and all step definitions, `public/index.html`/`viewer.html`, `web/tailwind.css`, app entry/styles, README and project build/test/lint/format configuration. Root/nested gitignore checked (only root `.gitignore` found). Exclusions: AI-DLC-owned `.aidlc/`, `aidlc/`, harness/marked integrations; ignored local `data/`, `backups/`, dependency `node_modules/`; generated `dist/`, `coverage/`, `.angular/`, compiled `public/tailwind.css`; lockfile omitted as dependency lock data. No tests/builds/programs were run.

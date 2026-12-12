@@ -1,0 +1,90 @@
+.assistant-launcher,
+.assistant-window {
+  position: fixed;
+  z-index: 60;
+  inset-inline-end: 0.875rem;
+  box-shadow: 0 6px 20px rgb(16 24 40 / 14%);
+}
+
+.assistant-launcher {
+  inset-block-end: 0.875rem;
+  font-weight: 600;
+}
+
+.assistant-launcher i,
+.ai-toggle[aria-expanded='true'] {
+  color: var(--color-brand);
+}
+
+.viewer-nav .ai-toggle[aria-expanded='true']:not(.primary) {
+  background: var(--color-brand-soft);
+}
+
+.assistant-window {
+  inset-block-end: 3.625rem;
+  display: flex;
+  flex-direction: column;
+  width: min(25.5rem, calc(100% - 1.75rem));
+  height: min(32rem, calc(100dvh - 4.5rem));
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-panel);
+}
+
+.assistant-window.expanded {
+  width: min(46rem, calc(100% - 1.75rem));
+  height: min(48rem, calc(100dvh - 4.5rem));
+}
+
+.assistant-window[hidden] {
+  display: none;
+}
+
+.assistant-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.25rem;
+  padding: 0.75rem 0.875rem;
+  background: #4f46e5;
+  color: white;
+}
+
+.assistant-heading h2 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.assistant-heading i {
+  margin-inline-end: 0.25rem;
+}
+
+.assistant-heading p {
+  color: #edeaff;
+  font-size: 0.6875rem;
+}
+
+.assistant-controls {
+  display: flex;
+}
+
+.assistant-controls button {
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.assistant-controls button:hover {
+  background: rgb(255 255 255 / 18%);
+}
+
+.assistant-controls button:focus-visible {
+  outline-color: white;
+}
+
+.assistant-notice {
+  padding: 0.875rem;
+  color: var(--color-dim);
+}

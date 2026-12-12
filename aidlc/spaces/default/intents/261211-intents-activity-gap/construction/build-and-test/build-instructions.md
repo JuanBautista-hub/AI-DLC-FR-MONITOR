@@ -1,41 +1,22 @@
-# Build Instructions — intents-activity-gap
+# Instrucciones de compilación — intents-activity-gap
 
-## Prerequisites
+## Requisitos previos
 
-- Node.js >= 18 (verificado en la máquina de desarrollo).
-- Dependencias ya instaladas en `node_modules/` (`npm install` solo si falta `node_modules`).
-- Chrome Headless disponible para Karma (`ng test`).
-- No se requieren variables de entorno ni servicios externos: el visor corre local en `127.0.0.1:5600`.
+- Node.js >=18 y npm, con las dependencias del proyecto instaladas.
+- Aplicación local Angular/Node; no se requieren credenciales, servicios remotos ni datos externos.
 
-## Build
+## Compilación
 
-```bash
-npm run build:app
-```
+Desde la raíz del repositorio, ejecutar `npm run build`. El script compila Tailwind y después Angular para producción. La salida Angular queda en `dist/app/`.
 
-Compila la aplicación Angular en `dist/app`. El servidor sirve ese build bajo `/app`.
+## Verificación
 
-Para el arranque completo (Tailwind + Angular + servidor):
+- Confirmar salida exitosa de Tailwind y Angular.
+- Los avisos sobre `C:\vendor\fontawesome\css\all.min.css` y `C:\tailwind.css` señalan rutas de hojas de estilo declaradas que Angular no copia; conservarlos como advertencias y verificar que el servidor mantiene las rutas estáticas.
+- Para comprobar tipos/compilación Angular sin ejecutar Tailwind, usar `npm run build:app`.
 
-```bash
-npm start
-```
+## Diagnóstico
 
-## Verificación del build
-
-- `npm run build:app` debe terminar con `Application bundle generation complete` y código de salida 0.
-- Avisos conocidos y no bloqueantes: `src/index.html` declara hojas de estilo (`C:\vendor\fontawesome\css\all.min.css`, `C:\tailwind.css`) que Angular no copia; el servidor las resuelve por sus rutas estáticas.
-
-## Pruebas
-
-```bash
-npx ng test --watch=false --code-coverage
-npm run test:bdd
-node --test server/routes-intents.test.js server/store-sync.test.js server/files-save.test.js
-```
-
-## Solución de problemas
-
-- **Chrome no arranca en Karma**: verificar que Chrome Headless esté instalado; `ng test` lo usa por defecto.
-- **Falta `dist/app`**: ejecutar `npm run build:app`; el servidor responde 503 bajo `/app` sin build.
-- **ESLint/Prettier no disponibles**: el repositorio no declara esas dependencias; `npx --no-install eslint --version` y `npx --no-install prettier --version` fallan por paquetes ausentes.
+- Si faltan dependencias, ejecutar `npm install` en la raíz y repetir `npm run build`.
+- Si la compilación Angular no encuentra una hoja de estilo, registrar la ruta y comprobar la configuración de assets/estilos del proyecto; no modificar archivos preexistentes fuera del alcance aprobado para ocultar la advertencia.
+- No aplicar cambios de umbral de pruebas o cobertura para hacer pasar la compilación.

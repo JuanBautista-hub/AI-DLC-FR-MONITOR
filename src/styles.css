@@ -1,4 +1,7 @@
 @import '@angular/cdk/overlay-prebuilt.css';
+@import '@xterm/xterm/css/xterm.css';
+@import '@fortawesome/fontawesome-free/css/all.min.css';
+@import '../public/tailwind.css';
 
 :root {
   color-scheme: light dark;
