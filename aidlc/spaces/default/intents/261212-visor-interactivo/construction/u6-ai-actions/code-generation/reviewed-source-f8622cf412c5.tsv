@@ -1,0 +1,6 @@
+manifest	bb501dfdab1690f42b0fb016c0f310b3bcff529334ab18f0197bdfe9534bb369	-
+	src/app/ai/ai-actions.service.spec.ts	100644	9fc327c013749daf4f46b9b4389ad67834bb4edc0717163d254d2cf428eb7246
+	src/app/ai/ai-actions.service.ts	100644	8cb810b8a57c15c44e802ecb89b7fbb31ca27e1f3211493bfb2a3735833f8034
+	src/app/ai/ai-view/ai-view.component.ts	100644	1f182fc4d3e3ddf5646e8d4c3d1951d9ac6113323daa310587e36850f2f59791
+	src/app/app-shell/app-shell.component.ts	100644	76a47389a927fcbd2e8734637013c7baf2d65773c5ae8f572c93d8048ffcac96
+	src/app/workspace/workspace-view/workspace-view.component.ts	100644	54b44b72658fd1f9f1c4dc40a317a5f0d65d361cb783ecb2a33ffac71b0eeda5

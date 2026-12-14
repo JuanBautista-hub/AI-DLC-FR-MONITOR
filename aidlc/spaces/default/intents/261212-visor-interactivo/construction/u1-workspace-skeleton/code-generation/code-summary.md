@@ -1,38 +1,35 @@
 # Code Summary — u1-workspace-skeleton
 
-## Archivos creados
+## Resultado
 
-- `src/app/workspace/models/workspace.models.ts` — `Section` y re-export de `slugifyHeading`.
-- `src/app/workspace/services/markdown-render.service.ts` — render seguro con caché por contenido.
-- `src/app/workspace/services/artifact-analyzer.service.ts` — índice H1–H6 con ids estables y deduplicados.
-- `src/app/workspace/outline-panel/outline-panel.component.ts` — índice con sangría, estado vacío y salto.
-- `src/app/workspace/content-view/content-view.component.ts` — pestañas Previa/Raw; render seguro; reasigna ids de encabezado.
-- `src/app/workspace/workspace-view/workspace-view.component.ts` — orquesta carga (`getDocument`), estados y layout.
-- Specs: `workspace.models.spec.ts`, `markdown-render.service.spec.ts`, `artifact-analyzer.service.spec.ts`, `outline-panel.component.spec.ts`, `content-view.component.spec.ts`, `workspace-view.component.spec.ts`.
+El código de la unidad ya estaba presente al iniciar esta ejecución, por lo que no se modificaron archivos de aplicación ni pruebas. Se inspeccionó la implementación y se ejecutaron los comandos unitarios indicados y el build de Angular.
 
-## Archivos modificados
+## Implementación encontrada
 
-- `src/app/document/models/document-view.models.ts` — `slugifyHeading` y `id` en encabezados del renderer existente.
-- `src/app/document/models/document-view.models.spec.ts` — +4 casos (ids, dedupe, sin encabezados, fence, escape).
-- `src/app/app.routes.ts` — ruta lazy `workspace`.
+- `src/app/workspace/models/workspace.models.ts`: modelo `Section` y reexportación de `slugifyHeading`.
+- `src/app/workspace/services/markdown-render.service.ts`: reutiliza el renderer de Markdown que escapa HTML peligroso; cachea los bloques por contenido completo.
+- `src/app/workspace/services/artifact-analyzer.service.ts`: extrae encabezados H1–H6, ignora fences y citas, y genera ids deduplicados.
+- `src/app/workspace/outline-panel/outline-panel.component.ts`: índice accesible con sangría, estado vacío y evento de salto.
+- `src/app/workspace/content-view/content-view.component.ts`: pestañas Previa/Raw; Angular sanitiza `[innerHTML]` y el componente restablece ids de encabezados tras el render.
+- `src/app/workspace/workspace-view/workspace-view.component.ts`: carga mediante `ViewerDataService.getDocument`, representa estados de carga/vacío/error y conecta el índice con el contenido.
+- `src/app/app.routes.ts`: ruta lazy `workspace`.
+- Pruebas existentes en las rutas de `workspace/` y `document-view.models.spec.ts`.
 
-## Decisiones clave
+## Verificación ejecutada
 
-- **Reutilizar el renderer existente** en lugar de añadir `marked`+`DOMPurify` (desviación de `tech-stack-decisions.md`): el proyecto ya tiene un `renderMarkdown` que escapa todo el HTML crudo y está probado; añadir dependencias externas arriesgaba el build offline y duplicaba el dueño del render.
-- **Ids de encabezado**: Angular elimina `id` de `[innerHTML]` sanitizado, así que `ContentViewComponent` reasigna los ids tras el render (mapeando a `slugifyHeading`) para que el índice pueda saltar.
-- **Estados**: `empty`, `loading`, `ready`, `empty-doc`, `error`; `image`/`html` se consideran `ready` sin índice.
+| Comando | Resultado |
+|---|---|
+| `ng test --watch=false --include='src/app/workspace/**/*.spec.ts'` | Correcto: 119 pruebas |
+| `ng test --watch=false --include='src/app/document/models/document-view.models.spec.ts'` | Correcto: 19 pruebas |
+| `npm run build:app` | Correcto; advertencias de dependencias CommonJS preexistentes `@xterm/addon-fit` y `@xterm/xterm` |
 
-## Pruebas
+Los comandos acotados no calculan ni acreditan el piso global de cobertura del 80 %; ese umbral no se modificó.
 
-- **41 pruebas verdes** (workspace + document-view.models) con `ng test --watch=false --browsers=ChromeHeadless`.
-- Comando unit-scoped en `unit-test-instructions.md`.
-- Cobertura del piso 80 % (Angular) se verifica en Build and Test sobre la suite completa.
+## Diferencias observadas frente al plan aprobado
 
-## Pruebas escritas y no ejecutadas
-
-- Ninguna en esta Unit. La suite completa y la cobertura del proyecto son responsabilidad de Build and Test.
-
-## Desviaciones del plan
-
-- Renderer reutilizado (sin nuevas dependencias) en lugar de `marked`+`DOMPurify`; documentado arriba.
-- Se reasignan ids de encabezado en `ContentViewComponent` (no previsto explícitamente) porque el sanitizador de Angular los elimina de `[innerHTML]`.
+- El código ya existía antes de esta ejecución; no se agregó una implementación nueva.
+- El cache existente usa el texto completo como clave y admite hasta ocho entradas, en lugar de SHA-256 + longitud y una sola entrada indicados en el plan.
+- El servicio de render devuelve HTML/string y bloques; no implementa la forma exacta `{ html }` indicada en el plan.
+- Outline, ContentView y WorkspaceView mantienen sus templates inline.
+- `app.routes.ts` ya incluía la ruta lazy `workspace`.
+- La ruta preexistente `src/app/workspace/` tiene más funcionalidades de las que el walking skeleton describe. No se alteraron esas otras funcionalidades ni archivos.

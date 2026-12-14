@@ -152,7 +152,7 @@ export function createAiService(deps: {
     } catch (e) {
       if (e && e.name === 'AbortError') onEvent({ type: 'aborted' });
       else {
-        console.error('[ia] fallo del proveedor:', String((e && e.message) || e));
+        console.error('[ia] fallo del proveedor');
         onEvent({ type: 'error', error: 'No se pudo completar la solicitud al proveedor.' });
       }
     }

@@ -1,0 +1,44 @@
+{
+  "stage": "nfr-requirements",
+  "unit": "u7-tools-panel",
+  "upstream_ids": [
+    "NFR1",
+    "NFR2",
+    "NFR3",
+    "NFR4",
+    "NFR5",
+    "NFR6"
+  ],
+  "coverage": [
+    {
+      "id": "NFR1",
+      "status": "OK",
+      "target": "NFR1.1, NFR1.2, NFR1.3"
+    },
+    {
+      "id": "NFR2",
+      "status": "OK",
+      "target": "NFR2.1, NFR2.2, NFR2.3, NFR2.4"
+    },
+    {
+      "id": "NFR3",
+      "status": "OK",
+      "target": "NFR3.1, NFR3.2"
+    },
+    {
+      "id": "NFR4",
+      "status": "N/A",
+      "target": "CI coverage and lint gates are owned by U8; U7 adds no CI work"
+    },
+    {
+      "id": "NFR5",
+      "status": "OK",
+      "target": "NFR5.1"
+    },
+    {
+      "id": "NFR6",
+      "status": "OK",
+      "target": "NFR6.1"
+    }
+  ]
+}

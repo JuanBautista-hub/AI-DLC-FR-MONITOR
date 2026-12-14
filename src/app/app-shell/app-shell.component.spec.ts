@@ -7,6 +7,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { AppShellComponent } from './app-shell.component';
 import { ApprovalsStateService } from '../approvals/services/approvals-state.service';
 import { routes } from '../app.routes';
+import { AiActionsService } from '../ai/ai-actions.service';
 
 @Component({ template: '<p>Vista de trabajo</p>' })
 class WorkspaceStub {}
@@ -121,5 +122,34 @@ describe('AppShellComponent', () => {
     pending.set([]);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-testid="approvals-count"]')).toBeNull();
+  });
+
+  it('abre una intención diferida, enfoca consulta y restaura activador contextual o alternativa', async () => {
+    const actions = TestBed.inject(AiActionsService);
+    const http = TestBed.inject(HttpTestingController);
+    const trigger = document.createElement('button');
+    document.body.append(trigger);
+    trigger.focus();
+    actions.requestQuickQuery('Pregunta preparada', trigger);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    http.expectOne('/api/ai/config').flush({ config: { provider: 'local', model: 'm', baseUrl: '', providers: [] } });
+    http.expectOne('/api/overview').flush({ token: 't', space: 'default' });
+    http.expectOne('/api/ls?path=spaces/default').flush({ items: [] });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const panel = fixture.nativeElement.querySelector('#assistant-panel') as HTMLElement;
+    expect(document.activeElement).toBe(panel.querySelector('textarea'));
+    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(trigger);
+    fixture.nativeElement.querySelector('[data-testid="ai-launcher"]').click();
+    fixture.detectChanges();
+    expect(panel.querySelector('textarea')?.value).toBe('Pregunta preparada');
+    trigger.remove();
+    panel.querySelector<HTMLButtonElement>('[aria-label="Cerrar asistente"]')!.click();
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('[data-testid="ai-launcher"]'));
   });
 });

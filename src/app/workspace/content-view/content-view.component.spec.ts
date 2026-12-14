@@ -3,8 +3,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
+import { AiActionsService } from '../../ai/ai-actions.service';
 import { ViewerDataService } from '../../intents/services/viewer-data.service';
+import type { IntentDetail } from '../../intents/models/intent-view.models';
 import { ArtifactDraftService } from '../services/artifact-draft.service';
+import { VersionHistoryClient } from '../services/version-history-client.service';
 import { WorkspaceViewComponent } from '../workspace-view/workspace-view.component';
 
 import { ContentViewComponent } from './content-view.component';
@@ -224,9 +227,32 @@ describe('Previa contextual integrada', () => {
   };
 
   beforeEach(() => {
-    data = jasmine.createSpyObj<ViewerDataService>('ViewerDataService', ['getDocument', 'saveDocument']);
+    data = jasmine.createSpyObj<ViewerDataService>('ViewerDataService', [
+      'getDocument',
+      'saveDocument',
+      'getIntentState',
+      'getStageFiles',
+    ]);
     data.getDocument.and.returnValue(of({ path, kind: 'markdown', content: markdown, editable: true, mtimeMs: 45 }));
-    TestBed.configureTestingModule({ providers: [{ provide: ViewerDataService, useValue: data }] });
+    data.getIntentState.and.returnValue(
+      of({ id: 'demo', stages: [], activeStage: '' } as unknown as IntentDetail),
+    );
+    data.getStageFiles.and.returnValue(of([]));
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ViewerDataService, useValue: data },
+        { provide: VersionHistoryClient, useValue: { history: () => of({ branch: null, versions: [], meta: {} }) } },
+        {
+          provide: AiActionsService,
+          useValue: {
+            active: () => false,
+            pendingIntent: () => null,
+            requestQuickQuery: () => true,
+            notice: () => '',
+          },
+        },
+      ],
+    });
     workspace = TestBed.createComponent(WorkspaceViewComponent);
     workspace.componentRef.setInput('path', path);
     workspace.detectChanges();

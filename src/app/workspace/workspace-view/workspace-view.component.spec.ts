@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 
+import { AiActionsService } from '../../ai/ai-actions.service';
 import { ViewerDataService, ViewerProblemError } from '../../intents/services/viewer-data.service';
+import { VersionHistoryClient } from '../services/version-history-client.service';
 import { WorkspaceViewComponent } from './workspace-view.component';
 
 class ViewerDataStub {
@@ -9,6 +11,12 @@ class ViewerDataStub {
   error: unknown;
   getDocument(): unknown {
     return this.error ? throwError(() => this.error) : of(this.response);
+  }
+  getIntentState(): unknown {
+    return of({ id: 'demo', stages: [], activeStage: '' });
+  }
+  getStageFiles(): unknown {
+    return of([]);
   }
 }
 
@@ -20,7 +28,19 @@ describe('WorkspaceViewComponent', () => {
     data = new ViewerDataStub();
     await TestBed.configureTestingModule({
       imports: [WorkspaceViewComponent],
-      providers: [{ provide: ViewerDataService, useValue: data }],
+      providers: [
+        { provide: ViewerDataService, useValue: data },
+        { provide: VersionHistoryClient, useValue: { history: () => of({ branch: null, versions: [], meta: {} }) } },
+        {
+          provide: AiActionsService,
+          useValue: {
+            active: () => false,
+            pendingIntent: () => null,
+            requestQuickQuery: () => true,
+            notice: () => '',
+          },
+        },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(WorkspaceViewComponent);
   });

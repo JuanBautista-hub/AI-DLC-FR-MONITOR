@@ -19,6 +19,7 @@ import { slugifyHeading } from '../../document/models/document-view.models';
 import type { RenderedMarkdownBlock } from '../../document/models/document-view.models';
 import type { ArtifactHistory, DiffResult } from '../models/artifact-history.models';
 import type { BlockAiIntent, BlockContext, BlockSelection, BlockSource } from '../models/block-actions.models';
+import type { BlockAction } from '../models/block-actions.models';
 import { BlockActionsComponent } from '../block-actions/block-actions.component';
 import { DiffEngine, DiffSelection } from '../services/diff-engine.service';
 import { MarkdownRenderService } from '../services/markdown-render.service';
@@ -182,6 +183,7 @@ export class ContentViewComponent implements AfterViewChecked, OnChanges, OnDest
   private readonly histories = new Map<string, Observable<ArtifactHistory>>();
   private diffSubscription?: Subscription;
   @ViewChild('previewRef') private previewRef?: ElementRef<HTMLElement>;
+  @ViewChild(BlockActionsComponent) private blockActions?: BlockActionsComponent;
 
   @Input() content = '';
   @Input() kind = 'markdown';
@@ -293,6 +295,10 @@ export class ContentViewComponent implements AfterViewChecked, OnChanges, OnDest
     );
     trigger?.focus();
     return !!trigger;
+  }
+
+  activateBlockAction(action: BlockAction): void {
+    this.blockActions?.activate(action);
   }
 
   closeFromKeyboard(event: Event, row: PreviewRow, host: HTMLElement): void {

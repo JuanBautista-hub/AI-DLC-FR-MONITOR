@@ -1,0 +1,15 @@
+{
+  "stage": "code-generation",
+  "unit": "u6-ai-actions",
+  "upstream_ids": ["US3.2", "US4.3", "AC3.2.1", "AC4.3.1", "NFR1.1", "NFR2.1", "NFR3.1", "NFR6.1"],
+  "coverage": [
+    { "id": "US3.2", "status": "OK", "target": "src/app/ai/ai-view/ai-view.component.ts" },
+    { "id": "US4.3", "status": "OK", "target": "src/app/app-shell/app-shell.component.ts" },
+    { "id": "AC3.2.1", "status": "OK", "target": "src/app/ai/ai-view/ai-view.component.ts" },
+    { "id": "AC4.3.1", "status": "OK", "target": "src/app/ai/ai-actions.service.ts: requestQuickQuery; ai-view.component.spec.ts y app-shell.component.spec.ts verifican precarga y consumo único. Controles propiedad de U7." },
+    { "id": "NFR1.1", "status": "OK", "target": "src/app/ai/ai-actions-route.spec.ts: recorrido Chrome de 500 líneas, 50 fragmentos de 256 caracteres cada 100 ms, viewport real del contexto de 1024 px y salto visible inferior a 3 segundos." },
+    { "id": "NFR2.1", "status": "OK", "target": "src/app/ai/ai-view/ai-view.component.spec.ts: aislamiento C4 y salida textual; server/services/ai.ts y server/tests/ai-privacy.test.js: fallo genérico sin contenido ni credenciales." },
+    { "id": "NFR3.1", "status": "OK", "target": "src/app/app-shell/app-shell.component.spec.ts: foco contextual, Escape, restauración y alternativa; ai-view.component.spec.ts: status/alert y salida textual segura." },
+    { "id": "NFR6.1", "status": "OK", "target": "src/app/ai/ai-view/ai-view.component.spec.ts: error HTTP, cierre prematuro, done sin cierre, error/aborted/cancel, reintento aislado y respuesta HTTP tardía." }
+  ]
+}

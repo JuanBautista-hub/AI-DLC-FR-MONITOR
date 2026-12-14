@@ -1,0 +1,17 @@
+{
+  "stage": "code-generation",
+  "unit": "u7-tools-panel",
+  "version": 1,
+  "writes": [
+    { "path": "src/app/workspace/tools-panel/tools-panel.models.ts" },
+    { "path": "src/app/workspace/tools-panel/tools-panel.component.ts" },
+    { "path": "src/app/workspace/tools-panel/tools-panel.component.spec.ts" },
+    { "path": "src/app/workspace/workspace-view/workspace-view.component.ts" },
+    { "path": "src/app/workspace/content-view/content-view.component.ts" },
+    { "path": "src/app/workspace/workspace-view/workspace-view.component.spec.ts" },
+    { "path": "src/app/workspace/content-view/content-view.component.spec.ts" },
+    { "path": "src/app/ai/ai-actions-route.spec.ts" },
+    { "path": "features/tools-panel.feature" },
+    { "path": "features/steps/tools-panel.steps.ts" }
+  ]
+}

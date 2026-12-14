@@ -1,5 +1,7 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, inject } from '@angular/core';
+import { afterNextRender, ChangeDetectorRef, Component, ElementRef, Injector, effect, inject } from '@angular/core';
+import { AiActionsService, FrameDeltaBuffer, summaryCanRun, validateAiStreamEvent } from '../ai-actions.service';
+import type { AiAction } from '../ai-action.models';
 
 interface AiProvider {
   id: string;
@@ -133,8 +135,26 @@ interface DirectoryEntry {
     @if (error) {
       <p role="alert" class="text-red-600">{{ error }}</p>
     }
-    <form (submit)="send($event, message.value)" class="composer">
-      <textarea #message name="prompt" aria-label="Mensaje" placeholder="Escribe tu mensaje" required></textarea>
+    <p role="status" aria-live="polite" data-testid="ai-status">
+      {{ busy ? 'Generando respuesta…' : error ? 'Respuesta incompleta.' : '' }}
+    </p>
+    @if (busy) {
+      <button type="button" class="btn compact" data-testid="ai-cancel" (click)="cancel()">Cancelar</button>
+    }
+    @if (!busy && retryMessage && error) {
+      <button type="button" class="btn compact" data-testid="ai-retry" (click)="retry()">Reintentar</button>
+    }
+    <form (submit)="send($event, draft)" class="composer">
+      <textarea
+        #message
+        name="prompt"
+        aria-label="Mensaje"
+        placeholder="Escribe tu mensaje"
+        required
+        [value]="draft"
+        (input)="draft = inputValue($event)"
+        data-testid="ai-message"
+      ></textarea>
       <button type="submit" class="btn primary compact" [disabled]="busy || !token">
         <i class="fa-regular fa-paper-plane" aria-hidden="true"></i>
         {{ busy ? 'Enviando…' : 'Enviar' }}
@@ -144,6 +164,14 @@ interface DirectoryEntry {
 })
 export class AiViewComponent {
   private readonly http = inject(HttpClient);
+  private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly aiActions = inject(AiActionsService);
+  private blockIntent: AiAction | null = null;
+  private consumedId = '';
+  retryMessage = '';
+  private cancelRequest: (() => void) | null = null;
   config: AiConfig | null = null;
   provider = '';
   model = '';
@@ -157,23 +185,67 @@ export class AiViewComponent {
   directoryError = '';
   paths: string[] = [];
   history: Turn[] = [];
+  draft = '';
+  private activeRequestId = 0;
+  private abortController: AbortController | null = null;
+  private configLoaded = false;
+  private tokenLoaded = false;
+  private pendingSummary: AiAction | null = null;
+  private readonly summaryInstruction = 'Resume el siguiente bloque de Markdown:\n\n';
   constructor() {
+    effect(() => {
+      const intent = this.aiActions.pendingIntent();
+      if (!intent || intent.id === this.consumedId) return;
+      this.consumedId = intent.id;
+      this.blockIntent = intent;
+      this.retryMessage = '';
+      this.error = '';
+      afterNextRender(
+        () => {
+          const panel = this.element.nativeElement.closest('#assistant-panel');
+          const target =
+            intent.kind === 'ask'
+              ? this.element.nativeElement.querySelector<HTMLElement>('textarea')
+              : panel?.querySelector<HTMLElement>('#assistant-title');
+          target?.focus();
+        },
+        { injector: this.injector },
+      );
+      if (intent.kind === 'ask') {
+        this.draft = intent.quickPrompt ?? '';
+        return;
+      }
+      this.pendingSummary = intent;
+      this.runPendingSummary();
+    });
     this.http.get<{ config: AiConfig }>('/api/ai/config').subscribe({
       next: (r) => {
         this.config = r.config;
         this.provider = r.config.provider;
         this.model = r.config.model;
         this.baseUrl = r.config.baseUrl;
+        this.configLoaded = true;
+        this.runPendingSummary();
       },
-      error: (e) => this.fail(e),
+      error: (e) => {
+        this.configLoaded = true;
+        this.fail(e);
+        this.rejectPendingSummary('No se pudo cargar la configuración del proveedor.');
+      },
     });
     this.http.get<{ token: string; space: string }>('/api/overview').subscribe({
       next: (r) => {
         this.token = r.token || '';
         this.currentDirectory = `spaces/${r.space || 'default'}`;
+        this.tokenLoaded = true;
+        this.runPendingSummary();
         this.loadDirectory();
       },
-      error: (e) => this.fail(e),
+      error: (e) => {
+        this.tokenLoaded = true;
+        this.fail(e);
+        this.rejectPendingSummary('No se pudo cargar la autorización del asistente.');
+      },
     });
   }
   inputValue(event: Event): string {
@@ -273,35 +345,81 @@ export class AiViewComponent {
     event.preventDefault();
     const message = text.trim();
     if (!message || this.busy) return;
+    if (!this.token || !this.provider || !this.model) {
+      this.error = 'IA no configurada. Configura el proveedor y la autorización del asistente.';
+      return;
+    }
+    const action = this.blockIntent;
     this.error = '';
     this.busy = true;
+    this.aiActions.active.set(true);
+    this.retryMessage = message;
+    const requestId = ++this.activeRequestId;
+    const controller = new AbortController();
+    this.abortController = controller;
     this.history.push({ role: 'user', content: message });
     const answer: Turn = { role: 'assistant', content: '' };
     this.history.push(answer);
+    const deltas = new FrameDeltaBuffer((text) => {
+      if (requestId === this.activeRequestId) {
+        answer.content += text;
+        this.changeDetector.markForCheck();
+      }
+    });
+    this.cancelRequest = () => {
+      deltas.flush();
+      ++this.activeRequestId;
+      controller.abort();
+      this.error = 'Solicitud cancelada; la respuesta parcial está incompleta.';
+      if (answer.content) answer.content += '\n\n[Respuesta incompleta]';
+      if (action) this.aiActions.update(action.id, 'error');
+      this.busy = false;
+      this.aiActions.active.set(false);
+      this.abortController = null;
+      this.cancelRequest = null;
+      this.changeDetector.markForCheck();
+    };
     try {
       const response = await fetch('/api/ai/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-viewer-token': this.token },
+        signal: controller.signal,
         body: JSON.stringify({
-          prompt: message,
-          paths: this.paths,
+          prompt:
+            action?.kind === 'ask' && !action.quickPrompt
+              ? `Responde la pregunta "${message}" usando únicamente este bloque de Markdown como contexto:\n\n${action.blockText}`
+              : message,
+          paths: action ? [] : this.paths,
           provider: this.provider,
           model: this.model,
           baseUrl: this.baseUrl,
-          history: this.history.slice(0, -2),
+          history: action ? [] : this.history.slice(0, -2),
         }),
       });
+      if (requestId !== this.activeRequestId) {
+        await response.body?.cancel();
+        return;
+      }
       if (!response.ok) {
         const body = await response.json();
-        throw new Error(body.error || 'No se pudo iniciar el análisis.');
+        throw new Error(body.detail || body.error || 'No se pudo iniciar el análisis.');
       }
       const reader = response.body?.getReader();
       if (!reader) throw new Error('El servidor no devolvió el stream de respuesta.');
       const decoder = new TextDecoder();
       let buffer = '';
+      let terminal = false;
+      let started = false;
       while (true) {
         const { value, done } = await reader.read();
-        if (done) break;
+        if (requestId !== this.activeRequestId) {
+          await reader.cancel();
+          return;
+        }
+        if (done) {
+          if (!terminal) throw new Error('El stream se cerró sin un evento terminal.');
+          break;
+        }
         buffer += decoder.decode(value, { stream: true });
         const frames = buffer.split('\n\n');
         buffer = frames.pop() || '';
@@ -309,18 +427,90 @@ export class AiViewComponent {
           const line = frame.split('\n').find((part) => part.startsWith('data:'));
           if (!line) continue;
           const data = JSON.parse(line.slice(5).trim());
-          if (data.type === 'delta') answer.content += data.text;
-          else if (data.type === 'error') throw new Error(data.error);
+          if (requestId !== this.activeRequestId) continue;
+          if (terminal) throw new Error('El stream envió eventos después del terminal.');
+          const validated = validateAiStreamEvent(data, started);
+          started = validated.started;
+          if (data.type === 'start' && action) this.aiActions.update(action.id, 'streaming');
+          if (data.type === 'delta') {
+            deltas.enqueue(data.text);
+          } else if (data.type === 'done') {
+            deltas.flush();
+            terminal = true;
+            if (action) this.aiActions.update(action.id, 'done');
+          } else if (data.type === 'aborted') {
+            deltas.flush();
+            terminal = true;
+            throw new Error('La solicitud fue cancelada antes de completarse.');
+          } else if (data.type === 'error') {
+            deltas.flush();
+            terminal = true;
+            throw new Error(data.error);
+          }
+        }
+        if (terminal) {
+          await reader.cancel();
+          break;
         }
       }
     } catch (e) {
-      this.history.pop();
-      this.history.pop();
-      this.history.push({ role: 'user', content: message });
-      this.fail(e);
+      if (requestId === this.activeRequestId) {
+        deltas.flush();
+        const aborted = controller.signal.aborted;
+        controller.abort();
+        if (aborted) this.error = 'Solicitud cancelada; la respuesta parcial está incompleta.';
+        else this.fail(e);
+        if (answer.content) answer.content += '\n\n[Respuesta incompleta]';
+        if (action) this.aiActions.update(action.id, 'error');
+      }
     } finally {
-      this.busy = false;
+      if (requestId === this.activeRequestId) {
+        this.busy = false;
+        this.abortController = null;
+        this.cancelRequest = null;
+        this.aiActions.active.set(false);
+        if (!this.error) {
+          if (this.blockIntent?.id === action?.id) this.blockIntent = null;
+          this.retryMessage = '';
+          this.draft = '';
+        }
+        this.changeDetector.markForCheck();
+      }
     }
+  }
+  cancel(): void {
+    this.cancelRequest?.();
+  }
+  retry(): void {
+    if (this.busy || !this.retryMessage) return;
+    const message = this.retryMessage;
+    const action = this.blockIntent;
+    if (action) {
+      this.aiActions.clear(action);
+      if (!this.aiActions.request(action, this.aiActions.trigger)) return;
+      this.blockIntent = this.aiActions.pendingIntent();
+      this.consumedId = this.blockIntent!.id;
+    }
+    void this.send(new Event('submit'), message);
+  }
+  private runPendingSummary(): void {
+    if (!this.pendingSummary || !this.configLoaded || !this.tokenLoaded || this.busy) return;
+    if (
+      !summaryCanRun(this.pendingSummary, this.configLoaded, this.tokenLoaded, this.token, this.provider, this.model)
+    ) {
+      this.rejectPendingSummary('IA no configurada. Configura un proveedor de IA y su autorización antes de resumir.');
+      return;
+    }
+    const intent = this.pendingSummary;
+    this.pendingSummary = null;
+    void this.send(new Event('submit'), this.summaryInstruction + intent.blockText);
+  }
+  private rejectPendingSummary(message: string): void {
+    if (!this.pendingSummary) return;
+    this.error = message;
+    this.aiActions.update(this.pendingSummary.id, 'error');
+    this.retryMessage = this.summaryInstruction + this.pendingSummary.blockText;
+    this.pendingSummary = null;
   }
   private fail(error: unknown): void {
     const e = error as { error?: { error?: string }; message?: string };

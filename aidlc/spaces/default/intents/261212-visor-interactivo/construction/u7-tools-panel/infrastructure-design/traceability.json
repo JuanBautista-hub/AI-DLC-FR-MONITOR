@@ -1,0 +1,68 @@
+{
+  "stage": "infrastructure-design",
+  "unit": "u7-tools-panel",
+  "upstream_ids": [
+    "NFR1.1",
+    "NFR1.2",
+    "NFR1.3",
+    "NFR2.1",
+    "NFR2.2",
+    "NFR2.3",
+    "NFR2.4",
+    "NFR3.1",
+    "NFR3.2",
+    "NFR6.1"
+  ],
+  "coverage": [
+    {
+      "id": "NFR1.1",
+      "status": "N/A",
+      "target": "UI local; navegación verificada por prueba, sin recurso de infraestructura"
+    },
+    {
+      "id": "NFR1.2",
+      "status": "N/A",
+      "target": "Carga bajo demanda en clientes existentes; no requiere servicio nuevo"
+    },
+    {
+      "id": "NFR1.3",
+      "status": "N/A",
+      "target": "Sin umbral nuevo ni recurso de infraestructura; baseline de U4"
+    },
+    {
+      "id": "NFR2.1",
+      "status": "N/A",
+      "target": "Escape/render seguro en la UI existente; no requiere recurso"
+    },
+    {
+      "id": "NFR2.2",
+      "status": "N/A",
+      "target": "Se preserva la validación del backend existente; sin cambio infra"
+    },
+    {
+      "id": "NFR2.3",
+      "status": "N/A",
+      "target": "Mecanismo de origen/token existente; no se añade gestión de secretos"
+    },
+    {
+      "id": "NFR2.4",
+      "status": "N/A",
+      "target": "Errores tratados en UI/servidor existente; sin infraestructura nueva"
+    },
+    {
+      "id": "NFR3.1",
+      "status": "N/A",
+      "target": "Accesibilidad implementada y probada en UI; no requiere infraestructura"
+    },
+    {
+      "id": "NFR3.2",
+      "status": "N/A",
+      "target": "Semántica y contraste de UI; no requiere infraestructura"
+    },
+    {
+      "id": "NFR6.1",
+      "status": "N/A",
+      "target": "Estados de UI locales; no se instala colector ni alertas"
+    }
+  ]
+}

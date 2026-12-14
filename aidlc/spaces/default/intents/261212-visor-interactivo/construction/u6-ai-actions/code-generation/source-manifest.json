@@ -1,0 +1,21 @@
+{
+  "stage": "code-generation",
+  "unit": "u6-ai-actions",
+  "version": 1,
+  "writes": [
+    { "path": "src/app/ai/ai-actions.service.ts" },
+    { "path": "src/app/ai/ai-actions.service.spec.ts" },
+    { "path": "src/app/ai/ai-action.models.ts" },
+    { "path": "src/app/ai/ai-actions-route.spec.ts" },
+    { "path": "src/app/ai/ai-view/ai-view.component.spec.ts" },
+    { "path": "features/ai-actions.feature" },
+    { "path": "features/steps/ai-actions.steps.ts" },
+    { "path": "src/app/ai/ai-view/ai-view.component.ts" },
+    { "path": "src/app/app-shell/app-shell.component.ts" },
+    { "path": "src/app/app-shell/app-shell.component.spec.ts" },
+    { "path": "src/app/workspace/workspace-view/workspace-view.component.ts" },
+    { "path": "server/services/ai.ts" },
+    { "path": "server/tests/ai-privacy.test.js" },
+    { "path": "scripts/karma.ai-actions.conf.cjs" }
+  ]
+}

@@ -1,0 +1,30 @@
+## Review
+
+**Verdict:** NOT-READY
+**Reviewer:** aidlc-architecture-reviewer-agent
+**Date:** 2026-12-14T21:49:36Z
+**Iteration:** 1
+**Verdict Dictated:** no
+
+### Findings
+
+| ID | Severity | Location | Finding | Required action | Status |
+|---|---|---|---|---|---|
+| R-01 | Major | `aidlc/spaces/default/intents/261212-visor-interactivo/construction/u1-workspace-skeleton/code-generation/code-generation-plan.md` > Steps 6–7 and `functional-design/functional-spec.md` > WF5 | The approved outcome is narrower than U1's upstream contract: the plan describes Previa/Raw and a “walking skeleton”, but does not implement or plan the required non-Markdown parity (JSON/TSV/CSV/images/sandboxed HTML, zoom, fullscreen and bookmark) or migration of Pipeline/Aprobaciones/`/document` off `DocumentViewer` (functional spec lines 50–58; unit-of-work lines 21–22). The summary explicitly says the legacy component/use was not altered (code-summary lines 30–35). A passing build does not satisfy this acceptance scope. | Add the parity and migration work and its tests to the approved plan, or record an explicitly approved scope change and update traceability so these promised behaviors are not represented as completed by U1. | New |
+| R-02 | Major | `aidlc/spaces/default/intents/261212-visor-interactivo/construction/u1-workspace-skeleton/code-generation/code-generation-plan.md` > Steps 3–4, 7 and `functional-design/functional-spec.md` > WF2–WF4, Refresco (SSE) | The design requires parsing a shared Markdown AST for both rendering and outline (performance-design lines 9–11), lazy preview and preserved mode on refresh, SSE-triggered reload and partial state on refresh failure (functional-spec lines 67–74). The plan instead specifies a separate line-regex heading parser and does not plan SSE refresh/partial behavior (plan lines 30–35); the code summary describes load/preview/raw/error, not that refresh behavior (lines 13–16). Thus the performance and refresh contracts cannot be inferred as implemented. | Align the plan with the upstream AST and refresh/state requirements, implement them, and add tests that demonstrate shared parsing, retained mode, cancellation/race handling, and partial state on failed SSE refresh. | New |
+| R-03 | Major | `aidlc/spaces/default/intents/261212-visor-interactivo/construction/u1-workspace-skeleton/code-generation/traceability.json` > NFR2.1–NFR2.6, NFR3.1, NFR6.1–NFR6.2 | These NFRs are marked `OK` against implementation paths, while this attempt's `source-manifest.json` says `writes: []` and the code summary says no application or test files were modified. The handoff therefore does not establish that this execution verified security boundaries (including no `bypassSecurityTrustHtml`, safe links/URI handling), keyboard/focus/contrast/landmarks, or the required error/observability behavior. The summary's general statement that Angular sanitizes `[innerHTML]` is not evidence for all those properties. | Do not mark NFRs `OK` solely from path existence or prior implementation. Provide verification tied to the implementation and NFR acceptance checks, or mark unsupported coverage as a justified deferred/gap status; ensure accessibility and sanitization behavior have explicit tests. | New |
+| R-04 | Minor | `aidlc/spaces/default/intents/261212-visor-interactivo/construction/u1-workspace-skeleton/code-generation/code-generation-plan.md` > Steps 3–4 and `nfr-design/performance-design.md` > Optimizaciones | The implementation deviation is disclosed in the summary, but it departs from more than cache-key shape: performance design calls for reuse of one token tree, one-entry per-artifact eviction, lazy preview, and one-time DOMPurify sanitization (lines 17–20), while the summary says cache is full-text/eight-entry, and the plan claims separate heading parsing. No measurement evidence for the load/render target or ~500-line scenario is reported. | Document which upstream performance properties the alternate renderer actually preserves, and add the planned representative measurement/verification or state the unresolved target explicitly. | New |
+| R-05 | Minor | `aidlc/spaces/default/intents/261212-visor-interactivo/construction/u1-workspace-skeleton/code-generation/source-manifest.json` > `writes` | An empty manifest is consistent with the explicit claim that no source files were changed, so it is not inherently an error. However, this means this attempt has no claimed source paths for the reviewer to inspect; the summary's claims about pre-existing code and test results cannot establish that this attempt delivered the approved plan. | Keep the empty list only if the engine's attempt baseline confirms no source changes; otherwise list every changed application-source path. Treat unchanged pre-existing implementation separately from work delivered by this attempt in the summary and traceability. | New |
+
+### Validation Tool Results
+
+| Tool | Result | Interpretation |
+|---|---|---|
+| `aidlc engine review-brief context --stage code-generation --unit u1-workspace-skeleton` | `_No review findings were recorded._` | Confirms there are no prior findings to report. |
+| `ng test --watch=false --include='src/app/workspace/**/*.spec.ts'` | PASS: 119 tests | Unit suite passes; this does not prove the omitted functional scope or the 80% full-project coverage floor. |
+| `ng test --watch=false --include='src/app/document/models/document-view.models.spec.ts'` | PASS: 19 tests | Renderer-model suite passes; this does not establish all security or accessibility requirements. |
+| `npm run build:app` | PASS; warnings for CommonJS `@xterm/addon-fit` and `@xterm/xterm` | App builds; warnings are reported as pre-existing in the summary and do not resolve the design gaps. |
+
+### Summary
+
+Las verificaciones ejecutadas pasan, pero U1 no acredita varios comportamientos explícitos del contrato funcional y de rendimiento y su trazabilidad declara NFR completos sin evidencia proporcional. Además, el manifiesto vacío confirma que este intento no reclama cambios de código; hace falta alinear el alcance y la evidencia antes de considerar terminado el plan aprobado.

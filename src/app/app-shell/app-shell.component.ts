@@ -1,8 +1,9 @@
-import { Component, ElementRef, Injector, OnInit, afterNextRender, inject, viewChild } from '@angular/core';
+import { Component, ElementRef, Injector, OnInit, afterNextRender, effect, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AiViewComponent } from '../ai/ai-view/ai-view.component';
 import { ApprovalsStateService } from '../approvals/services/approvals-state.service';
+import { AiActionsService } from '../ai/ai-actions.service';
 
 interface ShellTab {
   readonly key: string;
@@ -78,6 +79,9 @@ interface ShellTab {
     <main class="flex-1 min-h-0">
       <router-outlet />
     </main>
+    @if (aiActions.notice()) {
+      <p role="alert" data-testid="ai-action-notice">{{ aiActions.notice() }}</p>
+    }
 
     <section
       #panel
@@ -92,7 +96,7 @@ interface ShellTab {
     >
       <div class="assistant-bar">
         <div class="assistant-heading">
-          <h2 id="assistant-title"><i class="fa-solid fa-robot" aria-hidden="true"></i> Asistente IA</h2>
+          <h2 id="assistant-title" tabindex="-1"><i class="fa-solid fa-robot" aria-hidden="true"></i> Asistente IA</h2>
           <p>Conversa o selecciona documentos para añadir contexto.</p>
         </div>
         <div class="assistant-controls" role="group" aria-label="Controles del asistente">
@@ -185,13 +189,34 @@ interface ShellTab {
 })
 export class AppShellComponent implements OnInit {
   protected readonly approvals = inject(ApprovalsStateService);
+  protected readonly aiActions = inject(AiActionsService);
   private readonly injector = inject(Injector);
   private readonly launcher = viewChild<ElementRef<HTMLButtonElement>>('launcher');
-  private lastAssistantTrigger?: HTMLButtonElement;
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+  private lastAssistantTrigger?: HTMLElement;
+  private openedActionId = '';
   protected assistantOpen = false;
   protected assistantExpanded = false;
 
   constructor() {
+    effect(() => {
+      const action = this.aiActions.pendingIntent();
+      if (!action || action.id === this.openedActionId) return;
+      this.openedActionId = action.id;
+      this.lastAssistantTrigger = this.aiActions.trigger ?? undefined;
+      this.assistantOpen = true;
+      afterNextRender(
+        () => {
+          const panel = this.panel()?.nativeElement;
+          if (this.assistantOpen) {
+            (
+              panel?.querySelector<HTMLElement>(action.kind === 'ask' ? 'textarea' : '#assistant-title') ?? panel
+            )?.focus();
+          }
+        },
+        { injector: this.injector },
+      );
+    });
     inject(ActivatedRoute)
       .queryParamMap.pipe(takeUntilDestroyed())
       .subscribe((params) => {
@@ -220,7 +245,7 @@ export class AppShellComponent implements OnInit {
 
   protected minimizeAssistant(): void {
     this.assistantOpen = false;
-    (this.lastAssistantTrigger ?? this.launcher()?.nativeElement)?.focus();
+    (this.lastAssistantTrigger?.isConnected ? this.lastAssistantTrigger : this.launcher()?.nativeElement)?.focus();
   }
 
   protected closeAssistant(): void {

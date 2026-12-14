@@ -1,0 +1,44 @@
+{
+  "stage": "infrastructure-design",
+  "unit": "u6-ai-actions",
+  "upstream_ids": [
+    "NFR1.1",
+    "NFR2.1",
+    "NFR3.1",
+    "NFR6.1",
+    "NFR4.1",
+    "NFR5.1"
+  ],
+  "coverage": [
+    {
+      "id": "NFR1.1",
+      "status": "OK",
+      "target": "monitoring-design.md — SLI de interacción durante stream y agrupación visual de deltas por frame"
+    },
+    {
+      "id": "NFR2.1",
+      "status": "OK",
+      "target": "infrastructure-specification.md — C4 existente, instantánea solo en memoria y exclusión de contenido sensible de logs"
+    },
+    {
+      "id": "NFR3.1",
+      "status": "N/A",
+      "target": "La gestión de foco, anuncios accesibles y contraste son comportamiento de interfaz; no requieren infraestructura adicional y se verifican en las pruebas de Angular."
+    },
+    {
+      "id": "NFR6.1",
+      "status": "OK",
+      "target": "infrastructure-specification.md — transporte SSE C4 existente, cancelación y aislamiento por identificador; cicd-pipeline.md — pruebas de fallos, cancelación y eventos tardíos"
+    },
+    {
+      "id": "NFR4.1",
+      "status": "OK",
+      "target": "cicd-pipeline.md — pruebas BDD/unitarias y gate global de cobertura Angular/servidor propiedad de U8"
+    },
+    {
+      "id": "NFR5.1",
+      "status": "OK",
+      "target": "infrastructure-specification.md — aplicación monolítica local existente y prueba visual a 1024 px"
+    }
+  ]
+}
