@@ -1,0 +1,86 @@
+{
+  "stage": "code-generation",
+  "unit": "u5-block-actions",
+  "upstream_ids": [
+    "AC2.3.1",
+    "AC2.3.2",
+    "AC3.1.1",
+    "AC3.3.1",
+    "AC3.3.2",
+    "AC3.4.1",
+    "AC4.4.1",
+    "NFR1.1",
+    "NFR2.1",
+    "NFR3.1",
+    "NFR4.1",
+    "NFR5.1",
+    "NFR6.1"
+  ],
+  "coverage": [
+    {
+      "id": "AC2.3.1",
+      "status": "OK",
+      "target": "src/app/workspace/content-view/content-view.component.spec.ts"
+    },
+    {
+      "id": "AC2.3.2",
+      "status": "OK",
+      "target": "src/app/workspace/block-actions/block-actions.component.spec.ts"
+    },
+    {
+      "id": "AC3.1.1",
+      "status": "OK",
+      "target": "src/app/workspace/block-actions/block-actions.component.ts"
+    },
+    {
+      "id": "AC3.3.1",
+      "status": "OK",
+      "target": "src/app/workspace/models/block-actions.models.ts"
+    },
+    {
+      "id": "AC3.3.2",
+      "status": "OK",
+      "target": "src/app/workspace/block-actions/block-actions.component.spec.ts"
+    },
+    {
+      "id": "AC3.4.1",
+      "status": "OK",
+      "target": "src/app/workspace/editor-panel/editor-panel.component.spec.ts"
+    },
+    {
+      "id": "AC4.4.1",
+      "status": "N/A",
+      "target": "u7-tools-panel"
+    },
+    {
+      "id": "NFR1.1",
+      "status": "OK",
+      "target": "src/app/workspace/content-view/content-view.component.spec.ts"
+    },
+    {
+      "id": "NFR2.1",
+      "status": "OK",
+      "target": "src/app/workspace/content-view/content-view.component.spec.ts"
+    },
+    {
+      "id": "NFR3.1",
+      "status": "OK",
+      "target": "src/app/workspace/content-view/content-view.component.spec.ts"
+    },
+    {
+      "id": "NFR4.1",
+      "status": "OK",
+      "target": "src/app/workspace/editor-panel/editor-panel.component.spec.ts"
+    },
+    {
+      "id": "NFR5.1",
+      "status": "OK",
+      "target": "src/app/workspace/content-view/content-view.component.spec.ts"
+    },
+    {
+      "id": "NFR6.1",
+      "status": "OK",
+      "target": "src/app/workspace/editor-panel/editor-panel.component.spec.ts"
+    }
+  ]
+}

@@ -140,29 +140,6 @@ export class ViewerDataService {
       catchError((error: unknown) => throwError(() => toProblemError(error))),
     );
   }
-
-  private readonly drafts = new Map<string, { content: string; baseMtime: number; error?: string }>();
-
-  /** Borrador sin guardar de un documento; sobrevive al cierre del visor. */
-  getDraft(path: string): { content: string; baseMtime: number; error?: string } | null {
-    return this.drafts.get(path) ?? null;
-  }
-
-  /** Conserva el borrador del documento mientras la persona edita. */
-  setDraft(path: string, content: string, baseMtime: number): void {
-    this.drafts.set(path, { content, baseMtime });
-  }
-
-  /** Registra el último fallo de guardado para avisar al reabrir el documento. */
-  setDraftError(path: string, error: string): void {
-    const draft = this.drafts.get(path);
-    if (draft) this.drafts.set(path, { ...draft, error });
-  }
-
-  /** Descarta el borrador: guardado correcto o cancelación explícita. */
-  clearDraft(path: string): void {
-    this.drafts.delete(path);
-  }
 }
 
 /** Error tipado de la API: envuelve el problema RFC 9457 normalizado. */

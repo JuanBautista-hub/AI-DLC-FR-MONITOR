@@ -1,0 +1,1 @@
+npm run test:server:coverage && npm test && npm run test:bdd

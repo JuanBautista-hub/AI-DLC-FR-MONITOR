@@ -1,18 +1,11 @@
-import {
-  calculatePipelineMetrics,
-  type PipelineTimingEvent,
-} from './pipeline-timing.models';
+import { calculatePipelineMetrics, type PipelineTimingEvent } from './pipeline-timing.models';
 
 const stages = [
   { phase: 'construction', name: 'code-generation' },
   { phase: 'construction', name: 'build-and-test' },
 ];
 
-function event(
-  time: string,
-  name: string,
-  fields: Record<string, string> = {},
-): PipelineTimingEvent {
+function event(time: string, name: string, fields: Record<string, string> = {}): PipelineTimingEvent {
   return { time, event: name, fields };
 }
 
@@ -34,9 +27,7 @@ describe('pipeline-timing.models', () => {
     expect(result.stages['construction:code-generation']).toEqual(
       jasmine.objectContaining({ status: 'complete', elapsedMs: 120_000 }),
     );
-    expect(result.workflow).toEqual(
-      jasmine.objectContaining({ status: 'complete', elapsedMs: 360_000 }),
-    );
+    expect(result.workflow).toEqual(jasmine.objectContaining({ status: 'complete', elapsedMs: 360_000 }));
   });
 
   it('usa el reloj local de referencia para la etapa abierta y el workflow abierto', () => {
@@ -54,9 +45,7 @@ describe('pipeline-timing.models', () => {
     expect(result.stages['construction:code-generation']).toEqual(
       jasmine.objectContaining({ status: 'running', elapsedMs: 180_000 }),
     );
-    expect(result.workflow).toEqual(
-      jasmine.objectContaining({ status: 'running', elapsedMs: 300_000 }),
-    );
+    expect(result.workflow).toEqual(jasmine.objectContaining({ status: 'running', elapsedMs: 300_000 }));
   });
 
   it('deja sin disponibilidad ejecuciones repetidas que no puede correlacionar', () => {

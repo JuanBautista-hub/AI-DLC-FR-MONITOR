@@ -3,12 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { ToastLevel, ToastMessage } from './toast.models';
 import { ToastComponent } from './toast.component';
 
-function toast(
-  id: string,
-  level: ToastLevel,
-  message: string,
-  count = 1,
-): ToastMessage {
+function toast(id: string, level: ToastLevel, message: string, count = 1): ToastMessage {
   return { id, level, message, count };
 }
 

@@ -1,17 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import {
-  adaptStageFiles,
-  type StageArtifact,
-  type ViewStatus,
-} from '../../intents/models/intent-view.models';
+import { adaptStageFiles, type StageArtifact, type ViewStatus } from '../../intents/models/intent-view.models';
 import { StageArtifactsComponent } from './stage-artifacts.component';
 
-function artifact(
-  name: string,
-  path: string,
-  overrides: Partial<StageArtifact> = {},
-): StageArtifact {
+function artifact(name: string, path: string, overrides: Partial<StageArtifact> = {}): StageArtifact {
   const [base] = adaptStageFiles({
     files: [{ unit: 'u2-pipeline-document', name, path, size: 2048, mtimeMs: 0 }],
   });

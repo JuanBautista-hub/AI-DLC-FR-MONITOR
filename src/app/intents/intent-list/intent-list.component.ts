@@ -14,16 +14,18 @@ import { ViewerStateService } from '../services/viewer-state.service';
   template: `
     <section class="h-full flex flex-col min-h-0 bg-panel" data-testid="intent-list">
       <div class="p-3 border-b border-border">
-        <label class="sr-only" for="intent-search">Buscar intents</label>
-        <input
-          id="intent-search"
-          data-testid="intents-search"
-          type="search"
-          placeholder="Buscar intents…"
-          class="w-full rounded-lg border border-border bg-panel px-3 py-1.5 text-[13px] text-ink placeholder:text-dim focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-          [value]="query()"
-          (input)="onSearch($event)"
-        />
+        <div class="intent-search">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <label class="sr-only" for="intent-search">Buscar intents</label>
+          <input
+            id="intent-search"
+            data-testid="intents-search"
+            type="search"
+            placeholder="Buscar intents…"
+            [value]="query()"
+            (input)="onSearch($event)"
+          />
+        </div>
       </div>
 
       @switch (state.status()) {
@@ -59,34 +61,46 @@ import { ViewerStateService } from '../services/viewer-state.service';
             </div>
           }
 
-          <ul class="flex-1 min-h-0 overflow-auto p-2 space-y-1">
+          <ul class="flex-1 min-h-0 overflow-auto p-2 space-y-1.5">
             @for (intent of filtered(); track intent.id) {
               <li>
                 <button
                   type="button"
                   data-testid="intent-item"
-                  class="w-full text-left rounded-lg border border-transparent px-3 py-2 hover:bg-panel-2 transition-colors"
+                  class="intent-card"
+                  [class.intent-card-selected]="state.selectedId() === intent.id"
                   [class.opacity-50]="!intent.available"
                   [attr.aria-current]="state.selectedId() === intent.id ? 'true' : null"
                   (click)="state.select(intent.id)"
                 >
                   <div class="flex items-center gap-2">
-                    <span class="font-semibold text-[13px] text-ink truncate">{{ intent.title }}</span>
+                    <span class="font-semibold text-[13px] text-ink truncate flex-1">{{ intent.title }}</span>
                     @if (intent.active) {
-                      <span class="tag active">activo</span>
+                      <span class="tag active">Activo</span>
                     }
                     @if (!intent.available) {
                       <span data-testid="intent-unavailable" class="tag text-red border-red">No disponible</span>
                     }
                   </div>
-                  <div class="text-[11px] text-dim mono truncate">{{ intent.id }}</div>
-                  @if (intent.current) {
-                    <div class="text-[12px] text-yellow">▶ {{ intent.current }}</div>
-                  }
-                  <div class="mt-1 h-1.5 rounded bg-panel-2 overflow-hidden">
-                    <div class="h-full bg-brand" [style.width.%]="intent.progress.percent"></div>
+                  <div class="intent-id mono truncate">
+                    <i class="fa-solid fa-folder-tree" aria-hidden="true"></i>
+                    <span class="truncate">{{ intent.id }}</span>
                   </div>
-                  <div class="text-[11px] text-dim">{{ intent.progress.percent }}%</div>
+                  @if (intent.current) {
+                    <div class="intent-current">
+                      <i class="fa-solid fa-bolt" aria-hidden="true"></i>
+                      <span class="mono truncate">{{ intent.current }}</span>
+                    </div>
+                  }
+                  <div class="mt-2 flex items-center gap-2">
+                    <div class="h-1 flex-1 rounded-full bg-panel-2 overflow-hidden">
+                      <div
+                        class="h-full rounded-full bg-brand transition-[width] duration-300"
+                        [style.width.%]="intent.progress.percent"
+                      ></div>
+                    </div>
+                    <span class="text-[10px] font-medium text-dim tabular-nums">{{ intent.progress.percent }}%</span>
+                  </div>
                 </button>
               </li>
             } @empty {
@@ -97,6 +111,99 @@ import { ViewerStateService } from '../services/viewer-state.service';
       }
     </section>
   `,
+  styles: [
+    `
+      .intent-search {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.4rem 0.65rem;
+        border: 1px solid var(--color-border);
+        border-radius: 0.6rem;
+        background: var(--color-panel-2);
+        color: var(--color-dim);
+        transition:
+          border-color 0.15s ease,
+          box-shadow 0.15s ease;
+      }
+      .intent-search:focus-within {
+        border-color: var(--color-brand);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 18%, transparent);
+      }
+      .intent-search i {
+        font-size: 0.72rem;
+        flex-shrink: 0;
+      }
+      .intent-search input {
+        flex: 1;
+        min-width: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: var(--color-ink);
+        font: inherit;
+        font-size: 0.82rem;
+      }
+      .intent-search input::placeholder {
+        color: var(--color-dim);
+      }
+
+      .intent-card {
+        position: relative;
+        width: 100%;
+        text-align: left;
+        padding: 0.55rem 0.7rem;
+        border: 1px solid transparent;
+        border-radius: 0.65rem;
+        background: transparent;
+        cursor: pointer;
+        transition:
+          background-color 0.15s ease,
+          border-color 0.15s ease,
+          box-shadow 0.15s ease;
+      }
+      .intent-card:hover {
+        background: var(--color-panel-2);
+      }
+      .intent-card-selected {
+        background: var(--color-brand-soft);
+        border-color: color-mix(in srgb, var(--color-brand) 34%, transparent);
+        box-shadow: inset 3px 0 0 var(--color-brand);
+      }
+      .intent-card-selected:hover {
+        background: var(--color-brand-soft);
+      }
+      .intent-id {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        margin-top: 0.15rem;
+        font-size: 0.68rem;
+        color: var(--color-dim);
+      }
+      .intent-id i {
+        font-size: 0.62rem;
+        opacity: 0.7;
+        flex-shrink: 0;
+      }
+      .intent-current {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        max-width: 100%;
+        margin-top: 0.35rem;
+        padding: 0.1rem 0.45rem;
+        border-radius: 999px;
+        background: var(--color-yellow-soft);
+        color: var(--color-yellow);
+        font-size: 0.68rem;
+        font-weight: 500;
+      }
+      .intent-current i {
+        font-size: 0.6rem;
+      }
+    `,
+  ],
 })
 export class IntentListComponent {
   protected readonly state = inject(ViewerStateService);

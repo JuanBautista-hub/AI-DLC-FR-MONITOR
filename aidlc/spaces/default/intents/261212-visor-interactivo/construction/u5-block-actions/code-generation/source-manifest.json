@@ -1,0 +1,18 @@
+{
+  "stage": "code-generation",
+  "unit": "u5-block-actions",
+  "version": 1,
+  "writes": [
+    { "path": "features/steps/workspace-block-actions.steps.ts" },
+    { "path": "features/workspace-block-actions.feature" },
+    { "path": "src/app/workspace/block-actions/block-actions.component.spec.ts" },
+    { "path": "src/app/workspace/block-actions/block-actions.component.ts" },
+    { "path": "src/app/workspace/content-view/content-view.component.spec.ts" },
+    { "path": "src/app/workspace/content-view/content-view.component.ts" },
+    { "path": "src/app/workspace/editor-panel/editor-panel.component.spec.ts" },
+    { "path": "src/app/workspace/editor-panel/editor-panel.component.ts" },
+    { "path": "src/app/workspace/models/block-actions.models.ts" },
+    { "path": "src/app/workspace/models/editor-context.models.ts" },
+    { "path": "src/app/workspace/workspace-view/workspace-view.component.ts" }
+  ]
+}

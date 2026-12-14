@@ -44,7 +44,15 @@
     "slug": "server-typescript",
     "dirName": "261212-server-typescript",
     "scope": "refactor",
-    "status": "in-flight",
+    "status": "complete",
     "request": "1fdee1d0"
+  },
+  {
+    "uuid": "01a268d6-569a-703a-99b2-b41377b4f783",
+    "slug": "visor-interactivo",
+    "dirName": "261212-visor-interactivo",
+    "scope": "feature",
+    "status": "in-flight",
+    "request": "f0b4f42a"
   }
 ]

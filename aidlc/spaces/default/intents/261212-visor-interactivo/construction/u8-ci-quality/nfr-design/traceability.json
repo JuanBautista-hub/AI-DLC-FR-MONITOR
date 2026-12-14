@@ -1,0 +1,8 @@
+{
+  "stage": "nfr-design",
+  "unit": "u8-ci-quality",
+  "upstream_ids": ["NFR4"],
+  "coverage": [
+    { "id": "NFR4", "status": "OK", "target": "security-design.md" }
+  ]
+}

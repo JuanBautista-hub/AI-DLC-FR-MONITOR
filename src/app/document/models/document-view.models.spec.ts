@@ -17,8 +17,33 @@ describe('document-view.models', () => {
   describe('renderMarkdown', () => {
     it('renderiza encabezados y párrafos', () => {
       const html = renderMarkdown('# Título\n\nTexto plano');
-      expect(html).toContain('<h1>Título</h1>');
+      expect(html).toContain('<h1 id="titulo">Título</h1>');
       expect(html).toContain('<p>Texto plano</p>');
+    });
+
+    it('genera ids estables para encabezados y deduplica repetidos', () => {
+      const html = renderMarkdown('## Hola Mundo\n\n## Hola Mundo');
+      expect(html).toContain('<h2 id="hola-mundo">Hola Mundo</h2>');
+      expect(html).toContain('<h2 id="hola-mundo-1">Hola Mundo</h2>');
+    });
+
+    it('no genera id para un documento sin encabezados', () => {
+      const html = renderMarkdown('solo texto');
+      expect(html).not.toContain('<h1');
+      expect(html).toContain('<p>solo texto</p>');
+    });
+
+    it('ignora encabezados dentro de bloques de código', () => {
+      const html = renderMarkdown('```\n# no es encabezado\n```');
+      expect(html).not.toContain('<h1');
+      expect(html).toContain('<pre class="code">');
+    });
+
+    it('escapa el título del encabezado', () => {
+      const html = renderMarkdown('# <b>hola</b>');
+      expect(html).toContain('id="b-hola-b"');
+      expect(html).toContain('&lt;b&gt;hola&lt;/b&gt;');
+      expect(html).not.toContain('<b>hola</b>');
     });
 
     it('renderiza énfasis, código en línea y tachado', () => {

@@ -1,0 +1,44 @@
+{
+  "stage": "nfr-design",
+  "unit": "u3-edit-drafts",
+  "upstream_ids": [
+    "NFR2.1",
+    "NFR2.2",
+    "NFR2.3",
+    "NFR2.4",
+    "NFR2.5",
+    "NFR2.6"
+  ],
+  "coverage": [
+    {
+      "id": "NFR2.1",
+      "status": "OK",
+      "target": "EditorPanelComponent se abre solo para Markdown editable; el servidor es la autoridad final (security-design.md, Trust boundaries and controls)."
+    },
+    {
+      "id": "NFR2.2",
+      "status": "OK",
+      "target": "ViewerDataService usa C1 con token same-origin y baseMtime original; no hay endpoint nuevo ni force-save (security-design.md, Trust boundaries and controls)."
+    },
+    {
+      "id": "NFR2.3",
+      "status": "OK",
+      "target": "ArtifactDraftService mantiene drafts únicamente en memoria root-scoped y no los serializa (logical-components.md, Component inventory; security-design.md)."
+    },
+    {
+      "id": "NFR2.4",
+      "status": "OK",
+      "target": "MarkdownRenderService sanitiza el preview del draft y nunca inserta HTML crudo (security-design.md, Trust boundaries and controls)."
+    },
+    {
+      "id": "NFR2.5",
+      "status": "OK",
+      "target": "403/409/fallos de red conservan draft y baseMtime, sin reintentos automáticos ni exposición de internals (security-design.md, Save failure policy)."
+    },
+    {
+      "id": "NFR2.6",
+      "status": "OK",
+      "target": "Los paths y la política de archivos protegidos permanecen bajo la ACL y autorización del backend existente (security-design.md, Trust boundaries and controls)."
+    }
+  ]
+}

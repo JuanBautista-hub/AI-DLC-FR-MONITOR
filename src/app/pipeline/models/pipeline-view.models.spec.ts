@@ -9,12 +9,7 @@ import {
   stageStatusLabel,
 } from './pipeline-view.models';
 
-function stage(
-  name: string,
-  phase: string,
-  status: StageView['status'],
-  active = false,
-): StageView {
+function stage(name: string, phase: string, status: StageView['status'], active = false): StageView {
   return {
     id: `${phase}:${name}`,
     name,

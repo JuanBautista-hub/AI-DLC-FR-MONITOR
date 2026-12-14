@@ -1,0 +1,98 @@
+{
+  "stage": "nfr-design",
+  "unit": "u4-history-diff",
+  "upstream_ids": [
+    "NFR1.1",
+    "NFR2.1",
+    "NFR2.2",
+    "NFR2.3",
+    "NFR2.4",
+    "NFR2.5",
+    "NFR2.6",
+    "NFR3.1",
+    "NFR3.2",
+    "NFR4.1",
+    "NFR5.1",
+    "NFR5.2",
+    "NFR5.3",
+    "NFR6.1",
+    "NFR6.2"
+  ],
+  "coverage": [
+    {
+      "id": "NFR1.1",
+      "status": "OK",
+      "target": "NFR1.1 in performance-design.md bounds visible output at 1,000 lines and reports partial output exactly."
+    },
+    {
+      "id": "NFR2.1",
+      "status": "OK",
+      "target": "security-design.md validates normalized and canonical paths under aidlc/."
+    },
+    {
+      "id": "NFR2.2",
+      "status": "OK",
+      "target": "security-design.md validates full commit hashes against the requested path history."
+    },
+    {
+      "id": "NFR2.3",
+      "status": "OK",
+      "target": "security-design.md invokes Git with argv arrays, no shell, and -- before path."
+    },
+    {
+      "id": "NFR2.4",
+      "status": "OK",
+      "target": "security-design.md distinguishes 404 missing resources from empty history for existing untracked files."
+    },
+    {
+      "id": "NFR2.5",
+      "status": "OK",
+      "target": "security-design.md maps invalid input and Git failures to safe RFC 9457 responses."
+    },
+    {
+      "id": "NFR2.6",
+      "status": "OK",
+      "target": "security-design.md preserves C1 authorization and the protected-file regression."
+    },
+    {
+      "id": "NFR3.1",
+      "status": "OK",
+      "target": "logical-components.md NFR3.1 uses native controls, keyboard focus and contrast requirements."
+    },
+    {
+      "id": "NFR3.2",
+      "status": "OK",
+      "target": "observability-design.md exposes accessible states and textual add/remove labels."
+    },
+    {
+      "id": "NFR4.1",
+      "status": "OK",
+      "target": "logical-components.md NFR4.1 keeps U4 tests under the project-wide coverage and quality gate."
+    },
+    {
+      "id": "NFR5.1",
+      "status": "OK",
+      "target": "logical-components.md NFR5.1 retains Angular 20 and Express 5 in the existing monolith."
+    },
+    {
+      "id": "NFR5.2",
+      "status": "OK",
+      "target": "logical-components.md NFR5.2 keeps the service local at 127.0.0.1:5600."
+    },
+    {
+      "id": "NFR5.3",
+      "status": "OK",
+      "target": "logical-components.md NFR5.3 keeps the Diff layout usable at the desktop minimum."
+    },
+    {
+      "id": "NFR6.1",
+      "status": "OK",
+      "target": "observability-design.md NFR-to-design mapping: accessible status announcements for every state."
+    },
+    {
+      "id": "NFR6.2",
+      "status": "OK",
+      "target": "observability-design.md NFR-to-design mapping: sanitized Git error logging."
+    }
+  ]
+}

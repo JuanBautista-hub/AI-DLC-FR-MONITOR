@@ -1,0 +1,22 @@
+{
+  "stage": "nfr-design",
+  "unit": "u1-workspace-skeleton",
+  "upstream_ids": ["NFR1.1","NFR1.2","NFR1.3","NFR1.4","NFR5.1","NFR2.1","NFR2.2","NFR2.3","NFR2.4","NFR2.5","NFR2.6","NFR3.1","NFR6.1","NFR6.2","NFR6.3"],
+  "coverage": [
+    { "id": "NFR1.1", "status": "OK", "target": "índice construido una vez; salto por id" },
+    { "id": "NFR1.2", "status": "OK", "target": "render en una pasada; Previa lazy" },
+    { "id": "NFR1.3", "status": "OK", "target": "encabezados del mismo árbol de tokens" },
+    { "id": "NFR1.4", "status": "OK", "target": "respetar maxFile; estado error en 400" },
+    { "id": "NFR5.1", "status": "OK", "target": "desktop-first ≥1024 px" },
+    { "id": "NFR2.1", "status": "OK", "target": "DOMPurify allowlist estricta; sin bypassSecurityTrustHtml" },
+    { "id": "NFR2.2", "status": "OK", "target": "/raw con CSP sandbox; iframe sandbox" },
+    { "id": "NFR2.3", "status": "OK", "target": "path confinado por resolveSafe; UI no sortea" },
+    { "id": "NFR2.4", "status": "OK", "target": "U1 no maneja token de escritura" },
+    { "id": "NFR2.5", "status": "OK", "target": "U1 solo lectura" },
+    { "id": "NFR2.6", "status": "OK", "target": "errores RFC 9457 → error/partial sin trazas" },
+    { "id": "NFR3.1", "status": "OK", "target": "foco visible, aria en pestañas, landmarks" },
+    { "id": "NFR6.1", "status": "OK", "target": "estados empty/loading/preview/raw/partial/error" },
+    { "id": "NFR6.2", "status": "OK", "target": "log de errores en cliente sin datos sensibles" },
+    { "id": "NFR6.3", "status": "OK", "target": "fallo de refresco → partial" }
+  ]
+}

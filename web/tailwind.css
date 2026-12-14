@@ -578,6 +578,48 @@ body {
   .term-file-ai { @apply inline-flex items-center px-2 py-1 text-[11px] text-dim bg-transparent border-0 border-l border-border cursor-pointer;
     font: inherit; }
   .term-file-ai:hover { @apply text-brand bg-brand-soft; }
+
+  /* ---------- Resumen de tiempos del pipeline ---------- */
+  .timing-summary {
+    border: 1px solid var(--color-border);
+    border-radius: 0.85rem;
+    background: color-mix(in srgb, var(--color-panel-2) 55%, var(--color-panel));
+    padding: 0.7rem 0.85rem;
+  }
+  .timing-head { display: flex; align-items: center; gap: 0.65rem; }
+  .timing-icon {
+    display: grid; place-items: center; flex-shrink: 0;
+    width: 2.1rem; height: 2.1rem; border-radius: 0.6rem;
+    background: var(--color-brand-soft); color: var(--color-brand); font-size: 0.85rem;
+  }
+  .timing-copy { display: flex; flex-direction: column; min-width: 0; }
+  .timing-label {
+    font-size: 0.66rem; font-weight: 600; letter-spacing: 0.04em;
+    text-transform: uppercase; color: var(--color-dim);
+  }
+  .timing-value {
+    font-size: 1.05rem; font-weight: 700; line-height: 1.2;
+    color: var(--color-brand); font-variant-numeric: tabular-nums;
+  }
+  .timing-value.muted { font-size: 0.85rem; font-weight: 500; color: var(--color-dim); }
+  .timing-chip {
+    margin-left: auto; align-self: flex-start; white-space: nowrap;
+    border-radius: 999px; padding: 0.1rem 0.5rem; font-size: 0.64rem;
+    color: var(--color-dim); background: var(--color-panel); border: 1px solid var(--color-border);
+  }
+  .timing-note {
+    display: flex; align-items: center; gap: 0.3rem;
+    margin: 0.5rem 0 0; font-size: 0.68rem; color: var(--color-dim);
+  }
+  .timing-note i { font-size: 0.62rem; opacity: 0.85; }
+  .timing-file {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem;
+    margin: 0.4rem 0 0; padding: 0.35rem 0.5rem; border: 1px solid var(--color-border);
+    border-radius: 0.5rem; background: var(--color-panel);
+    font-size: 0.72rem; color: var(--color-ink); word-break: break-all;
+  }
+  .timing-file i { font-size: 0.65rem; color: var(--color-dim); }
+  .timing-file-meta { flex-basis: 100%; font-size: 0.64rem; color: var(--color-dim); }
 }
 
 /* ---------- Markdown / contenido enriquecido ---------- */

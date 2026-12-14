@@ -3,11 +3,7 @@ import { Subscription } from 'rxjs';
 
 import type { ViewStatus } from '../../intents/models/intent-view.models';
 import { ViewerProblemError } from '../../intents/services/viewer-data.service';
-import {
-  approvalHistoryStatus,
-  approvalListStatus,
-  type ApprovalView,
-} from '../models/approval-view.models';
+import { approvalHistoryStatus, approvalListStatus, type ApprovalView } from '../models/approval-view.models';
 import { ApprovalsDataService } from './approvals-data.service';
 
 /** Tamaño de página del historial: las 100 decisiones más recientes (NFR4.2). */

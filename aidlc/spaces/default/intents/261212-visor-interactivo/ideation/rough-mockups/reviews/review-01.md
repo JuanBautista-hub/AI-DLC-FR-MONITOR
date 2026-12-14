@@ -1,0 +1,22 @@
+## Review
+
+**Verdict:** NOT-READY
+**Reviewer:** aidlc-product-lead-agent
+**Date:** 2026-12-12T06:33:29Z
+**Iteration:** 1
+**Verdict Dictated:** no
+
+### Findings
+
+| ID | Severity | Location | Finding | Required action | Status |
+|---|---|---|---|---|---|
+| R-01 | Major | aidlc/spaces/default/intents/261212-visor-interactivo/ideation/rough-mockups/wireframes.md > Pantalla principal — Workspace del visor (toolbar) y Panel derecho — Herramientas AI-DLC | La toolbar incluye `Export` y el panel derecho la sección "Exportar & Sincronizar", pero el alcance aprobado excluye explícitamente la exportación a otros formatos y la compartición externa, y no menciona ninguna sincronización. Un mockup que muestra esos controles los convierte en trabajo real aguas abajo. | Quitar `Exportar` y "Exportar & Sincronizar" del wireframe, o bien indicar en una nota que son acciones de una fase futura fuera de alcance con su justificación. | New |
+| R-02 | Major | aidlc/spaces/default/intents/261212-visor-interactivo/ideation/rough-mockups/wireframes.md > Panel derecho — Herramientas AI-DLC | El panel derecho lista "Generador de Secciones" (Insertar Interpretación, Insertar Trade-off, Insertar Pregunta Abierta) y "Anotaciones & Comentarios". Ninguna de las dos es uno de los cuatro pilares del alcance ni se rastrea a PU1–PU7; son capacidades de autoría y anotación no pedidas. | Eliminar estas dos secciones del panel derecho, o abrir explícitamente su origen y fase (p. ej. nueva proto-Unit en el backlog) antes de mostrarlas. | New |
+| R-03 | Major | aidlc/spaces/default/intents/261212-visor-interactivo/ideation/rough-mockups/wireframes.md > Centro — Pestañas y contenido | El wireframe muestra una quinta acción por bloque, `Probar` (en el ASCII bajo "Interpretations" y en la lista de acciones), mientras que el alcance, PU5 y la respuesta Q7 fijan cuatro acciones —Editar, Preguntar IA, Resumir, Verificar Invariantes— y `user-flow.md` también lista solo esas cuatro. La contradicción entre los dos artefactos deja al equipo sin saber cuál construir. | Quitar `Probar` del wireframe, o definir qué hace, en qué fase entra y por qué se suma a las cuatro acciones confirmadas; alinear la lista con `user-flow.md`. | New |
+| R-04 | Minor | aidlc/spaces/default/intents/261212-visor-interactivo/ideation/rough-mockups/wireframes.md > Pantalla principal — Workspace del visor | El único wireframe dibuja a la vez elementos de las tres fases (pestaña Diff, Historial de Versiones, acciones por bloque, Editar en modo dual), y la sección "Cobertura por fase" los reasigna después a Fase 2/3. Sin marcas de fase dentro del mockup, no queda claro qué se ve en Fase 1. | Anotar en el ASCII qué elementos pertenecen a Fase 2 y Fase 3 (por ejemplo con marcadores F2/F3), o separar el mockup de Fase 1 del estado final. | New |
+| R-05 | Minor | aidlc/spaces/default/intents/261212-visor-interactivo/ideation/rough-mockups/wireframes.md y user-flow.md > Cobertura por fase | Los artefactos no rastrean los elementos de UI a los proto-Units PU1–PU7, aunque `intent-backlog.md` es una fuente obligatoria de la etapa y su tabla de fases es la referencia de entrega. | Añadir en "Cobertura por fase" el PU correspondiente a cada grupo de elementos (por ejemplo esquema y filtros → PU2, Diff → PU4, acciones por bloque → PU5). | New |
+| R-06 | Minor | aidlc/spaces/default/intents/261212-visor-interactivo/ideation/rough-mockups/wireframes.md > Accesibilidad (básica) | La nota de accesibilidad es una sola para la pantalla y cubre h1, landmarks, teclado y contraste, pero no dice nada de los tres estados transitorios (vacío, carga, error), donde el foco y los avisos necesitan una indicación mínima para no perderse. | Añadir una línea sobre foco y anuncio en los estados vacío, carga y error (por ejemplo hacia dónde va el foco tras el error y qué región anuncia el estado). | New |
+
+### Summary
+
+El mockup cumple lo confirmado en las preguntas —tres columnas con toolbar, flujo principal, reutilización del estilo existente, desktop-first de ~1024px, accesibilidad básica, asistente flotante reutilizado— y cubre los cinco estados de pantalla y las tres fases. Lo que impide aprobarlo es la deriva de alcance: el wireframe introduce exportación y sincronización, un generador de secciones con anotaciones, y una quinta acción `Probar`, ninguno de los cuales está en el alcance aprobado ni en los proto-Units; conviene alinearlos antes de que lleguen al diseño.

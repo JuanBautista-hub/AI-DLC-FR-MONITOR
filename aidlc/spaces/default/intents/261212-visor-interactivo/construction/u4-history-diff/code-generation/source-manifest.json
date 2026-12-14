@@ -1,0 +1,24 @@
+{
+  "stage": "code-generation",
+  "unit": "u4-history-diff",
+  "version": 1,
+  "writes": [
+    { "path": "features/history-diff.feature" },
+    { "path": "features/steps/history-diff.steps.ts" },
+    { "path": "package.json" },
+    { "path": "package-lock.json" },
+    { "path": "server/routes/artifact-history-routes.ts" },
+    { "path": "server/routes/routes.ts" },
+    { "path": "server/services/artifact-history.ts" },
+    { "path": "server/tests/artifact-history.test.js" },
+    { "path": "server/tests/files-save.test.js" },
+    { "path": "server/tests/history-fixture.js" },
+    { "path": "src/app/workspace/content-view/content-view.component.spec.ts" },
+    { "path": "src/app/workspace/content-view/content-view.component.ts" },
+    { "path": "src/app/workspace/models/artifact-history.models.ts" },
+    { "path": "src/app/workspace/services/diff-engine.service.spec.ts" },
+    { "path": "src/app/workspace/services/diff-engine.service.ts" },
+    { "path": "src/app/workspace/services/version-history-client.service.spec.ts" },
+    { "path": "src/app/workspace/services/version-history-client.service.ts" }
+  ]
+}

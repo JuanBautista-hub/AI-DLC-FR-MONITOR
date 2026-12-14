@@ -3,6 +3,7 @@ import { Subject, of, throwError } from 'rxjs';
 
 import type { DocumentKind, DocumentView } from '../../intents/models/intent-view.models';
 import { ViewerDataService, ViewerProblemError } from '../../intents/services/viewer-data.service';
+import { ArtifactDraftService } from '../../workspace/services/artifact-draft.service';
 import { DocumentViewerComponent } from './document-viewer.component';
 
 class DataStub {
@@ -10,31 +11,11 @@ class DataStub {
   calls = 0;
   lastPath = '';
   readonly saveDocument = jasmine.createSpy('saveDocument').and.returnValue(of(456));
-  readonly drafts = new Map<string, { content: string; baseMtime: number; error?: string }>();
-  readonly cleared: string[] = [];
 
   getDocument(path: string) {
     this.calls += 1;
     this.lastPath = path;
     return this.document$.asObservable();
-  }
-
-  getDraft(path: string) {
-    return this.drafts.get(path) ?? null;
-  }
-
-  setDraft(path: string, content: string, baseMtime: number): void {
-    this.drafts.set(path, { content, baseMtime });
-  }
-
-  setDraftError(path: string, error: string): void {
-    const draft = this.drafts.get(path);
-    if (draft) this.drafts.set(path, { ...draft, error });
-  }
-
-  clearDraft(path: string): void {
-    this.cleared.push(path);
-    this.drafts.delete(path);
   }
 }
 
@@ -46,6 +27,7 @@ function documentView(content: string, kind: DocumentKind = 'markdown'): Documen
 
 describe('DocumentViewerComponent', () => {
   let data: DataStub;
+  let drafts: ArtifactDraftService;
   let fixture: ComponentFixture<DocumentViewerComponent>;
 
   function find(testId: string): HTMLElement | null {
@@ -60,9 +42,13 @@ describe('DocumentViewerComponent', () => {
 
   beforeEach(async () => {
     data = new DataStub();
+    drafts = new ArtifactDraftService();
     await TestBed.configureTestingModule({
       imports: [DocumentViewerComponent],
-      providers: [{ provide: ViewerDataService, useValue: data }],
+      providers: [
+        { provide: ViewerDataService, useValue: data },
+        { provide: ArtifactDraftService, useValue: drafts },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(DocumentViewerComponent);
   });
@@ -265,7 +251,7 @@ describe('DocumentViewerComponent', () => {
     editor.dispatchEvent(new Event('input'));
     find('document-cancel')?.click();
     fixture.detectChanges();
-    expect(data.cleared).toContain(MARKDOWN_PATH);
+    expect(drafts.getDraft(MARKDOWN_PATH)).toBeNull();
     expect(find('document-draft-notice')).toBeNull();
   });
 
@@ -285,11 +271,11 @@ describe('DocumentViewerComponent', () => {
 
     saving.next(456);
     saving.complete();
-    expect(data.cleared).toContain(MARKDOWN_PATH);
+    expect(drafts.getDraft(MARKDOWN_PATH)).toBeNull();
   });
 
   it('guarda un borrador recuperado con la versión con la que se escribió', () => {
-    data.drafts.set(MARKDOWN_PATH, { content: 'Borrador antiguo', baseMtime: 100 });
+    drafts.setDraft(MARKDOWN_PATH, 'Borrador antiguo', 100);
     render(MARKDOWN_PATH);
     data.document$.next({ ...documentView('Original'), editable: true, mtimeMs: 999 });
     fixture.detectChanges();
@@ -354,7 +340,7 @@ describe('DocumentViewerComponent', () => {
     expect((find('document-cancel') as HTMLButtonElement).disabled).toBeFalse();
   });
 
-  it('rebasa el borrador tras un conflicto para poder volver a guardarlo', () => {
+  it('conserva baseMtime tras un conflicto y no reintenta automáticamente', () => {
     data.saveDocument.and.returnValue(
       throwError(
         () => new ViewerProblemError({ type: 'about:blank', title: 'El archivo cambió en disco', status: 409 }),
@@ -371,14 +357,12 @@ describe('DocumentViewerComponent', () => {
     find('document-save')?.click();
     fixture.detectChanges();
 
-    data.document$.next({ ...documentView('Original'), editable: true, mtimeMs: 999 });
-    fixture.detectChanges();
-    expect(data.drafts.get(MARKDOWN_PATH)?.baseMtime).toBe(999);
+    expect(drafts.getDraft(MARKDOWN_PATH)?.baseMtime).toBe(123);
 
     data.saveDocument.and.returnValue(of(1000));
     find('document-save')?.click();
     fixture.detectChanges();
-    expect(data.saveDocument).toHaveBeenCalledWith(MARKDOWN_PATH, 'Mi cambio', 999);
+    expect(data.saveDocument).toHaveBeenCalledWith(MARKDOWN_PATH, 'Mi cambio', 123);
   });
 
   it('no pierde el texto escrito durante un guardado en curso', () => {
@@ -406,8 +390,8 @@ describe('DocumentViewerComponent', () => {
 
     expect(find('document-editor')).not.toBeNull();
     expect((find('document-editor') as HTMLTextAreaElement).value).toBe('Texto escrito durante el guardado');
-    expect(data.drafts.get(MARKDOWN_PATH)?.content).toBe('Texto escrito durante el guardado');
-    expect(data.drafts.get(MARKDOWN_PATH)?.baseMtime).toBe(456);
+    expect(drafts.getDraft(MARKDOWN_PATH)?.content).toBe('Texto escrito durante el guardado');
+    expect(drafts.getDraft(MARKDOWN_PATH)?.baseMtime).toBe(123);
   });
 
   it('no borra un texto escrito después de reabrir el documento mientras el guardado seguía en curso', () => {
@@ -426,11 +410,11 @@ describe('DocumentViewerComponent', () => {
     fixture.destroy();
 
     // La persona reabre el mismo documento y escribe otra cosa antes de la respuesta.
-    data.drafts.set(MARKDOWN_PATH, { content: 'Texto nuevo tras reabrir', baseMtime: 123 });
+    drafts.setDraft(MARKDOWN_PATH, 'Texto nuevo tras reabrir', 123);
     saving.next(456);
     saving.complete();
 
-    expect(data.drafts.get(MARKDOWN_PATH)?.content).toBe('Texto nuevo tras reabrir');
+    expect(drafts.getDraft(MARKDOWN_PATH)?.content).toBe('Texto nuevo tras reabrir');
   });
 
   it('no sobrescribe un texto escrito tras reabrir el documento cuando el guardado en curso responde 409', () => {
@@ -449,13 +433,13 @@ describe('DocumentViewerComponent', () => {
     fixture.destroy();
 
     // La persona reabre el mismo documento y escribe otra cosa antes de la respuesta.
-    data.drafts.set(MARKDOWN_PATH, { content: 'Texto nuevo tras reabrir', baseMtime: 123 });
+    drafts.setDraft(MARKDOWN_PATH, 'Texto nuevo tras reabrir', 123);
     saving.error(new ViewerProblemError({ type: 'about:blank', title: 'El archivo cambió en disco', status: 409 }));
     // La rama de conflicto relee la versión actual del documento.
     data.document$.next({ ...documentView('Original'), editable: true, mtimeMs: 999 });
 
-    expect(data.drafts.get(MARKDOWN_PATH)?.content).toBe('Texto nuevo tras reabrir');
-    expect(data.drafts.get(MARKDOWN_PATH)?.baseMtime).toBe(123);
+    expect(drafts.getDraft(MARKDOWN_PATH)?.content).toBe('Texto nuevo tras reabrir');
+    expect(drafts.getDraft(MARKDOWN_PATH)?.baseMtime).toBe(123);
   });
 
   it('no permite editar archivos protegidos', () => {

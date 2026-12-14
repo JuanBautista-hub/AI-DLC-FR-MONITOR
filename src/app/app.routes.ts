@@ -19,6 +19,11 @@ export const routes: Routes = [
       import('./document/document-viewer/document-viewer.component').then((module) => module.DocumentViewerComponent),
   },
   {
+    path: 'workspace',
+    loadComponent: () =>
+      import('./workspace/workspace-view/workspace-view.component').then((m) => m.WorkspaceViewComponent),
+  },
+  {
     path: 'activity',
     loadComponent: () =>
       import('./activity/activity-view/activity-view.component').then((module) => module.ActivityViewComponent),

@@ -17,3 +17,36 @@ app-root {
   display: block;
   min-height: 100%;
 }
+
+.workspace-filters {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  color: var(--color-ink);
+}
+
+.workspace-filters button {
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  background: var(--color-panel);
+  color: var(--color-ink);
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+}
+
+.workspace-filters button[aria-pressed='true'] {
+  border-color: var(--color-brand);
+  background: var(--color-brand-soft);
+  color: var(--color-ink);
+}
+
+.workspace-filters :is(button, [role='status']):focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+.preview-block.is-highlighted {
+  border-inline-start: 3px solid var(--color-yellow);
+  background: var(--color-yellow-soft);
+  color: var(--color-ink);
+}

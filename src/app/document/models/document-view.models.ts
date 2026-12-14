@@ -15,6 +15,18 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+/** Convierte un título en un id/ slug estable (minúsculas, sin acentos, guiones). */
+export function slugifyHeading(text: string): string {
+  const base = String(text)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+  return base.length > 0 ? base : 'seccion';
+}
+
 function inline(text: string): string {
   const codes: string[] = [];
   let out = escapeHtml(text).replace(/`([^`]+)`/g, (_, code: string) => {
@@ -58,16 +70,36 @@ function startsBlock(line: string, next?: string): boolean {
   );
 }
 
+export type RenderedMarkdownBlockKind =
+  'code' | 'heading' | 'thematic-break' | 'blockquote' | 'table' | 'list' | 'paragraph';
+
+/** Fragmento de HTML generado por el renderer y su rango de líneas de origen. */
+export interface RenderedMarkdownBlock {
+  html: string;
+  startLine: number;
+  endLine: number;
+  kind: RenderedMarkdownBlockKind;
+}
+
 /**
- * Convierte Markdown a HTML seguro. El HTML bruto del documento se escapa y se
- * muestra como texto; nunca se interpreta como etiquetas ni scripts.
+ * Convierte Markdown a fragmentos HTML seguros y conserva los rangos de líneas
+ * durante el mismo recorrido que genera el HTML. El contenido del documento
+ * nunca aporta los wrappers ni su metadata.
  */
-export function renderMarkdown(text: string): string {
-  const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
-  const out: string[] = [];
+export function renderMarkdownBlocks(text: string): RenderedMarkdownBlock[] {
+  const lines = String(text || '')
+    .replace(/\r\n/g, '\n')
+    .split('\n');
+  const out: RenderedMarkdownBlock[] = [];
+  const headingIds = new Map<string, number>();
   let index = 0;
+  const emit = (html: string, kind: RenderedMarkdownBlockKind, startIndex: number): void => {
+    const endExclusive = Math.min(lines.length, index);
+    out.push({ html, kind, startLine: startIndex + 1, endLine: Math.max(startIndex + 1, endExclusive) });
+  };
 
   while (index < lines.length) {
+    const blockStart = index;
     const line = lines[index];
     if (/^\s*$/.test(line)) {
       index += 1;
@@ -83,20 +115,24 @@ export function renderMarkdown(text: string): string {
         index += 1;
       }
       index += 1;
-      out.push(`<pre class="code"><code>${escapeHtml(buffer.join('\n'))}</code></pre>`);
+      emit(`<pre class="code"><code>${escapeHtml(buffer.join('\n'))}</code></pre>`, 'code', blockStart);
       continue;
     }
 
     const heading = line.match(RE_HEAD);
     if (heading) {
       const level = heading[1].length;
-      out.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+      const slug = slugifyHeading(heading[2]);
+      const seen = headingIds.get(slug) ?? 0;
+      headingIds.set(slug, seen + 1);
+      const id = seen === 0 ? slug : `${slug}-${seen}`;
+      emit(`<h${level} id="${id}">${inline(heading[2])}</h${level}>`, 'heading', blockStart);
       index += 1;
       continue;
     }
 
     if (RE_HR.test(line)) {
-      out.push('<hr>');
+      emit('<hr>', 'thematic-break', blockStart);
       index += 1;
       continue;
     }
@@ -107,7 +143,7 @@ export function renderMarkdown(text: string): string {
         buffer.push(lines[index].replace(/^\s*>\s?/, ''));
         index += 1;
       }
-      out.push(`<blockquote>${renderMarkdown(buffer.join('\n'))}</blockquote>`);
+      emit(`<blockquote>${renderMarkdown(buffer.join('\n'))}</blockquote>`, 'blockquote', blockStart);
       continue;
     }
 
@@ -120,10 +156,8 @@ export function renderMarkdown(text: string): string {
         index += 1;
       }
       const headHtml = head.map((cell) => `<th>${inline(cell)}</th>`).join('');
-      const bodyHtml = rows
-        .map((row) => `<tr>${row.map((cell) => `<td>${inline(cell)}</td>`).join('')}</tr>`)
-        .join('');
-      out.push(`<table><thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table>`);
+      const bodyHtml = rows.map((row) => `<tr>${row.map((cell) => `<td>${inline(cell)}</td>`).join('')}</tr>`).join('');
+      emit(`<table><thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table>`, 'table', blockStart);
       continue;
     }
 
@@ -145,7 +179,7 @@ export function renderMarkdown(text: string): string {
           break;
         }
       }
-      out.push(renderList(items));
+      emit(renderList(items), 'list', blockStart);
       continue;
     }
 
@@ -158,10 +192,17 @@ export function renderMarkdown(text: string): string {
       paragraph.push(lines[index].trim());
       index += 1;
     }
-    out.push(`<p>${inline(paragraph.join(' '))}</p>`);
+    emit(`<p>${inline(paragraph.join(' '))}</p>`, 'paragraph', blockStart);
   }
 
-  return out.join('\n');
+  return out;
+}
+
+/** Convierte Markdown a HTML seguro, preservando la salida legacy del visor. */
+export function renderMarkdown(text: string): string {
+  return renderMarkdownBlocks(text)
+    .map((block) => block.html)
+    .join('\n');
 }
 
 function renderList(items: ReadonlyArray<{ indent: number; tag: 'ul' | 'ol'; text: string }>): string {

@@ -1,9 +1,5 @@
 import type { ViewStatus } from '../../intents/models/intent-view.models';
-import {
-  normalizeToastLevel,
-  type ToastLevel,
-  type ToastSeed,
-} from '../../shared/toast/toast.models';
+import { normalizeToastLevel, type ToastLevel, type ToastSeed } from '../../shared/toast/toast.models';
 
 export type { ToastLevel, ToastMessage, ToastSeed } from '../../shared/toast/toast.models';
 export {
@@ -44,12 +40,7 @@ export interface RawActivityEvent {
  * Respuesta de `GET /api/activity` según C1: lista plana de `ActivityEventView`.
  * La ACL acepta la forma del contrato y, por tolerancia, la forma cruda.
  */
-export type ActivityEventList = readonly (
-  | ActivityEventView
-  | RawActivityEvent
-  | null
-  | undefined
-)[];
+export type ActivityEventList = readonly (ActivityEventView | RawActivityEvent | null | undefined)[];
 
 /** Resultado de adaptar la respuesta del audit: eventos legibles y cuántos se omitieron. */
 export interface ActivityFeed {
@@ -126,9 +117,7 @@ export function formatActivityTime(timestamp: string): string {
 }
 
 /** Adapta un evento crudo; devuelve `null` si es ilegible (se omite sin romper el feed). */
-export function adaptActivityEvent(
-  raw: RawActivityEvent | null | undefined,
-): ActivityEventView | null {
+export function adaptActivityEvent(raw: RawActivityEvent | null | undefined): ActivityEventView | null {
   if (!raw) return null;
   const timestamp = firstText(raw.timestamp);
   const event = firstText(raw.event);
@@ -140,9 +129,7 @@ export function adaptActivityEvent(
 }
 
 /** Adapta la respuesta de `GET /api/activity`, contando los eventos omitidos. */
-export function adaptActivity(
-  raw: ActivityEventList | null | undefined,
-): ActivityFeed {
+export function adaptActivity(raw: ActivityEventList | null | undefined): ActivityFeed {
   if (!Array.isArray(raw)) return { events: [], dropped: 0 };
   const events: ActivityEventView[] = [];
   let dropped = 0;
@@ -159,9 +146,7 @@ export function adaptActivity(
  * El contrato C1 pide alinear las rutas con las ya existentes, así que este
  * adaptador sirve de respaldo cuando `/api/activity` todavía no está expuesto.
  */
-export function adaptNotifications(
-  raw: RawNotifications | null | undefined,
-): ActivityFeed {
+export function adaptNotifications(raw: RawNotifications | null | undefined): ActivityFeed {
   const list = raw?.notifications;
   if (!Array.isArray(list)) return { events: [], dropped: 0 };
 
@@ -188,9 +173,7 @@ export function activityViewStatus(feed: ActivityFeed): ViewStatus {
 }
 
 /** Adapta un evento SSE a actividad legible, tolerando la forma plana y la anidada. */
-export function activityFromViewerEvent(
-  event: ViewerEventLike | null | undefined,
-): ActivityEventView | null {
+export function activityFromViewerEvent(event: ViewerEventLike | null | undefined): ActivityEventView | null {
   if (!event) return null;
   const notification = asRecord(event['notification']);
   const approval = asRecord(event['approval']);
@@ -248,9 +231,7 @@ export function toastForActivity(event: ActivityEventView): ToastSeed | null {
  * Convierte un evento SSE en un toast. Las notificaciones del backend y las
  * aprobaciones/pendientes ya traen su nivel; el resto se deriva del evento.
  */
-export function toastFromViewerEvent(
-  event: ViewerEventLike | null | undefined,
-): ToastSeed | null {
+export function toastFromViewerEvent(event: ViewerEventLike | null | undefined): ToastSeed | null {
   if (!event) return null;
   const notification = asRecord(event['notification']);
   if (notification) {
@@ -264,8 +245,7 @@ export function toastFromViewerEvent(
     const title = firstText(approval['title']) || 'Aprobación';
     const stage = firstText(approval['stage']);
     const status = firstText(approval['status']);
-    const level: ToastLevel =
-      event['type'] === 'decision' ? (status === 'approved' ? 'success' : 'error') : 'warning';
+    const level: ToastLevel = event['type'] === 'decision' ? (status === 'approved' ? 'success' : 'error') : 'warning';
     return { level, message: `${title}${stage ? `: ${stage}` : ''}` };
   }
 

@@ -51,11 +51,7 @@ interface ScenarioState {
 
 let state: ScenarioState = {};
 
-function stage(
-  name: string,
-  phase: string,
-  status: string,
-): { name: string; status: string } {
+function stage(name: string, phase: string, status: string): { name: string; status: string } {
   return { name, status };
 }
 
@@ -86,18 +82,15 @@ Given('un adaptador de pipeline y documento del visor', function () {
   state.pageReload = undefined;
 });
 
-Given(
-  'un intent con etapas en las fases {string} y {string}',
-  function (firstPhase: string, secondPhase: string) {
-    state.detail = buildDetail(
-      {
-        [firstPhase]: [stage('requirements-analysis', firstPhase, 'completed')],
-        [secondPhase]: [stage('code-generation', secondPhase, 'running')],
-      },
-      'code-generation',
-    );
-  },
-);
+Given('un intent con etapas en las fases {string} y {string}', function (firstPhase: string, secondPhase: string) {
+  state.detail = buildDetail(
+    {
+      [firstPhase]: [stage('requirements-analysis', firstPhase, 'completed')],
+      [secondPhase]: [stage('code-generation', secondPhase, 'running')],
+    },
+    'code-generation',
+  );
+});
 
 When('agrupo las etapas del pipeline', function () {
   assert.ok(state.detail, 'No se construyó ningún intent');
@@ -105,61 +98,43 @@ When('agrupo las etapas del pipeline', function () {
   state.pipelineStatus = pipelineViewStatus(state.detail.stages);
 });
 
-Then(
-  'las fases del pipeline están en el orden {string}, {string}',
-  function (firstPhase: string, secondPhase: string) {
-    const phases = (state.groups ?? []).map((group) => group.phase);
-    assert.deepEqual(phases, [firstPhase, secondPhase]);
-  },
-);
+Then('las fases del pipeline están en el orden {string}, {string}', function (firstPhase: string, secondPhase: string) {
+  const phases = (state.groups ?? []).map((group) => group.phase);
+  assert.deepEqual(phases, [firstPhase, secondPhase]);
+});
 
-Then(
-  'la etapa {string} se etiqueta como {string}',
-  function (name: string, label: string) {
-    const found = stagesOf(state.groups ?? []).find((item) => item.name === name);
-    assert.ok(found, `No se encontró la etapa ${name}`);
-    assert.equal(stageStatusLabel(found.status), label);
-  },
-);
+Then('la etapa {string} se etiqueta como {string}', function (name: string, label: string) {
+  const found = stagesOf(state.groups ?? []).find((item) => item.name === name);
+  assert.ok(found, `No se encontró la etapa ${name}`);
+  assert.equal(stageStatusLabel(found.status), label);
+});
 
 Then('el estado del pipeline es {string}', function (expected: string) {
   assert.equal(state.pipelineStatus, expected);
 });
 
-Given(
-  'un intent con una etapa de estado {string}',
-  function (rawStatus: string) {
-    state.detail = buildDetail(
-      {
-        construction: [
-          stage('code-generation', 'construction', 'running'),
-          stage('mystery-stage', 'construction', rawStatus),
-        ],
-      },
-      'code-generation',
-    );
-  },
-);
+Given('un intent con una etapa de estado {string}', function (rawStatus: string) {
+  state.detail = buildDetail(
+    {
+      construction: [
+        stage('code-generation', 'construction', 'running'),
+        stage('mystery-stage', 'construction', rawStatus),
+      ],
+    },
+    'code-generation',
+  );
+});
 
-Then(
-  'el timeline sigue mostrando la etapa {string}',
-  function (name: string) {
-    assert.ok(
-      stagesOf(state.groups ?? []).some((item) => item.name === name),
-      `El timeline no muestra la etapa ${name}`,
-    );
-  },
-);
+Then('el timeline sigue mostrando la etapa {string}', function (name: string) {
+  assert.ok(
+    stagesOf(state.groups ?? []).some((item) => item.name === name),
+    `El timeline no muestra la etapa ${name}`,
+  );
+});
 
-Given(
-  'un intent con la etapa activa {string}',
-  function (stageName: string) {
-    state.detail = buildDetail(
-      { construction: [stage(stageName, 'construction', 'running')] },
-      stageName,
-    );
-  },
-);
+Given('un intent con la etapa activa {string}', function (stageName: string) {
+  state.detail = buildDetail({ construction: [stage(stageName, 'construction', 'running')] }, stageName);
+});
 
 When(
   'llega un evento SSE de tipo {string} y el audit registra la etapa {string}',
@@ -181,31 +156,25 @@ When(
   },
 );
 
-Then(
-  'la etapa activa del pipeline es {string}',
-  function (expected: string) {
-    assert.equal(state.activeStage, expected);
-  },
-);
+Then('la etapa activa del pipeline es {string}', function (expected: string) {
+  assert.equal(state.activeStage, expected);
+});
 
 Then('el timeline se actualiza sin recargar la página', function () {
   assert.equal(state.refreshed, true);
   assert.equal(state.pageReload, undefined);
 });
 
-Given(
-  'una etapa con los artefactos:',
-  function (table: { hashes(): Record<string, string>[] }) {
-    const files: RawStageFile[] = table.hashes().map((row) => ({
-      unit: 'u2-pipeline-document',
-      name: row['name'] ?? '',
-      path: row['path'] ?? '',
-      size: 1024,
-      mtimeMs: 0,
-    }));
-    state.artifacts = adaptStageFiles({ files });
-  },
-);
+Given('una etapa con los artefactos:', function (table: { hashes(): Record<string, string>[] }) {
+  const files: RawStageFile[] = table.hashes().map((row) => ({
+    unit: 'u2-pipeline-document',
+    name: row['name'] ?? '',
+    path: row['path'] ?? '',
+    size: 1024,
+    mtimeMs: 0,
+  }));
+  state.artifacts = adaptStageFiles({ files });
+});
 
 When('adapto los artefactos de la etapa', function () {
   state.artifacts = state.artifacts ?? [];
@@ -216,32 +185,23 @@ Given('una etapa sin archivos', function () {
   state.artifacts = adaptStageFiles({ files: [] });
 });
 
-Then(
-  'veo {int} artefactos en la etapa',
-  function (expected: number) {
-    assert.equal((state.artifacts ?? []).length, expected);
-  },
-);
+Then('veo {int} artefactos en la etapa', function (expected: number) {
+  assert.equal((state.artifacts ?? []).length, expected);
+});
 
-Then(
-  'el artefacto {string} es de tipo {string}',
-  function (name: string, expectedKind: string) {
-    const found = (state.artifacts ?? []).find((item) => item.name === name);
-    assert.ok(found, `No se encontró el artefacto ${name}`);
-    assert.equal(found.kind, expectedKind as DocumentKind);
-  },
-);
+Then('el artefacto {string} es de tipo {string}', function (name: string, expectedKind: string) {
+  const found = (state.artifacts ?? []).find((item) => item.name === name);
+  assert.ok(found, `No se encontró el artefacto ${name}`);
+  assert.equal(found.kind, expectedKind as DocumentKind);
+});
 
 Then('el estado de los artefactos es {string}', function (expected: string) {
   assert.equal(state.artifactStatus, expected);
 });
 
-Given(
-  'un documento Markdown con contenido:',
-  function (content: string) {
-    state.markdown = content;
-  },
-);
+Given('un documento Markdown con contenido:', function (content: string) {
+  state.markdown = content;
+});
 
 When('abro el documento {string}', function (path: string) {
   state.documentPath = path;
@@ -249,12 +209,9 @@ When('abro el documento {string}', function (path: string) {
   state.documentHtml = renderMarkdown(state.markdown ?? '');
 });
 
-Given(
-  'un documento en una ruta no permitida {string}',
-  function (path: string) {
-    state.documentPath = path;
-  },
-);
+Given('un documento en una ruta no permitida {string}', function (path: string) {
+  state.documentPath = path;
+});
 
 When('intento abrir el documento', function () {
   const path = state.documentPath ?? '';
@@ -265,24 +222,15 @@ Then('el documento se marca como {string}', function (expected: string) {
   assert.equal(state.documentStatus, expected);
 });
 
-Then(
-  'el HTML renderizado contiene {string}',
-  function (expected: string) {
-    assert.ok(
-      (state.documentHtml ?? '').includes(expected),
-      `El HTML renderizado no contiene ${expected}`,
-    );
-  },
-);
+Then('el HTML renderizado contiene {string}', function (expected: string) {
+  assert.ok((state.documentHtml ?? '').includes(expected), `El HTML renderizado no contiene ${expected}`);
+});
 
-Then(
-  'el HTML renderizado escapa el script como {string}',
-  function (escaped: string) {
-    const html = state.documentHtml ?? '';
-    assert.ok(html.includes(escaped), `El HTML no contiene ${escaped}`);
-    assert.ok(!html.includes('<script>'), 'El HTML no debe contener un script ejecutable');
-  },
-);
+Then('el HTML renderizado escapa el script como {string}', function (escaped: string) {
+  const html = state.documentHtml ?? '';
+  assert.ok(html.includes(escaped), `El HTML no contiene ${escaped}`);
+  assert.ok(!html.includes('<script>'), 'El HTML no debe contener un script ejecutable');
+});
 
 Then('el aviso indica que el documento no está disponible', function () {
   assert.equal(state.documentStatus, 'error');
@@ -303,15 +251,12 @@ Given(
   },
 );
 
-Given(
-  'un historial de auditoría con marcas ambiguas para la etapa {string}',
-  function (stageName: string) {
-    state.timingEvents = [
-      timingEvent({ time: '2026-12-11T10:01:00Z', event: 'STAGE_STARTED', phase: 'construction', stage: stageName }),
-      timingEvent({ time: '2026-12-11T10:02:00Z', event: 'STAGE_STARTED', phase: 'construction', stage: stageName }),
-    ];
-  },
-);
+Given('un historial de auditoría con marcas ambiguas para la etapa {string}', function (stageName: string) {
+  state.timingEvents = [
+    timingEvent({ time: '2026-12-11T10:01:00Z', event: 'STAGE_STARTED', phase: 'construction', stage: stageName }),
+    timingEvent({ time: '2026-12-11T10:02:00Z', event: 'STAGE_STARTED', phase: 'construction', stage: stageName }),
+  ];
+});
 
 Given(
   'un historial de auditoría con una mención de archivo sin operación explícita',
@@ -334,27 +279,18 @@ When('calculo las métricas del pipeline a las {string}', function (now: string)
   );
 });
 
-Then(
-  'la etapa {string} lleva {int} milisegundos transcurridos',
-  function (stageId: string, elapsedMs: number) {
-    assert.equal(state.pipelineMetrics?.stages[stageId]?.elapsedMs, elapsedMs);
-  },
-);
+Then('la etapa {string} lleva {int} milisegundos transcurridos', function (stageId: string, elapsedMs: number) {
+  assert.equal(state.pipelineMetrics?.stages[stageId]?.elapsedMs, elapsedMs);
+});
 
-Then(
-  'el workflow lleva {int} milisegundos transcurridos',
-  function (elapsedMs: number) {
-    assert.equal(state.pipelineMetrics?.workflow.elapsedMs, elapsedMs);
-  },
-);
+Then('el workflow lleva {int} milisegundos transcurridos', function (elapsedMs: number) {
+  assert.equal(state.pipelineMetrics?.workflow.elapsedMs, elapsedMs);
+});
 
-Then(
-  'la duración de la etapa {string} está {string}',
-  function (stageId: string, status: string) {
-    assert.equal(state.pipelineMetrics?.stages[stageId]?.status, status as StageTimingStatus);
-    assert.equal(state.pipelineMetrics?.stages[stageId]?.elapsedMs, null);
-  },
-);
+Then('la duración de la etapa {string} está {string}', function (stageId: string, status: string) {
+  assert.equal(state.pipelineMetrics?.stages[stageId]?.status, status as StageTimingStatus);
+  assert.equal(state.pipelineMetrics?.stages[stageId]?.elapsedMs, null);
+});
 
 Then('el último archivo registrado es {string}', function (expectedPath: string) {
   assert.equal(state.pipelineMetrics?.latestFile?.path, expectedPath);
@@ -380,12 +316,9 @@ function timingEvent(row: Record<string, string>): PipelineTimingEvent {
   return { time: row.time ?? '', event: row.event ?? '', fields };
 }
 
-Given(
-  'que el componente raíz Angular se registra con el selector {string}',
-  function (selector: string) {
-    state.rootSelector = selector;
-  },
-);
+Given('que el componente raíz Angular se registra con el selector {string}', function (selector: string) {
+  state.rootSelector = selector;
+});
 
 When('verifico el elemento raíz en {string}', function (indexPath: string) {
   const html = readFileSync(resolve(indexPath), 'utf8');

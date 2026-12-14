@@ -1,0 +1,13 @@
+{
+  "stage": "nfr-requirements",
+  "unit": "u8-ci-quality",
+  "upstream_ids": ["NFR1", "NFR2", "NFR3", "NFR4", "NFR5", "NFR6"],
+  "coverage": [
+    { "id": "NFR1", "status": "N/A", "target": "no aplica: Unit de pipeline, sin UI" },
+    { "id": "NFR2", "status": "N/A", "target": "no aplica: sin render" },
+    { "id": "NFR3", "status": "N/A", "target": "no aplica: sin UI" },
+    { "id": "NFR4", "status": "OK", "target": "tech-stack-decisions.md" },
+    { "id": "NFR5", "status": "N/A", "target": "no aplica: sin UI" },
+    { "id": "NFR6", "status": "N/A", "target": "no aplica: pipeline" }
+  ]
+}

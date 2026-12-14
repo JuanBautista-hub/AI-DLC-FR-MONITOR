@@ -4,12 +4,7 @@ import type { ViewStatus } from '../../intents/models/intent-view.models';
 import type { ActivityEventView } from '../models/activity-view.models';
 import { ActivityFeedComponent } from './activity-feed.component';
 
-function event(
-  id: string,
-  eventName: string,
-  actor: string,
-  time = '2026-12-05T10:00:00.000Z',
-): ActivityEventView {
+function event(id: string, eventName: string, actor: string, time = '2026-12-05T10:00:00.000Z'): ActivityEventView {
   return {
     id,
     timestamp: time,

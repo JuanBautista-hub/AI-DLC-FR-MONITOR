@@ -126,8 +126,9 @@ export function calculatePipelineMetrics(
 
   for (const stage of stages) {
     const key = `${stage.phase}:${stage.name}`;
-    const matching = events.filter((event) =>
-      (event.event === STAGE_START_EVENT || event.event === STAGE_END_EVENT) && sameStage(event, stage, stages),
+    const matching = events.filter(
+      (event) =>
+        (event.event === STAGE_START_EVENT || event.event === STAGE_END_EVENT) && sameStage(event, stage, stages),
     );
     if (matching.length === 0) {
       stageMetrics[key] = {
@@ -140,12 +141,7 @@ export function calculatePipelineMetrics(
     }
     const startEvents = matching.filter((event) => event.event === STAGE_START_EVENT);
     const endEvents = matching.filter((event) => event.event === STAGE_END_EVENT);
-    const metric = elapsedMetric(
-      startEvents,
-      endEvents,
-      workflowOpen && activeStageId === key,
-      now,
-    );
+    const metric = elapsedMetric(startEvents, endEvents, workflowOpen && activeStageId === key, now);
     stageMetrics[key] = metric;
   }
 

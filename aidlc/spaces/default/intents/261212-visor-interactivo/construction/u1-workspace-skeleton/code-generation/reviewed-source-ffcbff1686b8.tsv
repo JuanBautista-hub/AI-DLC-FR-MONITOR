@@ -1,0 +1,16 @@
+manifest	305dc11053506438473b94b4c5c4c3a620d7f90a798e907336b849dacf445aa1	-
+	src/app/app.routes.ts	100644	daa91552bdcf7ca6a0baca3c6e233f6359a6077238d538012eb687a53ae255e9
+	src/app/document/models/document-view.models.spec.ts	100644	e7bf53055f0ffb0537dcc120a3d3ddfcd27dc40f37fb0bfb76c5bc77b58e171f
+	src/app/document/models/document-view.models.ts	100644	697f171ea3bcb9c0b4bd5e8346e67d3d26db1eb73ad3334ba7ae29ab23dd08e4
+	src/app/workspace/content-view/content-view.component.spec.ts	100644	dc852aedbb687229b025d0dd87c8ed1384a8db833c76fd2e8ade1795748aa2c6
+	src/app/workspace/content-view/content-view.component.ts	100644	3e821dac9f352dd5926d26282f30ad82eb777cba0feedbe62b600da79e5f19e0
+	src/app/workspace/models/workspace.models.spec.ts	100644	54d4c68b1ae9894643e8ca11e0f50395c5a4a20ceaaecbdd0397ab6ac17ff9e9
+	src/app/workspace/models/workspace.models.ts	100644	6acba8034f938a90b144fa1cab6bc91645df425cab52309bb6f648b254b5de7a
+	src/app/workspace/outline-panel/outline-panel.component.spec.ts	100644	f919fcb20dd07acde869c130578f9f2f0bed4fc87d6751ca0227c7641f6ede2f
+	src/app/workspace/outline-panel/outline-panel.component.ts	100644	f522f855cbdf31f6700245c03a05d5db47d56904319345470f014db56d9c3032
+	src/app/workspace/services/artifact-analyzer.service.spec.ts	100644	e21973a368d56c4d321b5289c3bf1bc6b9e676b7d8ebe5736802528c5ad4d5b9
+	src/app/workspace/services/artifact-analyzer.service.ts	100644	05527579cf48927987b354f80666a73d970bedd870c03f3d4c20d4cd6427fc9c
+	src/app/workspace/services/markdown-render.service.spec.ts	100644	b38c5eb1dc421bddee8ca7f21e688bb0d54864eb19bd3998e7a25dd923664653
+	src/app/workspace/services/markdown-render.service.ts	100644	9232b5dca54cf7e71fea7043e0bc75e622fb8bf115c05b0ae6990148e3c603a0
+	src/app/workspace/workspace-view/workspace-view.component.spec.ts	100644	5c245fc9c2a90c7f87515fea043f585a0519fb0cc14cc66b67feb9fb184a923a
+	src/app/workspace/workspace-view/workspace-view.component.ts	100644	28dcfcd4e79caf0b09df2c280cec92e894ab044e43819ed0c4e77fd042af506e

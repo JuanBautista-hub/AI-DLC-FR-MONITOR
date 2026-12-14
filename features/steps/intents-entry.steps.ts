@@ -1,6 +1,6 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 
-import { handle } from '../../server/routes.js';
+import { handle } from '../../server/routes/routes.js';
 
 interface EntryScenarioState {
   request?: { url: string; method: string; headers: Record<string, string> };

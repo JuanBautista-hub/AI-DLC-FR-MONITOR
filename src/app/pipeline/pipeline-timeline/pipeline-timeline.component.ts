@@ -43,42 +43,49 @@ import { groupStagesByPhase, isStageActive, stageStatusLabel } from '../models/p
           </div>
         }
 
-        <section
-          data-testid="pipeline-timing-summary"
-          class="rounded-xl border border-border bg-panel px-3 py-2 text-[12px]"
-          aria-label="Tiempos del pipeline"
-        >
-          <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span class="font-semibold text-ink">Tiempo transcurrido total</span>
+        <section data-testid="pipeline-timing-summary" class="timing-summary" aria-label="Tiempos del pipeline">
+          <div class="timing-head">
+            <span class="timing-icon" aria-hidden="true"><i class="fa-solid fa-stopwatch"></i></span>
+            <div class="timing-copy">
+              <span class="timing-label">Tiempo transcurrido total</span>
+              @if (metrics()?.workflow?.status === 'running' || metrics()?.workflow?.status === 'complete') {
+                <span data-testid="pipeline-total-duration" class="timing-value">
+                  {{ formatDuration(metrics()?.workflow?.elapsedMs ?? null) }}
+                </span>
+              } @else {
+                <span data-testid="pipeline-total-unavailable" class="timing-value muted">No disponible</span>
+              }
+            </div>
             @if (metrics()?.workflow?.status === 'running' || metrics()?.workflow?.status === 'complete') {
-              <span data-testid="pipeline-total-duration" class="text-brand">
-                {{ formatDuration(metrics()?.workflow?.elapsedMs ?? null) }}
-              </span>
-              <span class="text-dim">(incluye esperas)</span>
-            } @else {
-              <span data-testid="pipeline-total-unavailable" class="text-dim">No disponible</span>
+              <span class="timing-chip">incluye esperas</span>
             }
           </div>
-          <p data-testid="pipeline-active-time-unavailable" class="mt-1 text-[11px] text-dim">
+          <p data-testid="pipeline-active-time-unavailable" class="timing-note">
+            <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
             Tiempo activo: no disponible con los eventos actuales.
           </p>
           @if (metrics()?.activeFile; as activeFile) {
-            <p data-testid="pipeline-current-file" class="mt-2 break-all text-ink">
-              Archivo en curso: {{ activeFile.path }}
+            <p data-testid="pipeline-current-file" class="timing-file">
+              <i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i>
+              Archivo en curso: <span class="mono">{{ activeFile.path }}</span>
             </p>
           } @else if (metrics()?.latestFile; as latestFile) {
-            <p data-testid="pipeline-last-file" class="mt-2 break-all text-ink">
-              Último archivo registrado: {{ latestFile.path }}
+            <p data-testid="pipeline-last-file" class="timing-file">
+              <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+              Último archivo registrado: <span class="mono">{{ latestFile.path }}</span>
               <span class="text-dim">· {{ latestFile.time }}</span>
               @if (latestFile.phase || latestFile.stage || latestFile.unit) {
-                <span class="block text-[11px] text-dim">
+                <span class="timing-file-meta">
                   {{ latestFile.phase }}{{ latestFile.stage ? ':' + latestFile.stage : ''
                   }}{{ latestFile.unit ? ' · ' + latestFile.unit : '' }}
                 </span>
               }
             </p>
           } @else {
-            <p data-testid="pipeline-no-file" class="mt-2 text-dim">No hay un archivo registrado en la actividad.</p>
+            <p data-testid="pipeline-no-file" class="timing-note">
+              <i class="fa-solid fa-circle-minus" aria-hidden="true"></i>
+              No hay un archivo registrado en la actividad.
+            </p>
           }
         </section>
 
@@ -100,11 +107,14 @@ import { groupStagesByPhase, isStageActive, stageStatusLabel } from '../models/p
                     aria-hidden="true"
                   ></i
                 ></span>
-                <span class="phase-title"
-                  >{{ group.label }}<small>{{ group.stages.length }} etapas</small></span
-                >
+                <span class="phase-text">
+                  <span class="phase-title">{{ group.label }}</span>
+                  <span class="phase-sub">{{ group.stages.length }} etapas · {{ group.done }} completadas</span>
+                </span>
                 @if (group.active) {
-                  <span class="phase-live">En curso</span>
+                  <span class="phase-live"
+                    ><i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i> En curso</span
+                  >
                 }
                 <span
                   class="phase-progress"
@@ -120,40 +130,37 @@ import { groupStagesByPhase, isStageActive, stageStatusLabel } from '../models/p
                         type="button"
                         data-testid="pipeline-stage"
                         class="stage-row"
-                        [class.border-brand]="isActive(stage)"
-                        [class.bg-brand-soft]="isActive(stage)"
-                        [class.opacity-60]="stage.status === 'skipped'"
-                        [class.border-border]="!isActive(stage)"
+                        [class.stage-row-active]="isActive(stage)"
+                        [class.opacity-50]="stage.status === 'skipped'"
                         [attr.aria-current]="isActive(stage) ? 'step' : null"
                         (click)="select(stage)"
                       >
                         <span class="stage-dot" [attr.data-status]="stage.status" aria-hidden="true"></span>
-                        <span class="text-[13px] text-ink truncate">{{ stage.name }}</span>
+                        <span class="stage-name truncate">{{ stage.name }}</span>
                         @if (stage.live) {
-                          <span class="tag active">En vivo</span>
-                        }
-                        @if (isActive(stage)) {
-                          <span class="tag active">Etapa activa</span>
+                          <span class="stage-live"
+                            ><i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i> En vivo</span
+                          >
                         }
                         @if (stage.status === 'unknown') {
                           <span data-testid="pipeline-stage-unknown" class="tag text-yellow border-yellow">
                             Estado desconocido
                           </span>
                         }
-                        <span data-testid="pipeline-stage-status" class="ml-auto text-[11px] text-dim">
+                        <span data-testid="pipeline-stage-status" class="stage-status">
                           {{ statusLabel(stage.status) }}
                         </span>
                       </button>
                       @let timing = metrics()?.stages?.[stage.id];
                       @if (timing?.status === 'running' || timing?.status === 'complete') {
-                        <p data-testid="pipeline-stage-duration" class="pl-3 pt-1 text-[11px] text-dim">
+                        <p data-testid="pipeline-stage-duration" class="stage-duration">
                           Tiempo transcurrido: {{ formatDuration(timing?.elapsedMs ?? null) }}
                           @if (timing?.status === 'running') {
                             <span>(incluye esperas)</span>
                           }
                         </p>
                       } @else if (showUnavailableDuration(stage, timing?.status)) {
-                        <p data-testid="pipeline-stage-duration-unavailable" class="pl-3 pt-1 text-[11px] text-dim">
+                        <p data-testid="pipeline-stage-duration-unavailable" class="stage-duration">
                           Tiempo transcurrido: No disponible (faltan marcas inequívocas)
                         </p>
                       }
@@ -172,71 +179,101 @@ import { groupStagesByPhase, isStageActive, stageStatusLabel } from '../models/p
       .phase-list {
         display: flex;
         flex-direction: column;
-        gap: 0.5rem;
+        gap: 0.55rem;
       }
       .phase-card {
-        border: 1px solid #e2e8f0;
-        border-radius: 0.75rem;
-        background: var(--color-panel, #fff);
+        border: 1px solid var(--color-border);
+        border-radius: 0.85rem;
+        background: var(--color-panel);
         overflow: hidden;
+        transition:
+          border-color 0.15s ease,
+          box-shadow 0.15s ease;
+      }
+      .phase-card:hover {
+        border-color: color-mix(in srgb, var(--color-brand) 24%, var(--color-border));
       }
       .phase-active {
-        border-color: #93c5fd;
+        border-color: color-mix(in srgb, var(--color-brand) 55%, var(--color-border));
+        box-shadow:
+          0 0 0 1px color-mix(in srgb, var(--color-brand) 16%, transparent),
+          0 12px 26px -22px color-mix(in srgb, var(--color-brand) 80%, transparent);
       }
       .phase-toggle {
         display: flex;
         align-items: center;
         gap: 0.7rem;
         width: 100%;
-        padding: 0.65rem 0.8rem;
+        padding: 0.7rem 0.8rem;
         text-align: left;
         cursor: pointer;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
       }
       .phase-toggle:hover {
-        background: rgba(148, 163, 184, 0.1);
+        background: color-mix(in srgb, var(--color-panel-2) 70%, transparent);
       }
       .phase-toggle:focus-visible,
       .stage-row:focus-visible {
-        outline: 2px solid #3b82f6;
+        outline: 2px solid var(--color-brand);
         outline-offset: -2px;
       }
       .phase-icon {
         display: grid;
         place-items: center;
-        width: 1.8rem;
-        height: 1.8rem;
-        border-radius: 0.5rem;
-        background: rgba(59, 130, 246, 0.1);
-        color: #3b82f6;
+        width: 1.9rem;
+        height: 1.9rem;
+        border-radius: 0.55rem;
+        background: var(--color-brand-soft);
+        color: var(--color-brand);
         font-size: 0.7rem;
+        flex-shrink: 0;
       }
-      .phase-title {
+      .phase-text {
         flex: 1;
         min-width: 0;
-        font-size: 0.82rem;
-        font-weight: 650;
+        display: flex;
+        flex-direction: column;
+        line-height: 1.25;
       }
-      .phase-title small {
-        display: block;
-        color: #64748b;
+      .phase-title {
+        font-size: 0.84rem;
+        font-weight: 650;
+        color: var(--color-ink);
+      }
+      .phase-sub {
         font-size: 0.68rem;
         font-weight: 400;
+        color: var(--color-dim);
       }
-      .phase-progress,
-      .phase-live {
+      .phase-progress {
         border-radius: 999px;
-        padding: 0.15rem 0.45rem;
-        font-size: 0.68rem;
+        padding: 0.1rem 0.5rem;
+        border: 1px solid var(--color-border);
+        background: var(--color-panel-2);
+        color: var(--color-dim);
+        font-size: 0.7rem;
         font-weight: 600;
-        background: rgba(148, 163, 184, 0.13);
-        color: #64748b;
+        font-variant-numeric: tabular-nums;
       }
       .phase-live {
-        background: rgba(59, 130, 246, 0.12);
-        color: #2563eb;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        border-radius: 999px;
+        padding: 0.12rem 0.5rem;
+        background: var(--color-brand-soft);
+        color: var(--color-brand);
+        font-size: 0.66rem;
+        font-weight: 600;
+      }
+      .phase-live i {
+        font-size: 0.55rem;
       }
       .phase-stages {
-        padding: 0.2rem 0.65rem 0.65rem;
+        padding: 0 0.55rem 0.6rem;
         display: flex;
         flex-direction: column;
         gap: 0.15rem;
@@ -246,32 +283,81 @@ import { groupStagesByPhase, isStageActive, stageStatusLabel } from '../models/p
         text-align: left;
         display: flex;
         align-items: center;
-        gap: 0.5rem;
+        gap: 0.55rem;
         border: 1px solid transparent;
-        border-radius: 0.5rem;
-        padding: 0.4rem 0.6rem;
+        border-radius: 0.55rem;
+        padding: 0.42rem 0.6rem;
         cursor: pointer;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        transition:
+          background-color 0.15s ease,
+          border-color 0.15s ease;
       }
       .stage-row:hover {
-        background: rgba(148, 163, 184, 0.1);
+        background: var(--color-panel-2);
+      }
+      .stage-row-active {
+        background: var(--color-brand-soft);
+        border-color: color-mix(in srgb, var(--color-brand) 32%, transparent);
+        box-shadow: inset 3px 0 0 var(--color-brand);
+      }
+      .stage-name {
+        font-size: 0.8rem;
+        color: var(--color-ink);
+        min-width: 0;
+      }
+      .stage-row-active .stage-name {
+        color: var(--color-brand);
+        font-weight: 600;
+      }
+      .stage-status {
+        margin-left: auto;
+        font-size: 0.7rem;
+        color: var(--color-dim);
+        white-space: nowrap;
+      }
+      .stage-live {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.05rem 0.4rem;
+        border-radius: 999px;
+        background: var(--color-brand-soft);
+        color: var(--color-brand);
+        font-size: 0.62rem;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .stage-live i {
+        font-size: 0.55rem;
       }
       .stage-dot {
-        width: 0.45rem;
-        height: 0.45rem;
+        width: 0.5rem;
+        height: 0.5rem;
         border-radius: 50%;
         flex-shrink: 0;
-        background: #94a3b8;
+        background: var(--color-border);
       }
       .stage-dot[data-status='completed'] {
-        background: #22c55e;
+        background: var(--color-green);
       }
       .stage-dot[data-status='running'],
       .stage-dot[data-status='awaiting'] {
-        background: #3b82f6;
+        background: var(--color-brand);
+      }
+      .stage-dot[data-status='running'] {
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 18%, transparent);
       }
       .stage-dot[data-status='revising'],
       .stage-dot[data-status='unknown'] {
-        background: #eab308;
+        background: var(--color-yellow);
+      }
+      .stage-duration {
+        padding: 0.15rem 0 0.2rem 1.65rem;
+        font-size: 0.68rem;
+        color: var(--color-dim);
       }
     `,
   ],

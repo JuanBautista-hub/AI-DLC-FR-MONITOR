@@ -1,0 +1,44 @@
+{
+  "stage": "nfr-design",
+  "unit": "u6-ai-actions",
+  "upstream_ids": [
+    "NFR1.1",
+    "NFR2.1",
+    "NFR3.1",
+    "NFR4.1",
+    "NFR5.1",
+    "NFR6.1"
+  ],
+  "coverage": [
+    {
+      "id": "NFR1.1",
+      "status": "OK",
+      "target": "performance-design.md"
+    },
+    {
+      "id": "NFR2.1",
+      "status": "OK",
+      "target": "security-design.md"
+    },
+    {
+      "id": "NFR3.1",
+      "status": "OK",
+      "target": "security-design.md"
+    },
+    {
+      "id": "NFR4.1",
+      "status": "OK",
+      "target": "logical-components.md"
+    },
+    {
+      "id": "NFR5.1",
+      "status": "OK",
+      "target": "logical-components.md"
+    },
+    {
+      "id": "NFR6.1",
+      "status": "OK",
+      "target": "security-design.md"
+    }
+  ]
+}

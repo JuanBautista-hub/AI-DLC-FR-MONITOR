@@ -170,12 +170,7 @@ describe('ActivityViewComponent · reflejo de un evento SSE (NFR4.2 · T-SSE)', 
         source: 'aidlc',
       },
     });
-    const elapsedMs = renderUntil(
-      fixture,
-      () => feedEventCount() === 2,
-      start,
-      SSE_REFLECTION_BUDGET_MS,
-    );
+    const elapsedMs = renderUntil(fixture, () => feedEventCount() === 2, start, SSE_REFLECTION_BUDGET_MS);
     logMeasurement('T-SSE reflejo de un evento SSE en el feed', elapsedMs, SSE_REFLECTION_BUDGET_MS);
 
     // El feed pasó de un evento a dos: la medición no puede pasar en vacío.

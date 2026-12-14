@@ -1,0 +1,19 @@
+{
+  "stage": "code-generation",
+  "unit": "u3-edit-drafts",
+  "version": 1,
+  "writes": [
+    { "path": "features/workspace-edit-drafts.feature" },
+    { "path": "features/steps/workspace-edit-drafts.steps.ts" },
+    { "path": "src/app/workspace/models/workspace.models.ts" },
+    { "path": "src/app/workspace/services/artifact-draft.service.ts" },
+    { "path": "src/app/workspace/services/artifact-draft.service.spec.ts" },
+    { "path": "src/app/workspace/editor-panel/editor-panel.component.ts" },
+    { "path": "src/app/workspace/editor-panel/editor-panel.component.spec.ts" },
+    { "path": "src/app/workspace/workspace-view/workspace-view.component.ts" },
+    { "path": "src/app/workspace/workspace-view/workspace-view.component.spec.ts" },
+    { "path": "src/app/document/document-viewer/document-viewer.component.ts" },
+    { "path": "src/app/document/document-viewer/document-viewer.component.spec.ts" },
+    { "path": "src/app/intents/services/viewer-data.service.ts" }
+  ]
+}

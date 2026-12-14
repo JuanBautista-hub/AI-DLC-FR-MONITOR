@@ -1,11 +1,7 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 
-import {
-  eventTriggersRefresh,
-  type ViewerEvent,
-  type ViewStatus,
-} from '../../intents/models/intent-view.models';
+import { eventTriggersRefresh, type ViewerEvent, type ViewStatus } from '../../intents/models/intent-view.models';
 import { ViewerProblemError } from '../../intents/services/viewer-data.service';
 import { ToastService } from '../../shared/toast/toast.service';
 import { ActivityFeedComponent } from '../activity-feed/activity-feed.component';
@@ -29,12 +25,7 @@ import { ActivityDataService } from '../services/activity-data.service';
   imports: [ActivityFeedComponent],
   template: `
     <div class="h-full min-h-0 overflow-auto p-4">
-      <app-activity-feed
-        [events]="events()"
-        [status]="status()"
-        [error]="error()"
-        (retry)="load()"
-      />
+      <app-activity-feed [events]="events()" [status]="status()" [error]="error()" (retry)="load()" />
     </div>
   `,
 })

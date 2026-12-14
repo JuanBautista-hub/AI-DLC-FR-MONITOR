@@ -1,0 +1,42 @@
+{
+  "stage": "code-generation",
+  "unit": "u2-schema-filters",
+  "upstream_ids": [
+    "AC1.2.1",
+    "AC1.3.1",
+    "AC1.3.2",
+    "AC1.3.3",
+    "AC3.3.1",
+    "AC3.3.2",
+    "NFR1.1",
+    "NFR1.2",
+    "NFR2.1",
+    "NFR2.2",
+    "NFR6.1",
+    "NFR6.2",
+    "BR1.2",
+    "BR1.3",
+    "BR1.4",
+    "BR1.5",
+    "BR3.3"
+  ],
+  "coverage": [
+    { "id": "AC1.2.1", "status": "OK", "target": "src/app/workspace/outline-panel/outline-panel.component.ts" },
+    { "id": "AC1.3.1", "status": "OK", "target": "src/app/workspace/services/artifact-analyzer.service.ts" },
+    { "id": "AC1.3.2", "status": "OK", "target": "src/app/workspace/content-view/content-view.component.ts" },
+    { "id": "AC1.3.3", "status": "OK", "target": "src/app/workspace/outline-panel/outline-panel.component.ts" },
+    { "id": "AC3.3.1", "status": "OK", "target": "src/app/workspace/services/artifact-analyzer.service.ts" },
+    { "id": "AC3.3.2", "status": "OK", "target": "src/app/workspace/services/artifact-analyzer.service.ts" },
+    { "id": "NFR1.1", "status": "OK", "target": "src/app/workspace/workspace-view/workspace-view.component.spec.ts" },
+    { "id": "NFR1.2", "status": "OK", "target": "src/app/workspace/services/artifact-analyzer.service.ts" },
+    { "id": "NFR2.1", "status": "OK", "target": "src/app/document/models/document-view.models.ts" },
+    { "id": "NFR2.2", "status": "OK", "target": "src/app/workspace/services/artifact-analyzer.service.ts" },
+    { "id": "NFR6.1", "status": "OK", "target": "src/app/workspace/services/artifact-analyzer.service.ts" },
+    { "id": "NFR6.2", "status": "OK", "target": "src/app/workspace/workspace-view/workspace-view.component.ts" },
+    { "id": "BR1.2", "status": "OK", "target": "src/app/workspace/services/artifact-analyzer.service.ts" },
+    { "id": "BR1.3", "status": "OK", "target": "src/app/workspace/services/artifact-analyzer.service.ts" },
+    { "id": "BR1.4", "status": "OK", "target": "src/app/workspace/services/artifact-analyzer.service.ts" },
+    { "id": "BR1.5", "status": "OK", "target": "src/app/workspace/services/artifact-analyzer.service.ts" },
+    { "id": "BR3.3", "status": "OK", "target": "src/app/workspace/services/artifact-analyzer.service.ts" }
+  ]
+}

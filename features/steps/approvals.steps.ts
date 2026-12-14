@@ -18,10 +18,10 @@ import {
 
 // Módulos del backend: el historial durable que sirve `GET /api/approvals/history`
 // y el cuerpo de problema RFC 9457 de la API de aprobaciones.
-import * as approvalHistoryModule from '../../server/approval-history.js';
-import * as approvalsModule from '../../server/approvals.js';
+import * as approvalHistoryModule from '../../server/services/approval-history.js';
+import * as approvalsModule from '../../server/services/approvals.js';
 import * as httpModule from '../../server/lib/http.js';
-import type { PendingApproval } from '../../server/approvals.js';
+import type { PendingApproval } from '../../server/services/approvals.js';
 
 /** Entrada del audit tal y como la devuelve `parseAudit` (backend). */
 interface AuditEntry {

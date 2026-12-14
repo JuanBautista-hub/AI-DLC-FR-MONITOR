@@ -45,7 +45,9 @@ describe('intent-view models', () => {
     });
 
     it('respeta el porcentaje del API cuando existe', () => {
-      const result = adaptIntentList({ intents: [{ dirName: 'a', slug: 'a', progress: { done: 1, total: 4, percent: 30 } }] });
+      const result = adaptIntentList({
+        intents: [{ dirName: 'a', slug: 'a', progress: { done: 1, total: 4, percent: 30 } }],
+      });
       expect(result[0].progress.percent).toBe(30);
     });
 
@@ -80,10 +82,7 @@ describe('intent-view models', () => {
 
     it('devuelve partial si algún intent no está disponible', () => {
       const list = adaptIntentList({
-        intents: [
-          { dirName: '261204-roto', unreadable: true },
-          { dirName: '261204-ok' },
-        ],
+        intents: [{ dirName: '261204-roto', unreadable: true }, { dirName: '261204-ok' }],
       });
       expect(listViewStatus(list)).toBe('partial');
     });
@@ -192,7 +191,9 @@ describe('intent-view models', () => {
     });
 
     it('devuelve partial con etapas desconocidas', () => {
-      expect(detailViewStatus(adaptIntentDetail({ stages: { construction: [{ name: 'x', status: 'raro' }] } }))).toBe('partial');
+      expect(detailViewStatus(adaptIntentDetail({ stages: { construction: [{ name: 'x', status: 'raro' }] } }))).toBe(
+        'partial',
+      );
     });
 
     it('devuelve partial cuando el detalle no está disponible', () => {
@@ -200,7 +201,9 @@ describe('intent-view models', () => {
     });
 
     it('devuelve success con etapas conocidas', () => {
-      expect(detailViewStatus(adaptIntentDetail({ stages: { construction: [{ name: 'x', status: 'running' }] } }))).toBe('success');
+      expect(
+        detailViewStatus(adaptIntentDetail({ stages: { construction: [{ name: 'x', status: 'running' }] } })),
+      ).toBe('success');
     });
   });
 

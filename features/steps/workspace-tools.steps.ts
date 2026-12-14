@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Before, Given, Then, When } from '@cucumber/cucumber';
 import { routes } from '../../src/app/app.routes';
-const { normalizeHistory, buildUserPrompt } = require('../../server/ai') as {
+const { normalizeHistory, buildUserPrompt } = require('../../server/services/ai') as {
   normalizeHistory: (history: Array<{ role: string; content: string }>) => Array<{ role: string; content: string }>;
   buildUserPrompt: (
     files: Array<{ rel: string; ext: string; content: string; truncated: boolean }>,

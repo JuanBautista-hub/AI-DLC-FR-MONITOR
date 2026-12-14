@@ -1,0 +1,7 @@
+# Diseño de rendimiento — U6
+
+Fuentes: `performance-requirements.md`, `functional-spec.md`, `tech-stack-decisions.md`, `contract-summary.md`. No existen archivos separados `scalability-requirements.md`, `reliability-requirements.md` ni `observability-requirements.md` para esta unidad; recuperación y observabilidad se especifican en `security-requirements.md`.
+
+**NFR1.1.** Procesar cada fragmento SSE sin bloquear el hilo de interacción. En Chrome a 1024 px, con un documento determinista de 500 líneas y el índice listo, simular durante 5 segundos un fragmento de 256 caracteres cada 100 ms. Durante el stream, localizar un título indicado y activar su enlace; medir desde la indicación hasta que el encabezado esté visible: menos de 3 s. Comprobar que se muestran fragmentos antes de `done`. No añadir un umbral para el proveedor externo.
+
+Acumular los `delta` en una cola asociada al identificador de solicitud y publicar como máximo una actualización de vista por frame mediante `requestAnimationFrame`. Al recibir `done`, `error` o `aborted`, vaciar inmediatamente los fragmentos pendientes antes de publicar el estado terminal; al cancelar, vaciar lo recibido, cancelar el frame pendiente y abortar el transporte. Ignorar callbacks de identificadores anteriores. La prueba del recorrido verifica que el búfer se vacía en cada estado terminal y que no hay actualizaciones tardías tras cancelar.

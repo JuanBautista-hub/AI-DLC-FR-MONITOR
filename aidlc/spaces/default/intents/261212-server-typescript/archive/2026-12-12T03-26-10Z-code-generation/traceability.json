@@ -1,0 +1,97 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": [
+    "FR1.1",
+    "FR2.1",
+    "FR2.2",
+    "FR2.3",
+    "NFR1",
+    "NFR2",
+    "NFR3",
+    "NFR4",
+    "BR1.1",
+    "BR1.2",
+    "BR1.3",
+    "BR1.4",
+    "BR1.5",
+    "BR1.6",
+    "BR1.7",
+    "BR1.8",
+    "BR1.9",
+    "BR1.10"
+  ],
+  "coverage": [
+    {
+      "id": "FR1.1",
+      "status": "GAP"
+    },
+    {
+      "id": "FR2.1",
+      "status": "GAP"
+    },
+    {
+      "id": "FR2.2",
+      "status": "GAP"
+    },
+    {
+      "id": "FR2.3",
+      "status": "GAP"
+    },
+    {
+      "id": "NFR1",
+      "status": "GAP"
+    },
+    {
+      "id": "NFR2",
+      "status": "GAP"
+    },
+    {
+      "id": "NFR3",
+      "status": "GAP"
+    },
+    {
+      "id": "NFR4",
+      "status": "GAP"
+    },
+    {
+      "id": "BR1.1",
+      "status": "GAP"
+    },
+    {
+      "id": "BR1.2",
+      "status": "GAP"
+    },
+    {
+      "id": "BR1.3",
+      "status": "GAP"
+    },
+    {
+      "id": "BR1.4",
+      "status": "GAP"
+    },
+    {
+      "id": "BR1.5",
+      "status": "GAP"
+    },
+    {
+      "id": "BR1.6",
+      "status": "GAP"
+    },
+    {
+      "id": "BR1.7",
+      "status": "GAP"
+    },
+    {
+      "id": "BR1.8",
+      "status": "GAP"
+    },
+    {
+      "id": "BR1.9",
+      "status": "GAP"
+    },
+    {
+      "id": "BR1.10",
+      "status": "GAP"
+    }
+  ]
+}

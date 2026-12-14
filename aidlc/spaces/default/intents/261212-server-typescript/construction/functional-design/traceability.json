@@ -1,0 +1,43 @@
+{
+  "stage": "functional-design",
+  "upstream_ids": [
+    "FR1.1",
+    "FR2.1",
+    "FR2.2",
+    "FR2.3"
+  ],
+  "coverage": [
+    {
+      "id": "FR1.1",
+      "status": "OK",
+      "target": "BR1.10"
+    },
+    {
+      "id": "FR2.1",
+      "status": "OK",
+      "target": "BR1.1, BR1.5, BR1.6"
+    },
+    {
+      "id": "FR2.2",
+      "status": "OK",
+      "target": "BR1.1, BR1.2, BR1.3"
+    },
+    {
+      "id": "FR2.3",
+      "status": "OK",
+      "target": "BR1.1, BR1.7, BR1.8"
+    }
+  ],
+  "reverse": [
+    {
+      "id": "BR1.4",
+      "status": "N/A",
+      "target": "NFR3 and NFR4 are cross-cutting error-format and security requirements, not functional requirement IDs in this stage's upstream coverage list."
+    },
+    {
+      "id": "BR1.9",
+      "status": "N/A",
+      "target": "FR1 and NFR1 are parent/non-functional build requirements; the upstream coverage list includes FR1.1 but not parent FR1 or NFR IDs."
+    }
+  ]
+}

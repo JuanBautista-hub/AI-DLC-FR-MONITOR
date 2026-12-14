@@ -15,11 +15,7 @@ describe('ActivityDataService', () => {
   beforeEach(() => {
     viewer = { subscribeEvents: jasmine.createSpy('subscribeEvents').and.returnValue(of({ type: 'sync' })) };
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: ViewerDataService, useValue: viewer },
-      ],
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: ViewerDataService, useValue: viewer }],
     });
     service = TestBed.inject(ActivityDataService);
     http = TestBed.inject(HttpTestingController);
@@ -53,14 +49,14 @@ describe('ActivityDataService', () => {
     let feed: ActivityFeed | undefined;
     service.getActivity().subscribe((value) => (feed = value));
 
-    http.expectOne('/api/activity').flush(
-      { type: '/problems/not-found', title: 'No encontrado', status: 404 },
-      { status: 404, statusText: 'Not Found' },
-    );
+    http
+      .expectOne('/api/activity')
+      .flush(
+        { type: '/problems/not-found', title: 'No encontrado', status: 404 },
+        { status: 404, statusText: 'Not Found' },
+      );
     http.expectOne('/api/notifications').flush({
-      notifications: [
-        { id: 'n1', message: 'Plan aprobado', time: '2026-12-05T10:00:00.000Z', source: 'aidlc' },
-      ],
+      notifications: [{ id: 'n1', message: 'Plan aprobado', time: '2026-12-05T10:00:00.000Z', source: 'aidlc' }],
     });
 
     expect(feed?.events.length).toBe(1);
@@ -86,10 +82,12 @@ describe('ActivityDataService', () => {
       error: (error: unknown) => (failure = error),
     });
 
-    http.expectOne('/api/activity').flush(
-      { type: '/problems/internal-error', title: 'Error interno', status: 503 },
-      { status: 503, statusText: 'Service Unavailable' },
-    );
+    http
+      .expectOne('/api/activity')
+      .flush(
+        { type: '/problems/internal-error', title: 'Error interno', status: 503 },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
     http.expectOne('/api/notifications').flush({ notifications: [] });
 
     expect(failure).toBeUndefined();
@@ -100,10 +98,12 @@ describe('ActivityDataService', () => {
     let failure: unknown;
     service.getActivity().subscribe({ error: (error: unknown) => (failure = error) });
 
-    http.expectOne('/api/activity').flush(
-      { type: '/problems/origin-not-allowed', title: 'Origen no permitido', status: 403 },
-      { status: 403, statusText: 'Forbidden' },
-    );
+    http
+      .expectOne('/api/activity')
+      .flush(
+        { type: '/problems/origin-not-allowed', title: 'Origen no permitido', status: 403 },
+        { status: 403, statusText: 'Forbidden' },
+      );
 
     http.expectNone('/api/notifications');
     expect(failure instanceof ViewerProblemError).toBe(true);

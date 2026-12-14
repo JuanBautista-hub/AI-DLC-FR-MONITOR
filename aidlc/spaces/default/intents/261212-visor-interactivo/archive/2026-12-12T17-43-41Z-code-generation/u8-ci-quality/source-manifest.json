@@ -1,0 +1,13 @@
+{
+  "stage": "code-generation",
+  "unit": "u8-ci-quality",
+  "version": 1,
+  "writes": [
+    { "path": "eslint.config.js" },
+    { "path": "package.json" },
+    { "path": "angular.json" },
+    { "path": "karma.conf.cjs" },
+    { "path": "scripts/check-coverage.mjs" },
+    { "path": ".github/workflows/ci.yml" }
+  ]
+}

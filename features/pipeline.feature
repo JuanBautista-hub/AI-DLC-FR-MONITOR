@@ -55,7 +55,7 @@ Característica: Pipeline de etapas y visor de documento
       """
     Cuando abro el documento "aidlc/spaces/default/intents/261204-adopcion-aidlc/construction/u2-pipeline-document/functional-design/functional-spec.md"
     Entonces el documento se marca como "success"
-    Y el HTML renderizado contiene "<h1>Título</h1>"
+    Y el HTML renderizado contiene ">Título</h1>"
     Y el HTML renderizado contiene "<strong>negrita</strong>"
     Y el HTML renderizado escapa el script como "&lt;script&gt;"
 

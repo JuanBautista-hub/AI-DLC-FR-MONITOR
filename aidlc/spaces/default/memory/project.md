@@ -68,6 +68,14 @@
 
 - ALWAYS validar y formatear el código con ESLint + Prettier antes de integrar un cambio. (affirmed 2026-12-04)
 
+- ALWAYS mantener un piso de 80 % de cobertura de líneas antes de integrar un cambio a `main`, verificado en CI sobre la app Angular y sobre el servidor. (project.md, affirmed 2026-12-04; reconfirmado en la entrevista Q2 = B con Q4 = A) (affirmed 2026-12-12)
+
+- ALWAYS validar y formatear el código con ESLint + Prettier antes de integrar un cambio, con lint y `format:check` ejecutados en CI. (project.md, affirmed 2026-12-04; CI obligatorio confirmado en la entrevista Q4 = A) (affirmed 2026-12-12)
+
+- ALWAYS construir el frontend del visor con Angular y componentes. (team.md, learned 2026-12-05; reconfirmado en la entrevista Q3 = A) (affirmed 2026-12-12)
+
+- ALWAYS usar RFC 9457 (`application/problem+json`) para las respuestas de error de la API. (team.md, learned 2026-12-05) (affirmed 2026-12-12)
+
 ## Corrections
 
 <!-- Project-specific corrections from human feedback. -->

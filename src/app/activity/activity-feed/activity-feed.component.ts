@@ -1,11 +1,7 @@
 import { Component, input, output } from '@angular/core';
 
 import type { ViewStatus } from '../../intents/models/intent-view.models';
-import {
-  eventLabel,
-  formatActivityTime,
-  type ActivityEventView,
-} from '../models/activity-view.models';
+import { eventLabel, formatActivityTime, type ActivityEventView } from '../models/activity-view.models';
 
 /**
  * Feed de actividad real (US4.1). Presentacional: recibe los eventos y los

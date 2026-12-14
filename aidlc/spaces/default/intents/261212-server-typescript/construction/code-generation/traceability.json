@@ -1,0 +1,43 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": [
+    "FR1.1",
+    "FR2.1",
+    "FR2.2",
+    "FR2.3",
+    "NFR1",
+    "NFR2",
+    "NFR3",
+    "NFR4",
+    "BR1.1",
+    "BR1.2",
+    "BR1.3",
+    "BR1.4",
+    "BR1.5",
+    "BR1.6",
+    "BR1.7",
+    "BR1.8",
+    "BR1.9",
+    "BR1.10"
+  ],
+  "coverage": [
+    { "id": "FR1.1", "status": "OK", "target": "server/tests/routes.test.js" },
+    { "id": "FR2.1", "status": "OK", "target": "server/services/ai-providers.ts" },
+    { "id": "FR2.2", "status": "OK", "target": "server/services/file-service.ts" },
+    { "id": "FR2.3", "status": "OK", "target": "server/services/store.ts" },
+    { "id": "NFR1", "status": "OK", "target": "server/routes/route-adapters.ts" },
+    { "id": "NFR2", "status": "OK", "target": "package.json" },
+    { "id": "NFR3", "status": "OK", "target": "server/lib/http.ts" },
+    { "id": "NFR4", "status": "OK", "target": "server/lib/fs-utils.ts" },
+    { "id": "BR1.1", "status": "OK", "target": "server/routes/routes.ts" },
+    { "id": "BR1.2", "status": "OK", "target": "server/routes/workspace-routes.ts" },
+    { "id": "BR1.3", "status": "OK", "target": "server/services/file-service.ts" },
+    { "id": "BR1.4", "status": "OK", "target": "server/lib/http.ts" },
+    { "id": "BR1.5", "status": "OK", "target": "server/services/ai.ts" },
+    { "id": "BR1.6", "status": "OK", "target": "server/services/ai.ts" },
+    { "id": "BR1.7", "status": "OK", "target": "server/services/store.ts" },
+    { "id": "BR1.8", "status": "OK", "target": "server/services/agent.ts" },
+    { "id": "BR1.9", "status": "OK", "target": "server.ts" },
+    { "id": "BR1.10", "status": "OK", "target": "server/tests/service-ports.test.js" }
+  ]
+}

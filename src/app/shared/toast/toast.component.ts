@@ -52,9 +52,7 @@ export class ToastComponent {
   readonly maxVisible = input<number>(MAX_TOASTS);
   readonly dismissed = output<string>();
 
-  protected readonly visible = computed(() =>
-    visibleToasts(this.toasts(), this.maxVisible()),
-  );
+  protected readonly visible = computed(() => visibleToasts(this.toasts(), this.maxVisible()));
 
   protected roleFor(level: ToastLevel): 'status' | 'alert' {
     return toastAriaRole(level);

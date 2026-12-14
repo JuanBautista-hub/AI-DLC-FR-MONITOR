@@ -1,0 +1,50 @@
+{
+  "stage": "functional-design",
+  "unit": "u3-edit-drafts",
+  "upstream_ids": [
+    "AC2.3.1",
+    "AC2.3.2",
+    "AC2.4.1",
+    "AC2.4.2",
+    "AC2.4.3",
+    "AC5.1.1",
+    "AC5.1.2"
+  ],
+  "coverage": [
+    {
+      "id": "AC2.3.1",
+      "status": "OK",
+      "target": "BR2.3"
+    },
+    {
+      "id": "AC2.3.2",
+      "status": "OK",
+      "target": "BR2.3"
+    },
+    {
+      "id": "AC2.4.1",
+      "status": "OK",
+      "target": "BR2.6"
+    },
+    {
+      "id": "AC2.4.2",
+      "status": "OK",
+      "target": "BR2.4"
+    },
+    {
+      "id": "AC2.4.3",
+      "status": "OK",
+      "target": "BR2.5"
+    },
+    {
+      "id": "AC5.1.1",
+      "status": "N/A",
+      "target": "u4-history-diff"
+    },
+    {
+      "id": "AC5.1.2",
+      "status": "OK",
+      "target": "BR5.1"
+    }
+  ]
+}

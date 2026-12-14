@@ -9,6 +9,7 @@ import {
   type ViewStatus,
 } from '../../intents/models/intent-view.models';
 import { ViewerDataService, ViewerProblemError } from '../../intents/services/viewer-data.service';
+import { ArtifactDraftService } from '../../workspace/services/artifact-draft.service';
 import {
   documentFileLabel,
   documentViewStatus,
@@ -323,6 +324,7 @@ const KIND_LABELS: Readonly<Record<DocumentKind, string>> = {
 })
 export class DocumentViewerComponent implements OnDestroy {
   private readonly data = inject(ViewerDataService);
+  private readonly drafts = inject(ArtifactDraftService);
 
   readonly path = input<string>('');
   readonly kind = input<DocumentKind | null>(null);
@@ -423,7 +425,7 @@ export class DocumentViewerComponent implements OnDestroy {
   }
 
   protected startEditing(): void {
-    const stored = this.data.getDraft(this.activePath());
+    const stored = this.drafts.getDraft(this.activePath());
     this.draftBaseMtime = stored?.baseMtime ?? this.mtime();
     this.draft.set(stored?.content ?? this.content());
     this.saveError.set(null);
@@ -435,13 +437,13 @@ export class DocumentViewerComponent implements OnDestroy {
     this.draft.set(value);
     const baseMtime = this.draftBaseMtime ?? this.mtime();
     if (baseMtime !== null) {
-      this.data.setDraft(this.activePath(), value, baseMtime);
+      this.drafts.setDraft(this.activePath(), value, baseMtime);
       this.hasDraft.set(true);
     }
   }
 
   protected cancelEditing(): void {
-    this.data.clearDraft(this.activePath());
+    this.drafts.clearDraft(this.activePath());
     this.draftBaseMtime = null;
     this.hasDraft.set(false);
     this.editing.set(false);
@@ -464,10 +466,10 @@ export class DocumentViewerComponent implements OnDestroy {
         this.saving.set(false);
         // Si otra instancia del visor escribió un borrador más nuevo sobre el
         // mismo documento, ese texto manda y no se toca.
-        const stored = this.data.getDraft(path);
+        const stored = this.drafts.getDraft(path);
         if (stored && stored.content !== text && stored.content !== this.draft()) return;
         if (this.activePath() !== path) {
-          this.data.clearDraft(path);
+          this.drafts.clearDraft(path);
           return;
         }
         this.mtime.set(updatedMtime);
@@ -475,11 +477,11 @@ export class DocumentViewerComponent implements OnDestroy {
         // se conserva como borrador sobre la versión recién guardada.
         if (this.draft() !== text) {
           this.draftBaseMtime = updatedMtime;
-          this.data.setDraft(path, this.draft(), updatedMtime);
+          this.drafts.setDraft(path, this.draft(), updatedMtime);
           this.hasDraft.set(true);
           return;
         }
-        this.data.clearDraft(path);
+        this.drafts.clearDraft(path);
         this.draftBaseMtime = null;
         this.hasDraft.set(false);
         this.content.set(text);
@@ -495,34 +497,15 @@ export class DocumentViewerComponent implements OnDestroy {
         const conflict = failure instanceof ViewerProblemError && failure.problem.status === 409;
         if (!conflict) {
           // El borrador se conserva para que la persona pueda reintentarlo.
-          this.data.setDraftError(path, message);
+          this.drafts.setDraftError(path, message);
           if (this.activePath() === path) this.saveError.set(message);
           return;
         }
         // Conflicto de versión: se relee la versión actual y el borrador se
         // rebasa sobre ella, de modo que un nuevo guardado es una decisión
         // explícita de la persona y no una sobrescritura silenciosa.
-        this.data.getDocument(path).subscribe({
-          next: (document) => {
-            const current = typeof document.mtimeMs === 'number' ? document.mtimeMs : null;
-            const notice = `${message}. El archivo cambió en disco; el borrador se conserva y un nuevo guardado sobrescribe la versión actual.`;
-            // Igual que en el guardado correcto: si otra instancia del visor dejó
-            // un borrador más nuevo, ese texto manda y no se rebasa con el enviado.
-            const stored = this.data.getDraft(path);
-            const foreign = Boolean(stored && stored.content !== text && stored.content !== this.draft());
-            if (current !== null && !foreign) {
-              const newest = this.activePath() === path && this.draft() !== text ? this.draft() : text;
-              this.data.setDraft(path, newest, current);
-              if (this.activePath() === path) this.draftBaseMtime = current;
-            }
-            this.data.setDraftError(path, notice);
-            if (this.activePath() === path) this.saveError.set(notice);
-          },
-          error: () => {
-            this.data.setDraftError(path, message);
-            if (this.activePath() === path) this.saveError.set(message);
-          },
-        });
+        this.drafts.setDraftError(path, message);
+        if (this.activePath() === path) this.saveError.set(message);
       },
     });
   }
@@ -543,7 +526,7 @@ export class DocumentViewerComponent implements OnDestroy {
     // Un guardado en curso sobre el mismo documento sigue bloqueando el editor.
     if (!(this.saveInFlight && this.savingPath === trimmed)) this.saving.set(false);
     this.activePath.set(trimmed);
-    const storedDraft = trimmed ? this.data.getDraft(trimmed) : null;
+    const storedDraft = trimmed ? this.drafts.getDraft(trimmed) : null;
     this.hasDraft.set(Boolean(storedDraft));
     this.draftError.set(storedDraft?.error ?? '');
     try {

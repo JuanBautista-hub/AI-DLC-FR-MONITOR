@@ -96,13 +96,7 @@ describe('activity-view models', () => {
         },
       ]);
 
-      expect(Object.keys(feed.events[0]).sort()).toEqual([
-        'actor',
-        'event',
-        'id',
-        'stage',
-        'timestamp',
-      ]);
+      expect(Object.keys(feed.events[0]).sort()).toEqual(['actor', 'event', 'id', 'stage', 'timestamp']);
     });
   });
 

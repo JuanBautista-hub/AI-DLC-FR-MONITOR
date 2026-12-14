@@ -1,0 +1,12 @@
+manifest	85da6183e1d883b06c1facc49838d18fd31f358fa82de73815e1d6c80884466d	-
+	features/steps/workspace-block-actions.steps.ts	100644	1753b92ba83823a2b40c479250f59c5a0ec4057afbf58454745d6290c2b48019
+	features/workspace-block-actions.feature	100644	a2ebfe93277d6287e0b48161b1b0610c5cd1e2df924973a2ed851f942cf70a87
+	src/app/workspace/block-actions/block-actions.component.spec.ts	100644	7195b49ca2db9430cda50931f39e2968936cca6d396c159508f12b6c405b42a4
+	src/app/workspace/block-actions/block-actions.component.ts	100644	ec4ee9c7c5f366b99942d436b5e4a8bf70d1414b82aea5280c22df88854f5b55
+	src/app/workspace/content-view/content-view.component.spec.ts	100644	9e733d5f4683d30ba4be906ab1c9d0e1ac8900f6b38d4283dabb2082439fed8c
+	src/app/workspace/content-view/content-view.component.ts	100644	d1f218f8b95c920b8a888492ee71da4ea47c7ee1c2225c412696fba668384559
+	src/app/workspace/editor-panel/editor-panel.component.spec.ts	100644	e6535e7e77a624a48a4dadd37deae4741f0edb0dbd545e6dfde5d5adffda7b23
+	src/app/workspace/editor-panel/editor-panel.component.ts	100644	06ec763ad0591f79f5fd105d27c05b552f6cf2002b56b87620a9895e9523dddc
+	src/app/workspace/models/block-actions.models.ts	100644	9230e34af3d861259f7663a17c3cf03056421d98f785fdd58639fc2f0367f842
+	src/app/workspace/models/editor-context.models.ts	100644	ccf330227211e0125821fa580c09aa436064ef334558553eef6b9feb137cef6c
+	src/app/workspace/workspace-view/workspace-view.component.ts	100644	e219140ed46c54459d2575e2a9a068716df07b19d3ab16962eef2b61ace3981a

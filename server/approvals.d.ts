@@ -37,10 +37,7 @@ export const WORKSPACE_SCOPE: string;
 export function inScope(intent: string, scope: string): boolean;
 
 /** Filtra las aprobaciones por el ámbito pedido. */
-export function filterByScope(
-  approvals: readonly PendingApproval[],
-  scope: string,
-): PendingApproval[];
+export function filterByScope(approvals: readonly PendingApproval[], scope: string): PendingApproval[];
 
 /** Aprobaciones pendientes del ámbito (por defecto, todo el espacio de trabajo). */
 export function listPending(scope?: string): PendingApproval[];

@@ -3,12 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { ApprovalView } from '../models/approval-view.models';
 import { ApprovalHistoryComponent } from './approval-history.component';
 
-function decision(
-  id: string,
-  value: string,
-  date = '2026-12-05T10:00:00.000Z',
-  intent = '',
-): ApprovalView {
+function decision(id: string, value: string, date = '2026-12-05T10:00:00.000Z', intent = ''): ApprovalView {
   return {
     id,
     stage: 'code-generation',

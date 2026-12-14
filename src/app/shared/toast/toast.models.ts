@@ -36,9 +36,7 @@ const TOAST_ICONS: Readonly<Record<ToastLevel, string>> = {
 
 /** Normaliza un nivel recibido de la API; `null` si no es un nivel conocido. */
 export function normalizeToastLevel(value: unknown): ToastLevel | null {
-  return value === 'info' || value === 'success' || value === 'warning' || value === 'error'
-    ? value
-    : null;
+  return value === 'info' || value === 'success' || value === 'warning' || value === 'error' ? value : null;
 }
 
 /** Encola un toast agrupando ráfagas idénticas y limitando la cola a `MAX_TOASTS`. */
@@ -71,10 +69,7 @@ export function dismissToast(queue: readonly ToastMessage[], id: string): readon
 }
 
 /** Toasts visibles: nunca más de `max`, mostrando los más recientes. */
-export function visibleToasts(
-  queue: readonly ToastMessage[],
-  max = MAX_TOASTS,
-): readonly ToastMessage[] {
+export function visibleToasts(queue: readonly ToastMessage[], max = MAX_TOASTS): readonly ToastMessage[] {
   return queue.length > max ? queue.slice(queue.length - max) : queue;
 }
 

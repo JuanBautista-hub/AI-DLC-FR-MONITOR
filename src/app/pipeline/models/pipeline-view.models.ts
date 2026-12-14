@@ -2,12 +2,7 @@
  * Funciones puras de la vista de pipeline (US2.1). No dependen de Angular: las
  * consumen los componentes, los servicios y los escenarios BDD.
  */
-import type {
-  StageArtifact,
-  StageStatus,
-  StageView,
-  ViewStatus,
-} from '../../intents/models/intent-view.models';
+import type { StageArtifact, StageStatus, StageView, ViewStatus } from '../../intents/models/intent-view.models';
 
 const PHASE_ORDER: readonly string[] = ['initialization', 'ideation', 'inception', 'construction', 'operation'];
 

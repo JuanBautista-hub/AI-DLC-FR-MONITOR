@@ -1,0 +1,13 @@
+manifest	b6b00acbfa65334c82bf0918dcac1d51f8d6c4cfbaa0d8de7f9c20a6d4c298e4	-
+	features/steps/workspace-edit-drafts.steps.ts	100644	8f533ad38169152e169098675275e22dd0296e0cd26f8b3cf3892a7d9aef88cd
+	features/workspace-edit-drafts.feature	100644	a45a1b61007a1c9d5037e8ce5862130c9c16dec5266fd386c9568480974ecda5
+	src/app/document/document-viewer/document-viewer.component.spec.ts	100644	3a072e0d76f74963f0b473b331c0501cf6103900a658c070be979f99338d1784
+	src/app/document/document-viewer/document-viewer.component.ts	100644	88065bd155778d17c92c893cc9bd281fa32a46186977b7fadc5e2e818f0ff2a3
+	src/app/intents/services/viewer-data.service.ts	100644	85b8ce40902d0a127bbaf832677c4ac044a1aef2b4cf9c999c24e10dc8c9718d
+	src/app/workspace/editor-panel/editor-panel.component.spec.ts	100644	a5876f44d8618d83ffe70419928f6bc27bcecb510b3794a543b034c3715c29d3
+	src/app/workspace/editor-panel/editor-panel.component.ts	100644	bb6b925e57e91898295b4a2c64cab9d337a611e84400dc765d036df5634b6286
+	src/app/workspace/models/workspace.models.ts	100644	d786bb075d967fc4dbcea2ef8bde4eaef974d1dbe7a5946b335f84d660a550a4
+	src/app/workspace/services/artifact-draft.service.spec.ts	100644	c3d404c28f795fc6a76b27743ceb55f318ed9bca0f8ddffa1ca914993bc08cee
+	src/app/workspace/services/artifact-draft.service.ts	100644	b230a1c953bfc74b2dfc5d1ec7a23f70c69df1bf114b2ee7d4caf623ace08373
+	src/app/workspace/workspace-view/workspace-view.component.spec.ts	100644	3dea563d216ec1bf60df440119c8a12dd15d7c3e4aadd9865fb66ae3cd7b4fe3
+	src/app/workspace/workspace-view/workspace-view.component.ts	100644	e319d69dcac275ba4ba893b8519fd46bd3d63d21370a29bf42481a1769f97fc1

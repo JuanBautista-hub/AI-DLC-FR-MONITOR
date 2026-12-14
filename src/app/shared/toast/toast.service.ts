@@ -35,9 +35,7 @@ export class ToastService implements OnDestroy {
     const next = pushToast(this._toasts(), level, message, this.nextId());
     this._toasts.set(next);
 
-    const current = [...next]
-      .reverse()
-      .find((item) => item.level === level && item.message === message.trim());
+    const current = [...next].reverse().find((item) => item.level === level && item.message === message.trim());
     if (!current) return;
 
     this.ensureOverlay();
@@ -74,9 +72,7 @@ export class ToastService implements OnDestroy {
       panelClass: 'aidlc-toast-panel',
       scrollStrategy: this.overlay.scrollStrategies.noop(),
     });
-    this.componentRef = this.overlayRef.attach(
-      new ComponentPortal(ToastComponent, null, this.injector),
-    );
+    this.componentRef = this.overlayRef.attach(new ComponentPortal(ToastComponent, null, this.injector));
     this.componentRef.setInput('maxVisible', MAX_TOASTS);
     this.componentRef.instance.dismissed.subscribe((id: string) => this.dismiss(id));
   }

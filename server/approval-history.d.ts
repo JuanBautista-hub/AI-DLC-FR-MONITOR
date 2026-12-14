@@ -42,10 +42,7 @@ export interface ApprovalHistoryPage {
  * primero). El `intent` es el trabajo al que pertenece el audit y cada fila lo
  * declara.
  */
-export function toApprovalDecisions(
-  entries: readonly AuditEntry[],
-  intent?: string,
-): ApprovalDecision[];
+export function toApprovalDecisions(entries: readonly AuditEntry[], intent?: string): ApprovalDecision[];
 
 /**
  * Agrega el historial de todos los intents del espacio de trabajo: cada
@@ -53,14 +50,10 @@ export function toApprovalDecisions(
  * conjunto agregado, sin repetidas y de la decisión más reciente a la más
  * antigua.
  */
-export function aggregateApprovalDecisions(
-  intentLists: readonly IntentAudit[],
-): ApprovalDecision[];
+export function aggregateApprovalDecisions(intentLists: readonly IntentAudit[]): ApprovalDecision[];
 
 /** Une las decisiones de varios intents, sin repetidas y de la más reciente a la más antigua. */
-export function mergeDecisions(
-  decisionLists: readonly (readonly ApprovalDecision[])[],
-): ApprovalDecision[];
+export function mergeDecisions(decisionLists: readonly (readonly ApprovalDecision[])[]): ApprovalDecision[];
 
 /** Aplica `limit`/`offset` al historial completo. */
 export function paginateApprovalDecisions(

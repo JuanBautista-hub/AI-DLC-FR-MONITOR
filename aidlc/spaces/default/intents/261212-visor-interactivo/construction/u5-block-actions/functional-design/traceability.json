@@ -1,0 +1,50 @@
+{
+  "stage": "functional-design",
+  "unit": "u5-block-actions",
+  "upstream_ids": [
+    "AC2.3.1",
+    "AC2.3.2",
+    "AC3.1.1",
+    "AC3.3.1",
+    "AC3.3.2",
+    "AC3.4.1",
+    "AC4.4.1"
+  ],
+  "coverage": [
+    {
+      "id": "AC2.3.1",
+      "status": "OK",
+      "target": "functional-spec.md"
+    },
+    {
+      "id": "AC2.3.2",
+      "status": "OK",
+      "target": "functional-spec.md"
+    },
+    {
+      "id": "AC3.1.1",
+      "status": "OK",
+      "target": "functional-spec.md"
+    },
+    {
+      "id": "AC3.3.1",
+      "status": "OK",
+      "target": "functional-spec.md"
+    },
+    {
+      "id": "AC3.3.2",
+      "status": "OK",
+      "target": "functional-spec.md"
+    },
+    {
+      "id": "AC3.4.1",
+      "status": "OK",
+      "target": "functional-spec.md"
+    },
+    {
+      "id": "AC4.4.1",
+      "status": "OK",
+      "target": "functional-spec.md"
+    }
+  ]
+}

@@ -19,7 +19,7 @@ import {
 
 // Módulos del backend (contrato C1): el feed que sirve `GET /api/activity` y el
 // cuerpo de problema RFC 9457 de la API nueva/reconciliada.
-import * as activityModule from '../../server/activity.js';
+import * as activityModule from '../../server/services/activity.js';
 import * as httpModule from '../../server/lib/http.js';
 
 /** Entrada del audit tal y como la devuelve `parseAudit` (backend). */
@@ -123,23 +123,17 @@ Then('veo {int} evento en el feed', function (expected: number) {
   assert.equal((state.feed?.events ?? []).length, expected);
 });
 
-Then(
-  'el evento {string} muestra el actor {string}',
-  function (id: string, expectedActor: string) {
-    const event = (state.feed?.events ?? []).find((item) => item.id === id);
-    assert.ok(event, `No se encontró el evento ${id}`);
-    assert.equal(event.actor, expectedActor);
-  },
-);
+Then('el evento {string} muestra el actor {string}', function (id: string, expectedActor: string) {
+  const event = (state.feed?.events ?? []).find((item) => item.id === id);
+  assert.ok(event, `No se encontró el evento ${id}`);
+  assert.equal(event.actor, expectedActor);
+});
 
-Then(
-  'el evento {string} muestra la hora {string}',
-  function (id: string, expectedTime: string) {
-    const event = (state.feed?.events ?? []).find((item) => item.id === id);
-    assert.ok(event, `No se encontró el evento ${id}`);
-    assert.equal(formatActivityTime(event.timestamp), expectedTime);
-  },
-);
+Then('el evento {string} muestra la hora {string}', function (id: string, expectedTime: string) {
+  const event = (state.feed?.events ?? []).find((item) => item.id === id);
+  assert.ok(event, `No se encontró el evento ${id}`);
+  assert.equal(formatActivityTime(event.timestamp), expectedTime);
+});
 
 Then('el estado del feed es {string}', function (expected: string) {
   assert.equal(state.status, expected);
@@ -149,22 +143,19 @@ Given('un feed con el evento {string}', function (id: string) {
   state.events = [sampleEvent(id, 'developer-agent')];
 });
 
-When(
-  'llega por SSE el evento {string} del actor {string}',
-  function (id: string, actor: string) {
-    const activity = activityFromViewerEvent({
-      type: 'sync',
-      id,
-      timestamp: '2026-12-05T10:10:00.000Z',
-      event: 'REVIEW_REQUESTED',
-      stage: 'code-generation',
-      actor,
-    });
-    assert.ok(activity, 'El evento SSE no se pudo adaptar');
-    state.events = prependActivity(state.events ?? [], activity);
-    state.pageReload = undefined;
-  },
-);
+When('llega por SSE el evento {string} del actor {string}', function (id: string, actor: string) {
+  const activity = activityFromViewerEvent({
+    type: 'sync',
+    id,
+    timestamp: '2026-12-05T10:10:00.000Z',
+    event: 'REVIEW_REQUESTED',
+    stage: 'code-generation',
+    actor,
+  });
+  assert.ok(activity, 'El evento SSE no se pudo adaptar');
+  state.events = prependActivity(state.events ?? [], activity);
+  state.pageReload = undefined;
+});
 
 Then('el feed contiene {int} eventos', function (expected: number) {
   assert.equal((state.events ?? []).length, expected);
@@ -195,18 +186,15 @@ Given('un audit con un evento ilegible y uno legible', function () {
   ];
 });
 
-Given(
-  'el evento notable {string} de la etapa {string}',
-  function (eventName: string, stage: string) {
-    state.notable = {
-      id: 'n1',
-      timestamp: '2026-12-05T10:00:00.000Z',
-      event: eventName,
-      stage,
-      actor: 'developer-agent',
-    };
-  },
-);
+Given('el evento notable {string} de la etapa {string}', function (eventName: string, stage: string) {
+  state.notable = {
+    id: 'n1',
+    timestamp: '2026-12-05T10:00:00.000Z',
+    event: eventName,
+    stage,
+    actor: 'developer-agent',
+  };
+});
 
 When('ocurre el evento', function () {
   assert.ok(state.notable, 'No se preparó ningún evento notable');
@@ -220,10 +208,7 @@ Then('aparece un toast de nivel {string}', function (expected: string) {
 
 Then('el toast indica {string}', function (expected: string) {
   assert.ok(state.toast, 'No se generó ningún toast');
-  assert.ok(
-    state.toast.message.includes(expected),
-    `El toast "${state.toast.message}" no indica ${expected}`,
-  );
+  assert.ok(state.toast.message.includes(expected), `El toast "${state.toast.message}" no indica ${expected}`);
 });
 
 Given('{int} eventos notables idénticos', function (times: number) {
@@ -312,14 +297,11 @@ Then(
   },
 );
 
-Then(
-  'el evento {int} del feed del backend muestra la hora {string}',
-  function (index: number, expected: string) {
-    const event = (state.backendFeed ?? [])[index];
-    assert.ok(event, `No se encontró el evento ${index} del feed del backend`);
-    assert.equal(formatActivityTime(event.timestamp), expected);
-  },
-);
+Then('el evento {int} del feed del backend muestra la hora {string}', function (index: number, expected: string) {
+  const event = (state.backendFeed ?? [])[index];
+  assert.ok(event, `No se encontró el evento ${index} del feed del backend`);
+  assert.equal(formatActivityTime(event.timestamp), expected);
+});
 
 // ---------- Cuerpo de problema RFC 9457 ----------
 

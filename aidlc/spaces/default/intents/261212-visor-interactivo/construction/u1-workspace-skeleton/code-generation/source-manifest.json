@@ -1,0 +1,22 @@
+{
+  "stage": "code-generation",
+  "unit": "u1-workspace-skeleton",
+  "version": 1,
+  "writes": [
+    { "path": "src/app/workspace/models/workspace.models.ts" },
+    { "path": "src/app/workspace/models/workspace.models.spec.ts" },
+    { "path": "src/app/workspace/services/markdown-render.service.ts" },
+    { "path": "src/app/workspace/services/markdown-render.service.spec.ts" },
+    { "path": "src/app/workspace/services/artifact-analyzer.service.ts" },
+    { "path": "src/app/workspace/services/artifact-analyzer.service.spec.ts" },
+    { "path": "src/app/workspace/outline-panel/outline-panel.component.ts" },
+    { "path": "src/app/workspace/outline-panel/outline-panel.component.spec.ts" },
+    { "path": "src/app/workspace/content-view/content-view.component.ts" },
+    { "path": "src/app/workspace/content-view/content-view.component.spec.ts" },
+    { "path": "src/app/workspace/workspace-view/workspace-view.component.ts" },
+    { "path": "src/app/workspace/workspace-view/workspace-view.component.spec.ts" },
+    { "path": "src/app/document/models/document-view.models.ts" },
+    { "path": "src/app/document/models/document-view.models.spec.ts" },
+    { "path": "src/app/app.routes.ts" }
+  ]
+}
