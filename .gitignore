@@ -1,6 +1,7 @@
 backups/
 node_modules/
 data/
+dist/
 .viewer-state.json*
 .viewer-ai.json*
 
