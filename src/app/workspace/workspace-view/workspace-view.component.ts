@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import type { Subscription } from 'rxjs';
 import { take } from 'rxjs';
+import { Router } from '@angular/router';
 
 import { ViewerDataService, ViewerProblemError } from '../../intents/services/viewer-data.service';
 import type { ArtifactAnalysis, FilterSelection, Section } from '../models/workspace.models';
@@ -40,115 +41,193 @@ type WorkspaceState = 'empty' | 'loading' | 'ready' | 'empty-doc' | 'partial' | 
   standalone: true,
   imports: [OutlinePanelComponent, ContentViewComponent, EditorPanelComponent, ToolsPanelComponent],
   template: `
-    <div class="workspace" data-testid="workspace">
-      <header class="toolbar">
-        <input type="search" placeholder="Buscar" aria-label="Buscar en el documento" data-testid="workspace-search" />
+    <div class="workspace min-h-0 bg-bg text-ink" data-testid="workspace">
+      <header class="toolbar sticky top-0 z-20 flex min-h-14 items-center gap-2 border-b border-border bg-panel/95 px-4 py-2 backdrop-blur">
+        <input class="min-w-32 max-w-md flex-1 rounded-lg border border-border bg-panel px-3 py-2 text-ink placeholder:text-dim" type="search" placeholder="Buscar" aria-label="Buscar en el documento" data-testid="workspace-search" />
         @if (kind === 'markdown' && editable && !editorOpen) {
-          <button #editButton type="button" data-testid="workspace-edit" (click)="openEditor()">Editar</button>
+          <button #editButton class="rounded-lg border border-border bg-panel px-3 py-2 text-sm text-ink hover:bg-panel-2" type="button" data-testid="workspace-edit" (click)="openEditor()">Editar</button>
+        }
+        @if (path) {
+          <button type="button" class="workspace-return rounded-lg border border-border bg-panel px-3 py-2 text-sm text-ink hover:bg-panel-2" data-testid="workspace-return" (click)="returnToList()">Volver a artefactos</button>
         }
         <button
           type="button"
+          class="rounded-lg border border-border bg-panel px-3 py-2 text-sm text-ink hover:bg-panel-2"
           data-testid="toggle-tools"
           [attr.aria-expanded]="toolsOpen"
           (click)="toolsOpen = !toolsOpen"
         >
           Herramientas IA
         </button>
-        <button type="button" data-testid="toggle-history">Historial</button>
+        <button class="rounded-lg border border-border bg-panel px-3 py-2 text-sm text-ink hover:bg-panel-2" type="button" data-testid="toggle-history">Historial</button>
       </header>
 
       @if (state === 'error') {
-        <div class="banner error" role="alert" data-testid="workspace-error">{{ errorMessage }}</div>
+        <div class="banner error m-4 rounded-xl border border-red bg-red-soft p-4 text-ink" role="alert" data-testid="workspace-error">{{ errorMessage }}</div>
       } @else if (state === 'loading') {
-        <div class="banner" data-testid="workspace-loading">Cargando…</div>
+        <div class="banner m-4 rounded-xl border border-border bg-panel p-4 text-dim" data-testid="workspace-loading">Cargando…</div>
       } @else if (state === 'empty' || state === 'empty-doc') {
-        <div class="banner" data-testid="workspace-empty">No hay contenido para mostrar.</div>
-      } @else if (state === 'partial') {
-        <div class="banner warn" data-testid="workspace-partial">Contenido cargado; el refresco falló.</div>
+        <div class="banner m-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-panel p-4 text-dim" data-testid="workspace-empty">
+          No hay un artefacto seleccionado. Elige un archivo Markdown desde Intents o Pipeline.
+          <button type="button" class="workspace-return rounded-lg border border-border bg-panel px-3 py-2 text-sm text-ink hover:bg-panel-2" (click)="returnToList()">Volver a Intents</button>
+        </div>
       } @else {
-        <div class="layout" [class.with-tools]="toolsOpen">
-          <aidlc-outline-panel
-            [sections]="sections"
-            [showFilters]="kind === 'markdown'"
-            [invariantCount]="analysis?.invariantCount ?? 0"
-            [pendingTasksCount]="pendingTasksCount"
-            [pendingTasksFilterActive]="filterSelection.pendingTasks"
-            [invariantFilterActive]="filterSelection.invariants"
-            [filtersActive]="filtersActive"
-            [filterHasMatches]="filterHasMatches"
-            [filterMatchesCount]="highlightLines.length"
-            (jumpTo)="onJump($event)"
-            (togglePendingTasks)="togglePendingTasks()"
-            (toggleInvariants)="toggleInvariants()"
-          />
-          <aidlc-content-view
-            [content]="content"
-            [kind]="kind"
-            [path]="path"
-            [highlightLines]="highlightLines"
-            [blockSource]="blockSource"
-            [blockContext]="blockContext"
-            [blockEditable]="editable"
-            [blockAiAvailable]="true"
-            [basePath]="comparison?.base?.path ?? ''"
-            [baseVersion]="comparison?.base?.version?.id ?? ''"
-            [targetPath]="comparison?.target?.path ?? ''"
-            [targetVersion]="comparison?.target?.version?.id ?? ''"
-            (blockSelected)="selectBlock($event)"
-            (blockEdit)="openBlockEditor($event)"
-            (blockAi)="deliverBlockIntent($event.context, $event.intent)"
-          />
-          @if (toolsOpen) {
-            <aidlc-tools-panel
-              [intent]="intent"
-              [stage]="stage"
-              [path]="path"
-              [activeUnit]="activeUnit"
-              [selectedSectionId]="blockContext?.sectionId ?? ''"
-              [selectedSectionTitle]="selectedSectionTitle"
-              [editable]="editable"
-              (compare)="onCompare($event)"
-              (sectionAction)="onSectionAction($event)"
-              (sectionJump)="jumpToSection($event)"
+        @if (state === 'partial') {
+          <div class="banner warn m-4 rounded-xl border border-yellow bg-yellow-soft p-3 text-ink" role="status" data-testid="workspace-partial">
+            No se pudo actualizar el documento. Se conserva la última versión cargada.
+          </div>
+        }
+        @if (state === 'ready' || state === 'partial') {
+          <div class="layout grid min-w-0 grid-cols-[minmax(14rem,18rem)_minmax(0,1fr)] items-start [&.with-tools]:grid-cols-[minmax(14rem,18rem)_minmax(0,1fr)_minmax(18rem,22rem)]" [class.with-tools]="toolsOpen">
+            <aidlc-outline-panel
+              [sections]="sections"
+              [showFilters]="kind === 'markdown'"
+              [invariantCount]="analysis?.invariantCount ?? 0"
+              [pendingTasksCount]="pendingTasksCount"
+              [pendingTasksFilterActive]="filterSelection.pendingTasks"
+              [invariantFilterActive]="filterSelection.invariants"
+              [filtersActive]="filtersActive"
+              [filterHasMatches]="filterHasMatches"
+              [filterMatchesCount]="highlightLines.length"
+              (jumpTo)="onJump($event)"
               (togglePendingTasks)="togglePendingTasks()"
               (toggleInvariants)="toggleInvariants()"
             />
+            <aidlc-content-view
+              [content]="content"
+              [kind]="kind"
+              [path]="path"
+              [highlightLines]="highlightLines"
+              [blockSource]="blockSource"
+              [blockContext]="blockContext"
+              [blockEditable]="editable"
+              [blockAiAvailable]="true"
+              [basePath]="comparison?.base?.path ?? ''"
+              [baseVersion]="comparison?.base?.version?.id ?? ''"
+              [targetPath]="comparison?.target?.path ?? ''"
+              [targetVersion]="comparison?.target?.version?.id ?? ''"
+              (blockSelected)="selectBlock($event)"
+              (blockEdit)="openBlockEditor($event)"
+              (blockAi)="deliverBlockIntent($event.context, $event.intent)"
+            />
+            @if (toolsOpen) {
+              <aidlc-tools-panel
+                [intent]="intent"
+                [stage]="stage"
+                [path]="path"
+                [activeUnit]="activeUnit"
+                [selectedSectionId]="blockContext?.sectionId ?? ''"
+                [selectedSectionTitle]="selectedSectionTitle"
+                [editable]="editable"
+                (compare)="onCompare($event)"
+                (sectionAction)="onSectionAction($event)"
+                (sectionJump)="jumpToSection($event)"
+                (togglePendingTasks)="togglePendingTasks()"
+                (toggleInvariants)="toggleInvariants()"
+              />
+            }
+          </div>
+          @if (editorOpen && kind === 'markdown' && editable) {
+            <aidlc-editor-panel
+              [path]="path"
+              [content]="content"
+              [baseMtime]="mtimeMs"
+              [editable]="editable"
+              [focusTarget]="focusTarget"
+              [blockTarget]="editorTarget"
+              (saved)="onEditorSaved($event)"
+              (closed)="closeEditor()"
+            />
           }
-        </div>
-        @if (editorOpen && kind === 'markdown' && editable) {
-          <aidlc-editor-panel
-            [path]="path"
-            [content]="content"
-            [baseMtime]="mtimeMs"
-            [editable]="editable"
-            [focusTarget]="focusTarget"
-            [blockTarget]="editorTarget"
-            (saved)="onEditorSaved($event)"
-            (closed)="closeEditor()"
-          />
         }
       }
     </div>
   `,
   styles: `
-    .layout {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      min-width: 0;
+    .workspace {
+      --workspace-border: var(--color-border, #dbe2ea);
+      --workspace-panel: var(--color-panel, #fff);
+      --workspace-ink: var(--color-ink, #172033);
+      color: var(--workspace-ink);
+      min-height: 0;
+      background: var(--workspace-panel);
     }
-    .layout.with-tools {
-      grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 3.5rem;
+      padding: 0.5rem 1rem;
+      border-bottom: 1px solid var(--workspace-border);
+      background: var(--workspace-panel);
     }
-    @media (max-width: 70rem) {
+    .toolbar input[type='search'] {
+      flex: 1 1 14rem;
+      min-width: 8rem;
+      max-width: 28rem;
+      height: 2.5rem;
+      padding: 0 0.75rem;
+      border: 1px solid var(--workspace-border);
+      border-radius: 0.5rem;
+      color: var(--workspace-ink);
+      background: var(--workspace-panel);
+    }
+    .toolbar button,
+    .workspace-return {
+      min-height: 2.5rem;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--workspace-border);
+      border-radius: 0.5rem;
+      color: var(--workspace-ink);
+      background: var(--workspace-panel);
+      font: inherit;
+      cursor: pointer;
+    }
+    .toolbar button:hover,
+    .workspace-return:hover {
+      background: color-mix(in srgb, var(--workspace-border) 30%, var(--workspace-panel));
+    }
+    .toolbar :is(button, input):focus-visible,
+    .workspace-return:focus-visible {
+      outline: 2px solid var(--color-brand, #4f46e5);
+      outline-offset: 2px;
+    }
+    .banner {
+      margin: 1rem;
+      padding: 1rem;
+      border: 1px solid var(--workspace-border);
+      border-radius: 0.75rem;
+      background: var(--workspace-panel);
+    }
+    .banner.error { border-color: #dc2626; }
+    .banner.warn { border-color: #d97706; }
+    @media (max-width: 80rem) {
       .layout.with-tools {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr);
       }
+      .layout.with-tools > aidlc-tools-panel {
+        grid-column: 1 / -1;
+      }
+    }
+    @media (max-width: 56rem) {
+      .layout,
+      .layout.with-tools { grid-template-columns: minmax(0, 1fr); }
+      .layout > aidlc-outline-panel { max-height: 15rem; }
+      .layout.with-tools > aidlc-tools-panel { grid-column: auto; }
+    }
+    @media (max-width: 42rem) {
+      .toolbar { flex-wrap: wrap; padding: 0.5rem; }
+      .toolbar input[type='search'] { flex-basis: 100%; max-width: none; }
+      .toolbar button { flex: 1 1 auto; }
     }
   `,
 })
 export class WorkspaceViewComponent implements OnChanges, OnDestroy {
   @Input() intent = '';
   @Input() stage = '';
+  @Input() phase = '';
+  @Input() unit = '';
+  @Input() returnTo = '';
   @Input() path = '';
   @Input() focusTarget?: string;
   @Input() blockAiConsumer?: (intent: BlockAiIntent) => void;
@@ -177,16 +256,37 @@ export class WorkspaceViewComponent implements OnChanges, OnDestroy {
   private readonly aiActions = inject(AiActionsService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private loadSubscription?: Subscription;
+  private eventsSubscription?: Subscription;
+  private refreshInProgress = false;
 
   constructor(
     private readonly data: ViewerDataService,
     private readonly analyzer: ArtifactAnalyzerService,
+    private readonly router: Router,
   ) {}
+
+  returnToList(): void {
+    const destination = this.returnTo === '/pipeline' || this.returnTo === '/intents' ? this.returnTo : '/intents';
+    void this.router.navigateByUrl(destination);
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (!changes['path']) return;
-    if (this.path) this.load(this.path);
-    else {
+    this.eventsSubscription?.unsubscribe();
+    if (this.path) {
+      this.load(this.path);
+      if (typeof this.data.subscribeEvents === 'function') {
+        this.eventsSubscription = this.data.subscribeEvents().subscribe({
+          next: (event) => {
+            // Backend invalidations intentionally have no path: refresh the active artifact.
+            if (event.type === 'change' && this.path) this.load(this.path, true);
+          },
+          error: () => {
+            // EventSource owns reconnect behavior; a stream setup failure is not a document refresh failure.
+          },
+        });
+      }
+    } else {
       this.loadSubscription?.unsubscribe();
       this.blockSource = this.blockContext = null;
       this.editorOpen = false;
@@ -197,25 +297,32 @@ export class WorkspaceViewComponent implements OnChanges, OnDestroy {
 
   ngOnDestroy(): void {
     this.loadSubscription?.unsubscribe();
+    this.eventsSubscription?.unsubscribe();
   }
 
-  load(path: string): void {
+  load(path: string, refresh = false): void {
     this.loadSubscription?.unsubscribe();
+    if (!refresh) this.refreshInProgress = false;
     const restoreFocus = this.contentView?.captureBlockFocus();
-    this.blockSource = this.blockContext = null;
-    this.editorOpen = false;
-    this.editorTarget = null;
-    this.editable = false;
-    this.state = 'loading';
-    this.errorMessage = '';
-    this.analysis = null;
-    this.sections = [];
-    this.highlightLines = [];
+    if (!refresh) {
+      this.blockSource = this.blockContext = null;
+      this.editorOpen = false;
+      this.editorTarget = null;
+      this.editable = false;
+      this.state = 'loading';
+      this.errorMessage = '';
+      this.analysis = null;
+      this.sections = [];
+      this.highlightLines = [];
+    }
+    this.refreshInProgress = refresh;
     this.loadSubscription = this.data
       .getDocument(path)
       .pipe(take(1))
       .subscribe({
         next: (document) => {
+          this.refreshInProgress = false;
+          this.errorMessage = '';
           this.kind = document.kind;
           this.content = document.content;
           this.editable =
@@ -238,10 +345,13 @@ export class WorkspaceViewComponent implements OnChanges, OnDestroy {
             );
         },
         error: (error: unknown) => {
-          this.state = 'error';
+          this.state = refresh ? 'partial' : 'error';
           this.errorMessage =
             error instanceof ViewerProblemError ? error.problem.title : 'No se pudo cargar el documento.';
-          console.error('No se pudo cargar el documento', { path: this.path }, error);
+          console.error('No se pudo cargar el documento', {
+            status: error instanceof ViewerProblemError ? error.problem.status : 0,
+          });
+          this.refreshInProgress = false;
         },
       });
   }

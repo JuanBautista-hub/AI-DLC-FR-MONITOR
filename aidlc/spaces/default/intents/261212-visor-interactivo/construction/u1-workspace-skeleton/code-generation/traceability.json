@@ -21,6 +21,6 @@
     { "id": "NFR3.1", "status": "OK", "target": "src/app/workspace/content-view/content-view.component.ts" },
     { "id": "NFR6.1", "status": "OK", "target": "src/app/workspace/workspace-view/workspace-view.component.ts" },
     { "id": "NFR6.2", "status": "OK", "target": "src/app/workspace/workspace-view/workspace-view.component.ts" },
-    { "id": "NFR6.3", "status": "Deferred", "target": "u7-tools-panel" }
+    { "id": "NFR6.3", "status": "OK", "target": "src/app/workspace/workspace-view/workspace-view.component.spec.ts" }
   ]
 }

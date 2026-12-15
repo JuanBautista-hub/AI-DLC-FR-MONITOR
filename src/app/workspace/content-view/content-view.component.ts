@@ -69,9 +69,10 @@ let nextActionsId = 0;
   `,
   template: `
     <div class="content-view" data-testid="content-view">
-      <div class="tabs" role="tablist">
+      <div class="tabs mb-4 flex flex-wrap gap-1 border-b border-border" role="tablist">
         <button
           type="button"
+          class="rounded-t-lg px-3 py-2 text-sm text-dim transition-colors hover:bg-panel-2 hover:text-ink aria-selected:border-b-2 aria-selected:border-brand aria-selected:bg-panel aria-selected:text-brand"
           role="tab"
           [attr.aria-selected]="mode === 'preview'"
           [class.active]="mode === 'preview'"
@@ -82,6 +83,7 @@ let nextActionsId = 0;
         </button>
         <button
           type="button"
+          class="rounded-t-lg px-3 py-2 text-sm text-dim transition-colors hover:bg-panel-2 hover:text-ink aria-selected:border-b-2 aria-selected:border-brand aria-selected:bg-panel aria-selected:text-brand"
           role="tab"
           [attr.aria-selected]="mode === 'raw'"
           [class.active]="mode === 'raw'"
@@ -93,6 +95,7 @@ let nextActionsId = 0;
         @if (kind === 'markdown' && path) {
           <button
             type="button"
+            class="rounded-t-lg px-3 py-2 text-sm text-dim transition-colors hover:bg-panel-2 hover:text-ink aria-selected:border-b-2 aria-selected:border-brand aria-selected:bg-panel aria-selected:text-brand"
             role="tab"
             id="artifact-diff-tab"
             aria-controls="artifact-diff-panel"
@@ -106,7 +109,7 @@ let nextActionsId = 0;
         }
       </div>
       @if (mode === 'raw') {
-        <pre class="raw" data-testid="content-raw">{{ content }}</pre>
+        <pre class="raw max-h-[calc(100vh-13rem)] overflow-auto whitespace-pre-wrap break-words rounded-xl border border-border bg-panel p-5 font-mono text-sm leading-relaxed text-ink" data-testid="content-raw">{{ content }}</pre>
       } @else if (mode === 'diff') {
         <section role="tabpanel" id="artifact-diff-panel" aria-labelledby="artifact-diff-tab">
           @if (diff.error) {
@@ -133,7 +136,7 @@ let nextActionsId = 0;
           }
         </section>
       } @else {
-        <article #previewRef class="preview" data-testid="content-preview">
+        <article #previewRef class="preview mx-auto w-full max-w-5xl rounded-xl border border-border bg-panel p-6 leading-relaxed text-ink shadow-sm" data-testid="content-preview">
           @for (row of rows; track $index) {
             <div
               class="preview-block"

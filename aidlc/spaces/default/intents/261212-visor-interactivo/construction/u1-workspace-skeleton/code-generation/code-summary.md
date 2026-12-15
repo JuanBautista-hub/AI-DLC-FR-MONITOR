@@ -2,7 +2,7 @@
 
 ## Resultado
 
-El código de la unidad ya estaba presente al iniciar esta ejecución, por lo que no se modificaron archivos de aplicación ni pruebas. Se inspeccionó la implementación y se ejecutaron los comandos unitarios indicados y el build de Angular.
+El código de la unidad ya estaba presente al iniciar esta ejecución. Esta corrección añade refresco del artefacto activo al recibir invalidaciones SSE `change` y conserva el contenido previo en caso de fallo.
 
 ## Implementación encontrada
 
@@ -12,6 +12,7 @@ El código de la unidad ya estaba presente al iniciar esta ejecución, por lo qu
 - `src/app/workspace/outline-panel/outline-panel.component.ts`: índice accesible con sangría, estado vacío y evento de salto.
 - `src/app/workspace/content-view/content-view.component.ts`: pestañas Previa/Raw; Angular sanitiza `[innerHTML]` y el componente restablece ids de encabezados tras el render.
 - `src/app/workspace/workspace-view/workspace-view.component.ts`: carga mediante `ViewerDataService.getDocument`, representa estados de carga/vacío/error y conecta el índice con el contenido.
+- `src/app/workspace/workspace-view/workspace-view.component.ts`: suscripción SSE limitada a la vista activa, recarga ante `change` pathless, muestra `partial` con aviso sin desmontar el documento y elimina la suscripción al destruirse; el éxito limpia el aviso y mantiene el modo seleccionado. Los errores se registran solo con estado, sin incluir datos de error sensibles.
 - `src/app/app.routes.ts`: ruta lazy `workspace`.
 - Pruebas existentes en las rutas de `workspace/` y `document-view.models.spec.ts`.
 
@@ -19,9 +20,15 @@ El código de la unidad ya estaba presente al iniciar esta ejecución, por lo qu
 
 | Comando | Resultado |
 |---|---|
-| `ng test --watch=false --include='src/app/workspace/**/*.spec.ts'` | Correcto: 119 pruebas |
+| `ng test --watch=false --include='src/app/workspace/**/*.spec.ts'` | Correcto: 123 pruebas |
 | `ng test --watch=false --include='src/app/document/models/document-view.models.spec.ts'` | Correcto: 19 pruebas |
 | `npm run build:app` | Correcto; advertencias de dependencias CommonJS preexistentes `@xterm/addon-fit` y `@xterm/xterm` |
+
+## Evidencia de esta corrección
+
+- `workspace-view.component.spec.ts`: casos para cambio disparador de recarga, evento `sync` ignorado, fallo que retiene contenido y Raw con aviso seguro, y éxito posterior que retira el aviso manteniendo Raw.
+- Trazabilidad NFR6.3: `OK`, con destino a la prueba de regresión existente.
+- Actualizados los dos archivos fuente del workspace indicados en `source-manifest.json`.
 
 Los comandos acotados no calculan ni acreditan el piso global de cobertura del 80 %; ese umbral no se modificó.
 

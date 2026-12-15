@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { of } from 'rxjs';
+import { provideRouter, Router } from '@angular/router';
 
 import {
   adaptIntentDetail,
@@ -94,8 +95,8 @@ describe('PipelineViewComponent', () => {
       files: [
         {
           unit: 'u2-pipeline-document',
-          name: 'functional-spec.md',
-          path: 'aidlc/spaces/default/intents/x/functional-spec.md',
+          name: 'result.json',
+          path: 'aidlc/spaces/default/intents/x/result.json',
           size: 2048,
         },
       ],
@@ -106,6 +107,7 @@ describe('PipelineViewComponent', () => {
       providers: [
         { provide: ViewerStateService, useValue: state },
         { provide: ViewerDataService, useValue: data },
+        provideRouter([]),
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(PipelineViewComponent);
@@ -222,6 +224,16 @@ describe('PipelineViewComponent', () => {
   });
 
   it('abre y cierra el documento de un artefacto', () => {
+    data.stageFiles = adaptStageFiles({
+      files: [
+        {
+          unit: 'u2-pipeline-document',
+          name: 'functional-spec.md',
+          path: 'aidlc/spaces/default/intents/x/functional-spec.md',
+          size: 2048,
+        },
+      ],
+    });
     state.detailStatus.set('success');
     state.selected.set(detail([{ name: 'code-generation', phase: 'construction', status: 'running' }]));
     fixture.detectChanges();
@@ -243,7 +255,49 @@ describe('PipelineViewComponent', () => {
     expect(find('pipeline-layout')?.classList.contains('document-open')).toBeFalse();
   });
 
+  it('navega con contexto al workspace para un artefacto Markdown', async () => {
+    state.selectedId.set('261204-adopcion-aidlc');
+    state.detailStatus.set('success');
+    state.selected.set(detail([{ name: 'code-generation', phase: 'construction', status: 'running' }]));
+    fixture.detectChanges();
+    fixture.detectChanges();
+    const router = TestBed.inject(Router);
+    const navigate = spyOn(router, 'navigate').and.resolveTo(true);
+    find('stage-artifact')?.click();
+    expect(navigate).toHaveBeenCalledWith(['/workspace'], jasmine.objectContaining({
+      queryParams: jasmine.objectContaining({ path: 'aidlc/spaces/default/intents/x/functional-spec.md', intent: '261204-adopcion-aidlc', phase: 'construction', stage: 'code-generation', unit: 'u2-pipeline-document', returnTo: '/intents' }),
+    }));
+  });
+
+  it('usa Pipeline como retorno al abrir Markdown desde la ruta Pipeline', () => {
+    state.selectedId.set('261204-adopcion-aidlc');
+    state.detailStatus.set('success');
+    state.selected.set(detail([{ name: 'code-generation', phase: 'construction', status: 'running' }]));
+    fixture.detectChanges();
+    fixture.detectChanges();
+    const router = TestBed.inject(Router);
+    spyOnProperty(router, 'url', 'get').and.returnValue('/pipeline');
+    const navigate = spyOn(router, 'navigate').and.resolveTo(true);
+
+    find('stage-artifact')?.click();
+
+    expect(navigate).toHaveBeenCalledWith(
+      ['/workspace'],
+      jasmine.objectContaining({ queryParams: jasmine.objectContaining({ returnTo: '/pipeline' }) }),
+    );
+  });
+
   it('cierra el archivo al seleccionar otro intent', () => {
+    data.stageFiles = adaptStageFiles({
+      files: [
+        {
+          unit: 'u2-pipeline-document',
+          name: 'captura.png',
+          path: 'aidlc/spaces/default/intents/x/captura.png',
+          size: 2048,
+        },
+      ],
+    });
     state.selectedId.set('261204-adopcion-aidlc');
     state.detailStatus.set('success');
     state.selected.set(detail([{ name: 'code-generation', phase: 'construction', status: 'running' }]));
@@ -262,6 +316,16 @@ describe('PipelineViewComponent', () => {
   });
 
   it('cierra el archivo al seleccionar otra etapa de la fase', () => {
+    data.stageFiles = adaptStageFiles({
+      files: [
+        {
+          unit: 'u2-pipeline-document',
+          name: 'captura.png',
+          path: 'aidlc/spaces/default/intents/x/captura.png',
+          size: 2048,
+        },
+      ],
+    });
     state.selectedId.set('261204-adopcion-aidlc');
     state.detailStatus.set('success');
     state.selected.set(

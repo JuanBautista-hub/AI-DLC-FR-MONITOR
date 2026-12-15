@@ -13,9 +13,10 @@ Ejecutar desde la raíz del workspace:
 ```bash
 npx ng test --watch=false --include=src/app/workspace/tools-panel/**/*.spec.ts
 npx cucumber-js features/tools-panel.feature
+npx ng test --watch=false --include=src/app/workspace/workspace-view/workspace-view.component.spec.ts --karma-config=scripts/karma.ai-actions.conf.cjs
 ```
 
-El primer comando se limita a los specs bajo `src/app/workspace/tools-panel/`; el segundo ejecuta exclusivamente la feature de U7. Verificar que ambos runners arrancan y descubren sus archivos antes de comenzar el primer ciclo de pruebas. Al añadir pruebas, usar esos mismos comandos para los ciclos Red/Green.
+El primer comando se limita a los specs bajo `src/app/workspace/tools-panel/`; el segundo ejecuta exclusivamente la feature de U7. El tercer comando ejecuta el spec de integración de Workspace con el perfil ChromeHeadless1024 existente, incluido el recorrido real del botón del panel hasta ContentView. Verificar que los runners arrancan y descubren sus archivos; usar los mismos comandos para los ciclos Red/Green.
 
 ## Alcance esperado
 

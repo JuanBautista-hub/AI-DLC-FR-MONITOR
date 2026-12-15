@@ -1,0 +1,3 @@
+manifest	15f6fbfd964d942e8b7d75056f608eac2c0037deb846718984275c4457040909	-
+	src/app/workspace/workspace-view/workspace-view.component.spec.ts	100644	86905d0846b28e40cbea6eb4d4304682d39f9628748e733d7078ade3579f61f1
+	src/app/workspace/workspace-view/workspace-view.component.ts	100644	d191e5fbb370269497aae443fab25e33eb660b08a559cd92ed950fc1bf1ced4c

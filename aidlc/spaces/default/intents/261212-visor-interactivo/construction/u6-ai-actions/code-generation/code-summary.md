@@ -4,6 +4,10 @@
 
 Correcciones R-01–R-06 de `reviews/review-01.md`, sin editar la revisión, cambiar C4, añadir endpoints, instalar dependencias ni modificar controles de U7. El manifiesto conserva los archivos de la entrega inicial y añade todos los archivos de esta corrección.
 
+En esta vuelta se corrigió la vinculación de trazabilidad de AC4.3.1 y de NFR1.1, NFR2.1, NFR3.1 y NFR6.1: cada destino `OK` contiene únicamente una ruta de archivo existente del workspace, sin explicación añadida al valor `target`, para que pase la validación de existencia.
+
+En la reparación de loop-back se verificó que esos cinco destinos `OK` apuntan a archivos existentes del workspace. Las explicaciones detalladas permanecen en este resumen, fuera de los valores estructurados `target`.
+
 ## Archivos modificados
 
 | Archivo | Cambio |

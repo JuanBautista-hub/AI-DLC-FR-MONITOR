@@ -234,9 +234,7 @@ describe('Previa contextual integrada', () => {
       'getStageFiles',
     ]);
     data.getDocument.and.returnValue(of({ path, kind: 'markdown', content: markdown, editable: true, mtimeMs: 45 }));
-    data.getIntentState.and.returnValue(
-      of({ id: 'demo', stages: [], activeStage: '' } as unknown as IntentDetail),
-    );
+    data.getIntentState.and.returnValue(of({ id: 'demo', stages: [], activeStage: '' } as unknown as IntentDetail));
     data.getStageFiles.and.returnValue(of([]));
     TestBed.configureTestingModule({
       providers: [

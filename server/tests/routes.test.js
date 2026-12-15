@@ -37,7 +37,11 @@ test('redirige la raíz y restringe vistas antiguas', async () => {
 test('sirve Angular con fallback SPA y rechaza recursos que escapan del build', async () => {
   const route = await request('/app/project');
   assert.ok([200, 503].includes(route.statusCode));
-  if (route.statusCode === 503) assert.match(String(route.body), /no está compilada/);
+  if (route.statusCode === 503) {
+    const problem = JSON.parse(String(route.body));
+    assert.equal(problem.status, 503);
+    assert.equal(problem.title, 'Error interno');
+  }
   const traversal = await request('/app/../../package.json');
   assert.equal(traversal.statusCode, 404);
 });

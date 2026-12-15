@@ -1,0 +1,15 @@
+manifest	668a7f7c046030dcd4f65f0091c926dea16282f022e7314fe923f82fbad18708	-
+	features/ai-actions.feature	100644	dae374cb3ef3a5e0ad903d94788dbd028a116ea1273bb4fc6b5d6dfe456a0ad4
+	features/steps/ai-actions.steps.ts	100644	62d140683ee9a22f629d11990fb722ff7c479e142199baf8bf160952db6becaa
+	scripts/karma.ai-actions.conf.cjs	100644	43c3cc76f1c01a78fcd58a8433841d0be80a0f8a9c17f0415d0fe8fb422ffb06
+	server/services/ai.ts	100644	6c589c916fab643c0824d9208cdf6b26c38561344859d6bb0ba091458f2e432d
+	server/tests/ai-privacy.test.js	100644	bc5568f5e07bfcb92a0ac2fbfbfb65df4ce2d972460d41d697cdca0e8f65e495
+	src/app/ai/ai-action.models.ts	100644	9d394b9772781f272f701aaaf23c0964e123377ceb76c4553d84fb705e9676a9
+	src/app/ai/ai-actions-route.spec.ts	100644	149fba04994f95f82e49638de7a1d23ea8bd188eb14f53f33702be89576cb88c
+	src/app/ai/ai-actions.service.spec.ts	100644	1059fcd69b63aceb74918c95864560644ae7717ff32be8d8df6b94b07149599b
+	src/app/ai/ai-actions.service.ts	100644	b467977a7d382117e00bbd0889ca0bb89bdfe203b36d70d63862e5b5258358f8
+	src/app/ai/ai-view/ai-view.component.spec.ts	100644	00052a6a70fc55440b63d17ba0f86408bdf09ac9cd4c73ea00acf33cd2eb9cfe
+	src/app/ai/ai-view/ai-view.component.ts	100644	facf330a96e616710f12ae3074389b3def926f4d2e19eb769486f074e041eed9
+	src/app/app-shell/app-shell.component.spec.ts	100644	22361957bb40e8f48634261d92ed07082a068a114e75f3fe57b556e726567840
+	src/app/app-shell/app-shell.component.ts	100644	54464f041cdbfd91a59a5e5a3760473b847b5713cf6bf0b4a74a7feef54e9d8e
+	src/app/workspace/workspace-view/workspace-view.component.ts	100644	84a018a42549b858b943d805509578483c3631a5017407567a098b0fd76c766b

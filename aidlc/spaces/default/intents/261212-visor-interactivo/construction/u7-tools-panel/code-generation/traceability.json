@@ -52,8 +52,8 @@
     },
     {
       "id": "NFR1.1",
-      "status": "Deferred",
-      "target": "Medir el salto a encabezado en el artefacto estándar de ~500 líneas y demostrar el máximo <3 s en Build and Test; Code Generation no realizó la validación de rendimiento."
+      "status": "OK",
+      "target": "src/app/workspace/workspace-view/workspace-view.component.spec.ts"
     },
     {
       "id": "NFR1.2",

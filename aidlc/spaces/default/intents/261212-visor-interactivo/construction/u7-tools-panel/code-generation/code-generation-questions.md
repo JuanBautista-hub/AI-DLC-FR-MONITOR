@@ -1,25 +1,22 @@
 # Code Generation Plan Approval
 
-AI-DLC writes this file when it asks you to approve the plan. To answer here
-instead of in chat, write your answer after `[Answer]:` and tell me in chat when you are done.
+AI-DLC built this plan without asking because plan approval is off for this
+piece of work. This file is the record and asks nothing; to look at a plan
+before it is built, ask in chat.
 
 ## Plan Approval
 
-Approve the code plan for u7-tools-panel?
+Built without asking: plan approval is off for this piece of work (from AIDLC_DISABLE_PLAN_APPROVAL_GUARD in C:\Users\dios_\AppData\Local\aidlc\aidlc.settings.json).
 
 - Builds: panel lateral de contexto, comparación entre etapas, acciones de sección y consultas rápidas al asistente existente.
 - Touches: `src/app/workspace/tools-panel/`, `src/app/workspace/workspace-view/workspace-view.component.ts`, `src/app/workspace/content-view/content-view.component.ts`, `features/tools-panel.feature`...
 - Tests: 8–12 pruebas unitarias/componentes, 5–8 escenarios BDD, más validaciones de teclado, estados asíncronos y límites de integración.
-- Already changed before you approved (7 files): .angular/cache/20.3.43/aidlc-viewer-app/.tsbuildinfo, .angular/cache/20.3.43/aidlc-viewer-app/angular-compiler.db, .angular/cache/20.3.43/aidlc-viewer-app/angular-compiler.db-lock, data/viewer.db-shm, data/viewer.db-wal, public/tailwind.css, scripts/karma.ai-actions.conf.cjs.
 
 Full plan: aidlc/spaces/default/intents/261212-visor-interactivo/construction/u7-tools-panel/code-generation/code-generation-plan.md
 Test instructions: aidlc/spaces/default/intents/261212-visor-interactivo/construction/u7-tools-panel/code-generation/unit-test-instructions.md
 
-[Approval Fingerprint]: sha256:v3:8e3980ef88ae8c99b0b221562818a7e66ce2863da1b23dda12ee5b931514b152
-[Planned Source]: 10a1847df3119a9e1b0cb8781a806309fb16c658bce7339b41adb8683196170b
+[Approval Fingerprint]: sha256:v3:f7db4c4e5b8ce2cb20e672e8ab5ae71bae6c5fcd9b0e6e28da1621938896bdf9
+[Planned Source]: 70e2e43fb3a65a5e7363b35d7bd1bf88088323e9da7621f65f23bd92f874eb93
 
-- A. Approve Plan
-- B. Request Changes
-- C. I'll edit the files
 
-[Answer]: A. Approve Plan
+[Answer]: Plan approval off

@@ -1,0 +1,21 @@
+{
+  "stage": "requirements-analysis",
+  "ids": [
+    { "id": "FR1", "kind": "functional" },
+    { "id": "AC1.1", "kind": "functional", "of": "FR1" },
+    { "id": "AC1.2", "kind": "functional", "of": "FR1" },
+    { "id": "FR2", "kind": "functional" },
+    { "id": "AC2.1", "kind": "functional", "of": "FR2" },
+    { "id": "AC2.2", "kind": "functional", "of": "FR2" },
+    { "id": "AC2.3", "kind": "functional", "of": "FR2" },
+    { "id": "FR3", "kind": "functional" },
+    { "id": "AC3.1", "kind": "functional", "of": "FR3" },
+    { "id": "AC3.2", "kind": "functional", "of": "FR3" },
+    { "id": "FR4", "kind": "functional" },
+    { "id": "AC4.1", "kind": "functional", "of": "FR4" },
+    { "id": "AC4.2", "kind": "functional", "of": "FR4" },
+    { "id": "NFR1", "kind": "non-functional" },
+    { "id": "NFR2", "kind": "non-functional" },
+    { "id": "NFR3", "kind": "non-functional" }
+  ]
+}

@@ -18,41 +18,41 @@ None.
 
 ## Implementación y pruebas
 
-1. **Estructura y preparación del runner**
+1. **Estructura y preparación del runner** [x]
    - Confirmar la configuración existente de Angular/Karma/Jasmine y Cucumber/tsx; no instalar dependencias.
    - Añadir `features/tools-panel.feature` y `features/steps/tools-panel.steps.ts` como pruebas de comportamiento, y reservar el comando exacto de Cucumber para esta feature: `npx cucumber-js features/tools-panel.feature`.
    - Registrar el comando unitario acotado a los specs de U7: `npx ng test --watch=false --include=src/app/workspace/tools-panel/**/*.spec.ts`. Debe poder ejecutarse desde la raíz del workspace antes del primer ciclo test-first.
    - Los escenarios BDD cubrirán: contexto intent/rama/etapa/unidad; carga y error de etapas sin inventar destinos; selección explícita de artefactos y revisiones en ambos lados; preservación de vista ante error u obsolescencia; delegación de acciones de sección; consulta rápida como borrador sin envío automático.
 
-2. **BDD antes de implementar**
+2. **BDD antes de implementar** [x]
    - Escribir los escenarios Given/When/Then en español y sus pasos verificables antes del código de producción.
    - Ejecutar solo `npx cucumber-js features/tools-panel.feature`; conservar su resultado rojo como evidencia del comportamiento todavía no implementado, sin sustituirlo por asserts que pasen incondicionalmente.
 
-3. **Contratos de presentación y caso base de componente**
+3. **Contratos de presentación y caso base de componente** [x]
    - Crear `src/app/workspace/tools-panel/tools-panel.models.ts` para los estados de carga por fuente, las identidades de selección y la solicitud de comparación; no duplicar `VersionInfo`, `StageArtifact`, `IntentDetail` ni `DiffResult`.
    - Crear primero `src/app/workspace/tools-panel/tools-panel.component.spec.ts` con la prueba de render/estado inicial y el fixture del panel; ejecutar el comando unitario exacto del paso 1 y dejar constancia de que el runner descubre el spec.
    - Crear después `src/app/workspace/tools-panel/tools-panel.component.ts` y su template/styles standalone, con estado transitorio local mediante signals y fuentes existentes inyectadas.
 
-4. **Ciclo TDD — contexto, selección y estados**
+4. **Ciclo TDD — contexto, selección y estados** [x]
    - Añadir primero pruebas unitarias para la tarjeta de contexto (rama conocida, `null`, ausente/error), respuesta `stages` vacía o parcial, y carga/error/reintento de `getStageFiles()`.
    - Implementar la presentación segura como texto y poblar candidatos exclusivamente desde `IntentDetail.stages`; consultar archivos mediante `ViewerDataService.getStageFiles()`. Filtrar destinos sin archivos y agrupar por unidad solo con el dato entregado por el view model.
    - Probar cambios de intent/etapa/artefacto que invalidan selecciones, cancelación lógica de resultados tardíos, y conservación del documento/draft cuando falla una petición.
 
-5. **Ciclo TDD — comparación y navegación**
+5. **Ciclo TDD — comparación y navegación** [x]
    - Añadir primero pruebas para base y destino seleccionados explícitamente, ausencia de historial, confirmación deshabilitada si falta una identidad y error de versión/ruta obsoleta.
    - Implementar cargas bajo demanda con `VersionHistoryClient.history(path)` solo para rutas elegidas; invocar `DiffEngine.compare()` con IDs de `VersionInfo`, dejando a U4 la lectura C2b y el cálculo. Emitir el resultado/selección al workspace para que `ContentViewComponent` muestre el Diff existente; no calcular otro diff en U7.
    - Implementar «Saltar» por identidad de sección ya disponible, sin reparsear el Markdown ni depender de títulos repetidos; validar `<3 s` en el artefacto de referencia de ~500 líneas.
 
-6. **Ciclo TDD — delegación al workspace y acciones**
+6. **Ciclo TDD — delegación al workspace y acciones** [x]
    - Añadir primero pruebas para acciones deshabilitadas sin sección, filtros existentes, y delegación de Editar/Preguntar IA/Resumir/Verificar Invariantes.
    - Conectar `ToolsPanelComponent` desde `WorkspaceViewComponent`. Reutilizar `onJump`, los toggles de U2, `openBlockEditor()` y `deliverBlockIntent()`; para disparar las cuatro acciones del panel, añadir en `ContentViewComponent` un puente mínimo hacia el `BlockActionsComponent` existente, sin duplicar lógica de U5. Mantener las políticas de editabilidad y la identidad del bloque seleccionado.
    - Aplicar `data-testid` a cada control interactivo nuevo. Mantener roles/nombres accesibles, foco visible, estados anunciados sin mover foco y contraste ≥4.5:1.
 
-7. **Ciclo TDD — consultas rápidas al asistente**
+7. **Ciclo TDD — consultas rápidas al asistente** [x]
    - Añadir primero pruebas para las tres consultas fijadas en el diseño, su precarga como borrador y el rechazo cuando el asistente tiene una solicitud activa o pendiente.
    - Delegar mediante `AiActionsService.requestQuickQuery()` para abrir el asistente flotante existente. No enviar, adjuntar el artefacto ni guardar el prompt automáticamente; mostrar el aviso existente cuando el asistente no acepta otra entrada.
 
-8. **Integración BDD, cobertura y trazabilidad**
+8. **Integración BDD, cobertura y trazabilidad** [x]
    - Conectar los pasos BDD al componente/servicios con dobles controlados y ejecutar de nuevo `npx cucumber-js features/tools-panel.feature` y `npx ng test --watch=false --include=src/app/workspace/tools-panel/**/*.spec.ts`.
    - Mantener 5–8 pruebas unitarias por componente nuevo y pruebas para límites de integración; incluir al menos dos casos de error/borde por componente. La cobertura ≥80 % de Angular y servidor se mide en Build and Test sobre el conjunto completo; no ajustar umbrales para hacer pasar U7.
    - Ejecutar `npm run build:app`, `npm run lint` y `npm run format:check` como comprobaciones de integración cuando el estado del repositorio ya incluya sus gates U8; no registrar como ejecutada una prueba que no se haya corrido.

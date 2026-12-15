@@ -52,7 +52,15 @@
     "slug": "visor-interactivo",
     "dirName": "261212-visor-interactivo",
     "scope": "feature",
-    "status": "in-flight",
+    "status": "complete",
     "request": "f0b4f42a"
+  },
+  {
+    "uuid": "01a277d8-c97e-7198-98a1-8cf5c7f6e735",
+    "slug": "interfaz-obsoleta",
+    "dirName": "261215-interfaz-obsoleta",
+    "scope": "bugfix",
+    "status": "in-flight",
+    "request": "9ae3a4dd"
   }
 ]

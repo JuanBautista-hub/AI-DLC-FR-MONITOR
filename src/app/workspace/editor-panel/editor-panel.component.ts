@@ -188,7 +188,12 @@ export class EditorPanelComponent implements AfterViewInit, OnChanges {
     let start = 0;
     while (start < previous.length && start < value.length && previous[start] === value[start]) start++;
     let end = 0;
-    while (end < previous.length - start && end < value.length - start && previous[previous.length - 1 - end] === value[value.length - 1 - end]) end++;
+    while (
+      end < previous.length - start &&
+      end < value.length - start &&
+      previous[previous.length - 1 - end] === value[value.length - 1 - end]
+    )
+      end++;
     const offset = (position: number): number => {
       let raw = 0;
       for (let normalized = 0; normalized < position; normalized++) {

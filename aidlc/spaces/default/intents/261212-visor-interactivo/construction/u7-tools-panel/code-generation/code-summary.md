@@ -26,17 +26,25 @@
 
 ## Pruebas y validaciones
 
+### Regresión de rendimiento NFR1.1
+
+- Motor: Chrome Headless 159 usando el perfil de viewport ChromeHeadless1024 (`scripts/karma.ai-actions.conf.cjs`).
+- Muestra: 1 corrida del escenario con documento generado de 500 líneas; selección de encabezado por `selectBlock()` y activación del botón real `section-jump`, recorriendo WorkspaceView y ContentView.
+- Comando: `npx ng test --watch=false --include=src/app/workspace/workspace-view/workspace-view.component.spec.ts --karma-config=scripts/karma.ai-actions.conf.cjs`.
+- Tiempo medido desde el clic real en `section-jump` hasta que el encabezado quedó visible: **882.9 ms** (máximo observado de 1 muestra; salida real del spec), menor que 3000 ms.
+
 | Comando | Resultado |
 |---|---|
-| `npx ng test --watch=false --include=src/app/workspace/tools-panel/**/*.spec.ts` | 12 pruebas correctas. |
-| `npx cucumber-js features/tools-panel.feature` | 7 escenarios y 84 pasos correctos. |
+| `npx ng test --watch=false --include=src/app/workspace/tools-panel/**/*.spec.ts` | `TOTAL: 12 SUCCESS` (12 pruebas). |
+| `npx cucumber-js features/tools-panel.feature` | `7 scenarios (7 passed)`; `84 steps (84 passed)`. |
+| `npx ng test --watch=false --include=src/app/workspace/workspace-view/workspace-view.component.spec.ts --karma-config=scripts/karma.ai-actions.conf.cjs` | `TOTAL: 19 SUCCESS` (19 pruebas), incluido `section-jump`; imprimió `[NFR1.1-U7] Saltar desde el panel en Chrome Headless 1024 px, 500 líneas: 882.9 ms`. |
 | `npm run build:app` | Correcto; reportó avisos CommonJS preexistentes de paquetes Xterm. |
 | `npm run lint` | Correcto. |
-| `npm run format:check` | Falló por problemas de formato en 14 archivos de la lista global del proyecto; no se reformatearon archivos ajenos a U7. El formato de los archivos U7 se verificó por separado. |
+| `npm run format:check:all` | Correcto; todos los archivos verificados siguen el formato Prettier. |
 
 ## Pendiente de verificación
 
-- Medir el salto a encabezado en el artefacto estándar de aproximadamente 500 líneas y demostrar el máximo inferior a 3 segundos (NFR1.1); la matriz de trazabilidad lo conserva como `GAP`.
+- La regresión del salto a encabezado de 500 líneas está automatizada; en la ejecución registrada arriba el máximo observado fue 882.9 ms. La aserción de prueba mide el intervalo real y exige menos de 3000 ms.
 - Validar manualmente el recorrido completo de teclado y el contraste en los temas soportados.
 - La cobertura global de 80 % de Angular y servidor se verifica sobre la suite completa en Build and Test; no se ejecutó como cobertura global de U7.
 - No se modificó el contrato C3. La forma real se consume mediante los adaptadores existentes; si el backend no coincide, debe resolverse con su propietario antes de extender el selector.

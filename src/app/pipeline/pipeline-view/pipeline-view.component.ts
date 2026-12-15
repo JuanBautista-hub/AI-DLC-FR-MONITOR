@@ -1,5 +1,6 @@
 import { Component, OnDestroy, OnInit, computed, effect, inject, input, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
+import { Router } from '@angular/router';
 
 import { artifactsViewStatus } from '../models/pipeline-view.models';
 import { calculatePipelineMetrics } from '../models/pipeline-timing.models';
@@ -86,6 +87,7 @@ export class PipelineViewComponent implements OnInit, OnDestroy {
   readonly embedded = input(false);
   protected readonly state = inject(ViewerStateService);
   private readonly data = inject(ViewerDataService);
+  private readonly router = inject(Router);
 
   protected readonly selectedStage = signal<StageView | null>(null);
   protected readonly artifacts = signal<readonly StageArtifact[]>([]);
@@ -194,8 +196,28 @@ export class PipelineViewComponent implements OnInit, OnDestroy {
   }
 
   protected openDocument(artifact: StageArtifact): void {
+    if (artifact.kind === 'markdown') {
+      const detail = this.detail();
+      const stage = this.selectedStage();
+      void this.router.navigate(['/workspace'], {
+        queryParams: {
+          path: artifact.path,
+          intent: detail?.id ?? '',
+          phase: stage?.phase ?? '',
+          stage: stage?.name ?? '',
+          unit: artifact.unit || null,
+          returnTo: this.workspaceReturnPath(),
+        },
+      });
+      return;
+    }
     this.openPath.set(artifact.path);
     this.openKind.set(artifact.kind);
+  }
+
+  private workspaceReturnPath(): '/intents' | '/pipeline' {
+    const currentPath = this.router.url.split(/[?#]/, 1)[0];
+    return currentPath === '/pipeline' ? '/pipeline' : '/intents';
   }
 
   protected closeDocument(): void {

@@ -254,6 +254,7 @@ export class AppShellComponent implements OnInit {
   }
   readonly tabs: readonly ShellTab[] = [
     { key: 'intents', label: 'Intents', icon: 'fa-diagram-project', enabled: true },
+    { key: 'workspace', label: 'Workspace', icon: 'fa-book-open', enabled: true },
     { key: 'approvals', label: 'Aprobaciones', icon: 'fa-square-check', enabled: true },
     { key: 'activity', label: 'Actividad', icon: 'fa-wave-square', enabled: true },
     { key: 'project', label: 'Proyecto', icon: 'fa-folder-open', enabled: true },

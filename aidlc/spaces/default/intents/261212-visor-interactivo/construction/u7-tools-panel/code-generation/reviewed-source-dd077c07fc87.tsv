@@ -1,0 +1,11 @@
+manifest	57feec547245e18ab26463c4d93714e5df774e79b9f96f4e98117047041aae1a	-
+	features/steps/tools-panel.steps.ts	100644	17d14de9b7198cff3f5779c430f212d0793ca87e632cd455857e39da5fdb45a9
+	features/tools-panel.feature	100644	1c85bd2c8ab593128701b9b0c8ebf3d8efec9b0ff229949d76e427e62b4fa1d7
+	src/app/ai/ai-actions-route.spec.ts	100644	149fba04994f95f82e49638de7a1d23ea8bd188eb14f53f33702be89576cb88c
+	src/app/workspace/content-view/content-view.component.spec.ts	100644	d1f9f1c542e37909b50753da9319b4cc3a0ad55ca7230514798ffbed14d22c9e
+	src/app/workspace/content-view/content-view.component.ts	100644	a546f505eceb787f98112178b6e0cfe14932713b1273fe9486eb9054bb9b5bcc
+	src/app/workspace/tools-panel/tools-panel.component.spec.ts	100644	5515de1e189b3ba305b9254c5731336a7c203b332bcf1af33681da6493212333
+	src/app/workspace/tools-panel/tools-panel.component.ts	100644	e9db80d7f9d80f0f1ccc9a5376f8ff352b4e0e20520f30905e4b4c8f17f0962a
+	src/app/workspace/tools-panel/tools-panel.models.ts	100644	d2bec122f52b812f63afbbcb396553c4d32adb2db01cb33c6164eb61b0061565
+	src/app/workspace/workspace-view/workspace-view.component.spec.ts	100644	1e165b22c8d95ef966d6e45b74918f10905ac62f8e36178308f99380d91b1987
+	src/app/workspace/workspace-view/workspace-view.component.ts	100644	84a018a42549b858b943d805509578483c3631a5017407567a098b0fd76c766b

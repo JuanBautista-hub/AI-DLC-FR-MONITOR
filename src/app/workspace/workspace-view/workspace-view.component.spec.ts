@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
+import { provideRouter, Router } from '@angular/router';
 
 import { AiActionsService } from '../../ai/ai-actions.service';
 import { ViewerDataService, ViewerProblemError } from '../../intents/services/viewer-data.service';
@@ -9,7 +10,11 @@ import { WorkspaceViewComponent } from './workspace-view.component';
 class ViewerDataStub {
   response: unknown;
   error: unknown;
-  getDocument(): unknown {
+  readonly events = new Subject<{ type: string }>();
+  subscribeEvents(): unknown {
+    return this.events.asObservable();
+  }
+  getDocument(_path?: string): unknown {
     return this.error ? throwError(() => this.error) : of(this.response);
   }
   getIntentState(): unknown {
@@ -29,6 +34,7 @@ describe('WorkspaceViewComponent', () => {
     await TestBed.configureTestingModule({
       imports: [WorkspaceViewComponent],
       providers: [
+        provideRouter([]),
         { provide: ViewerDataService, useValue: data },
         { provide: VersionHistoryClient, useValue: { history: () => of({ branch: null, versions: [], meta: {} }) } },
         {
@@ -59,6 +65,22 @@ describe('WorkspaceViewComponent', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="content-preview"]')).toBeTruthy();
   });
 
+  it('muestra estado vacío accionable y retorna con destino local seguro', async () => {
+    fixture.detectChanges();
+    const router = TestBed.inject(Router);
+    const navigate = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+    expect(fixture.nativeElement.querySelector('[data-testid="workspace-empty"]')?.textContent).toContain('No hay un artefacto');
+    fixture.nativeElement.querySelector('[data-testid="workspace-empty"] button').click();
+    expect(navigate).toHaveBeenCalledWith('/intents');
+  });
+
+  it('rechaza un destino de retorno externo', () => {
+    fixture.componentRef.setInput('returnTo', 'https://example.org');
+    const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+    fixture.componentInstance.returnToList();
+    expect(navigate).toHaveBeenCalledWith('/intents');
+  });
+
   it('muestra error cuando la carga falla', () => {
     data.error = new ViewerProblemError({ type: 'about:blank', title: 'Ruta inválida', status: 400 });
     load('malo.md');
@@ -67,6 +89,75 @@ describe('WorkspaceViewComponent', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="workspace-error"]').textContent).toContain(
       'Ruta inválida',
     );
+  });
+
+  it('refresca el documento abierto al recibir una invalidación change sin ruta', () => {
+    data.response = { path: 'a.md', content: '# Inicial', kind: 'markdown' };
+    load('a.md');
+    const getDocument = spyOn(data, 'getDocument').and.returnValue(
+      of({ path: 'a.md', content: '# Actualizado', kind: 'markdown' }),
+    );
+    data.events.next({ type: 'change' });
+    expect(getDocument).toHaveBeenCalledOnceWith('a.md');
+    expect(fixture.componentInstance.content).toBe('# Actualizado');
+  });
+
+  it('ignora eventos sync que no invalidan el artefacto abierto', () => {
+    data.response = { path: 'a.md', content: '# Inicial', kind: 'markdown' };
+    load('a.md');
+    const getDocument = spyOn(data, 'getDocument').and.returnValue(
+      of({ path: 'a.md', content: '# Nuevo', kind: 'markdown' }),
+    );
+    data.events.next({ type: 'sync' });
+    expect(getDocument).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.content).toBe('# Inicial');
+  });
+
+  it('conserva contenido y modo Raw al fallar un refresco y muestra un aviso seguro', () => {
+    data.response = { path: 'a.md', content: '# Contenido previo', kind: 'markdown' };
+    load('a.md');
+    fixture.nativeElement.querySelector('[data-testid="tab-raw"]').click();
+    fixture.detectChanges();
+    spyOn(data, 'getDocument').and.returnValue(
+      throwError(
+        () =>
+          new ViewerProblemError({
+            type: 'about:blank',
+            title: 'Servicio temporalmente no disponible',
+            status: 503,
+            detail: 'dato confidencial',
+          }),
+      ),
+    );
+    spyOn(console, 'error');
+    data.events.next({ type: 'change' });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.state).toBe('partial');
+    expect(fixture.componentInstance.content).toBe('# Contenido previo');
+    expect(fixture.nativeElement.querySelector('[data-testid="workspace-partial"]').textContent).toContain(
+      'No se pudo actualizar',
+    );
+    expect(fixture.nativeElement.querySelector('[data-testid="content-raw"]')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).not.toContain('dato confidencial');
+  });
+
+  it('limpia el aviso tras un refresco correcto y conserva el modo Raw seleccionado', () => {
+    data.response = { path: 'a.md', content: '# Contenido previo', kind: 'markdown' };
+    load('a.md');
+    fixture.nativeElement.querySelector('[data-testid="tab-raw"]').click();
+    fixture.detectChanges();
+    spyOn(data, 'getDocument').and.returnValues(
+      throwError(() => new ViewerProblemError({ type: 'about:blank', title: 'Temporal', status: 503 })),
+      of({ path: 'a.md', content: '# Nuevo contenido', kind: 'markdown' }),
+    );
+    data.events.next({ type: 'change' });
+    expect(fixture.componentInstance.state).toBe('partial');
+    data.events.next({ type: 'change' });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.state).toBe('ready');
+    expect(fixture.componentInstance.content).toBe('# Nuevo contenido');
+    expect(fixture.nativeElement.querySelector('[data-testid="workspace-partial"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="content-raw"]')).toBeTruthy();
   });
 
   it('marca vacío cuando el documento no tiene contenido', () => {
@@ -152,6 +243,52 @@ describe('WorkspaceViewComponent', () => {
     const elapsedMs = performance.now() - startedAt;
 
     expect(target.scrollIntoView).toHaveBeenCalled();
+    expect(elapsedMs).toBeLessThan(3000);
+  });
+
+  it('salta desde Herramientas al encabezado seleccionado y lo hace visible en menos de tres segundos', async () => {
+    const lines = Array.from({ length: 500 }, (_, index) =>
+      index % 10 === 0 ? `## Sección ${index + 1}` : `Contenido de la línea ${index + 1}`,
+    );
+    const targetTitle = 'Sección 401';
+    data.response = { path: 'memoria-grande.md', content: lines.join('\n'), kind: 'markdown' };
+    load('memoria-grande.md');
+
+    const component = fixture.componentInstance;
+    const targetSection = component.sections.find((section) => section.title === targetTitle);
+    expect(targetSection).toBeDefined();
+    if (!targetSection) return;
+
+    // Selección por la interfaz de bloques real; la navegación posterior entra por el botón del panel.
+    component.selectBlock({
+      path: 'memoria-grande.md',
+      contentRevision: String(component.contentRevision),
+      startLine: targetSection.line,
+      endLine: targetSection.line,
+    });
+    fixture.componentInstance.toolsOpen = true;
+    fixture.detectChanges();
+
+    const heading = fixture.nativeElement.ownerDocument.getElementById(targetSection.id) as HTMLElement;
+    expect(heading).toBeTruthy();
+    const button = fixture.nativeElement.querySelector('[data-testid="section-jump"]') as HTMLButtonElement;
+    expect(button).toBeTruthy();
+
+    const startedAt = performance.now();
+    button.click();
+    fixture.detectChanges();
+    let visible = false;
+    while (!visible && performance.now() - startedAt < 2800) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      const rect = heading.getBoundingClientRect();
+      visible = rect.bottom > 0 && rect.top < window.innerHeight;
+    }
+    const elapsedMs = performance.now() - startedAt;
+
+    console.info(
+      `[NFR1.1-U7] Saltar desde el panel en Chrome Headless 1024 px, 500 líneas: ${elapsedMs.toFixed(1)} ms`,
+    );
+    expect(visible).toBeTrue();
     expect(elapsedMs).toBeLessThan(3000);
   });
 

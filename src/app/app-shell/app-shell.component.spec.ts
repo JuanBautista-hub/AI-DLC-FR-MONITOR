@@ -23,6 +23,7 @@ describe('AppShellComponent', () => {
         provideRouter([
           { path: 'terminal', component: WorkspaceStub },
           { path: 'intents', component: WorkspaceStub },
+          { path: 'workspace', component: WorkspaceStub },
           routes.find((route) => route.path === 'ai')!,
         ]),
         provideHttpClient(),
@@ -36,11 +37,14 @@ describe('AppShellComponent', () => {
 
   it('renderiza Intents, Aprobaciones y Actividad como enlaces navegables', () => {
     const tabs = fixture.nativeElement.querySelectorAll('[data-testid^="tab-"]');
-    expect(tabs.length).toBe(6);
+    expect(tabs.length).toBe(7);
 
     const intents = fixture.nativeElement.querySelector('[data-testid="tab-intents"]') as HTMLElement;
     expect(intents.textContent).toContain('Intents');
     expect(intents.getAttribute('aria-disabled')).toBeNull();
+    const workspace = fixture.nativeElement.querySelector('[data-testid="tab-workspace"]') as HTMLAnchorElement;
+    expect(workspace.textContent).toContain('Workspace');
+    expect(workspace.getAttribute('href')).toBe('/workspace');
 
     for (const key of ['project', 'terminal']) {
       const link = fixture.nativeElement.querySelector(`[data-testid="tab-${key}"]`) as HTMLElement;

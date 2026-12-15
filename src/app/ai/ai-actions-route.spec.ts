@@ -34,7 +34,7 @@ describe('U6: recorrido de documento y asistente en Chrome', () => {
         provideHttpClientTesting(),
         {
           provide: ViewerDataService,
-         useValue: {
+          useValue: {
             getDocument: () => of({ path: 'spaces/default/intents/demo/memory.md', content: lines, kind: 'markdown' }),
             getIntentState: () => of({ id: 'demo', stages: [], activeStage: '' }),
             getStageFiles: () => of([]),

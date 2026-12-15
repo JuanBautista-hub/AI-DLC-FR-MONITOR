@@ -2,5 +2,8 @@
   "stage": "code-generation",
   "unit": "u1-workspace-skeleton",
   "version": 1,
-  "writes": []
+  "writes": [
+    { "path": "src/app/workspace/workspace-view/workspace-view.component.ts" },
+    { "path": "src/app/workspace/workspace-view/workspace-view.component.spec.ts" }
+  ]
 }
