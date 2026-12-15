@@ -5882,3 +5882,20 @@
 **State Validity**: valid
 
 ---
+
+## Guardrail Loaded
+**Timestamp**: 2026-12-15T14:30:10Z
+**Event**: GUARDRAIL_LOADED
+**Scope**: all
+**Path**: .kiro/steering/
+**Rule count**: 7
+
+---
+
+## Health Check
+**Timestamp**: 2026-12-15T14:30:10Z
+**Event**: HEALTH_CHECKED
+**Request**: /aidlc --doctor
+**Details**: 55 passed, 12 failed
+
+---

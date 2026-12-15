@@ -52,6 +52,41 @@ describe('ToolsPanelComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('demo');
   });
 
+  it('evita duplicar filtros y muestra acciones únicamente con sección seleccionada', () => {
+    expect(fixture.nativeElement.querySelector('[data-testid="filter-pending"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="filter-invariants"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="section-action-ask"]')).toBeNull();
+    fixture.componentRef.setInput('selectedSectionId', 'uno');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="section-action-ask"]')).not.toBeNull();
+  });
+
+  it('usa los tokens del tema en el panel, los selects y los botones, sin colores fijos', () => {
+    const root: HTMLElement = fixture.nativeElement;
+    const panel = root.querySelector('[data-testid="tools-panel"]')!;
+    ['bg-panel', 'border-l', 'border-border'].forEach((name) => expect(panel.classList).toContain(name));
+    const select = root.querySelector('[data-testid="target-stage"]')!;
+    ['w-full', 'rounded-lg', 'border-border', 'bg-panel-2', 'text-ink'].forEach((name) =>
+      expect(select.classList).toContain(name),
+    );
+    const secondary = root.querySelector('[data-testid="quick-query-0"]')!;
+    ['w-full', 'rounded-lg', 'border-border', 'bg-panel', 'text-ink'].forEach((name) =>
+      expect(secondary.classList).toContain(name),
+    );
+    const primary = root.querySelector('[data-testid="compare-confirm"]')!;
+    ['bg-brand', 'text-white', 'rounded-lg', 'disabled:opacity-50', 'disabled:cursor-not-allowed'].forEach((name) =>
+      expect(primary.classList).toContain(name),
+    );
+    expect(root.innerHTML).not.toMatch(/#f4f7ff|#65778d/i);
+    expect(root.querySelector('h2')!.classList).toContain('uppercase');
+    expect(root.querySelector('h2')!.classList).toContain('text-dim');
+  });
+
+  it('reserva espacio inferior para no quedar bajo el botón flotante del asistente', () => {
+    const panel = fixture.nativeElement.querySelector('[data-testid="tools-panel"]') as HTMLElement;
+    expect(Array.from(panel.classList).some((name) => /^pb-(2[0-9]|[3-9][0-9])$/.test(name))).toBeTrue();
+  });
+
   it('requiere las dos revisiones antes de confirmar', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="compare-confirm"]').disabled).toBeTrue();
   });

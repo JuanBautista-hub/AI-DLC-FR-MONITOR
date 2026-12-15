@@ -95,8 +95,8 @@ describe('PipelineViewComponent', () => {
       files: [
         {
           unit: 'u2-pipeline-document',
-          name: 'result.json',
-          path: 'aidlc/spaces/default/intents/x/result.json',
+          name: 'functional-spec.md',
+          path: 'aidlc/spaces/default/intents/x/functional-spec.md',
           size: 2048,
         },
       ],
@@ -223,13 +223,13 @@ describe('PipelineViewComponent', () => {
     expect(last.phase).toBe('inception');
   });
 
-  it('abre y cierra el documento de un artefacto', () => {
+  it('conserva el lector inline para un artefacto no Markdown y vuelve a artefactos', () => {
     data.stageFiles = adaptStageFiles({
       files: [
         {
           unit: 'u2-pipeline-document',
-          name: 'functional-spec.md',
-          path: 'aidlc/spaces/default/intents/x/functional-spec.md',
+          name: 'result.json',
+          path: 'aidlc/spaces/default/intents/x/result.json',
           size: 2048,
         },
       ],
@@ -238,11 +238,13 @@ describe('PipelineViewComponent', () => {
     state.selected.set(detail([{ name: 'code-generation', phase: 'construction', status: 'running' }]));
     fixture.detectChanges();
     fixture.detectChanges();
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
 
     find('stage-artifact')?.click();
     fixture.detectChanges();
 
-    expect(data.documentCalls.length).toBe(1);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(data.documentCalls).toEqual(['aidlc/spaces/default/intents/x/result.json']);
     expect(find('document-viewer')).not.toBeNull();
     expect(find('stage-artifact')).toBeNull();
     expect(find('pipeline-layout')?.classList.contains('document-open')).toBeTrue();
@@ -264,9 +266,19 @@ describe('PipelineViewComponent', () => {
     const router = TestBed.inject(Router);
     const navigate = spyOn(router, 'navigate').and.resolveTo(true);
     find('stage-artifact')?.click();
-    expect(navigate).toHaveBeenCalledWith(['/workspace'], jasmine.objectContaining({
-      queryParams: jasmine.objectContaining({ path: 'aidlc/spaces/default/intents/x/functional-spec.md', intent: '261204-adopcion-aidlc', phase: 'construction', stage: 'code-generation', unit: 'u2-pipeline-document', returnTo: '/intents' }),
-    }));
+    expect(navigate).toHaveBeenCalledWith(
+      ['/workspace'],
+      jasmine.objectContaining({
+        queryParams: jasmine.objectContaining({
+          path: 'aidlc/spaces/default/intents/x/functional-spec.md',
+          intent: '261204-adopcion-aidlc',
+          phase: 'construction',
+          stage: 'code-generation',
+          unit: 'u2-pipeline-document',
+          returnTo: '/intents',
+        }),
+      }),
+    );
   });
 
   it('usa Pipeline como retorno al abrir Markdown desde la ruta Pipeline', () => {

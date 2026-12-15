@@ -89,17 +89,27 @@ import { groupStagesByPhase, isStageActive, stageStatusLabel } from '../models/p
           }
         </section>
 
-        <div class="phase-list" (keydown)="onKeydown($event)">
+        <div class="phase-list flex flex-col gap-[0.55rem]" (keydown)="onKeydown($event)">
           @for (group of groups(); track group.phase) {
-            <section data-testid="pipeline-phase" class="phase-card" [class.phase-active]="group.active">
+            <section
+              data-testid="pipeline-phase"
+              class="phase-card border rounded-[0.85rem] bg-panel overflow-hidden transition-[border-color,box-shadow] duration-150 ease-[ease] hover:border-[color-mix(in_srgb,var(--color-brand)_24%,var(--color-border))]"
+              [class]="
+                group.active
+                  ? 'border-[color-mix(in_srgb,var(--color-brand)_55%,var(--color-border))] shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-brand)_16%,transparent),0_12px_26px_-22px_color-mix(in_srgb,var(--color-brand)_80%,transparent)]'
+                  : 'border-border'
+              "
+              [class.phase-active]="group.active"
+            >
               <button
                 type="button"
-                class="phase-toggle"
+                class="phase-toggle flex items-center gap-[0.7rem] w-full px-[0.8rem] py-[0.7rem] text-left cursor-pointer border-0 bg-transparent text-inherit hover:bg-[color-mix(in_srgb,var(--color-panel-2)_70%,transparent)] focus-visible:outline-2 focus-visible:outline-brand focus-visible:-outline-offset-2"
                 data-testid="pipeline-phase-toggle"
                 [attr.aria-expanded]="isExpanded(group.phase, group.active)"
                 (click)="togglePhase(group.phase, group.active)"
               >
-                <span class="phase-icon"
+                <span
+                  class="phase-icon grid place-items-center size-[1.9rem] rounded-[0.55rem] bg-brand-soft text-brand text-[0.7rem] shrink-0"
                   ><i
                     class="fa-solid"
                     [class.fa-chevron-down]="isExpanded(group.phase, group.active)"
@@ -107,39 +117,56 @@ import { groupStagesByPhase, isStageActive, stageStatusLabel } from '../models/p
                     aria-hidden="true"
                   ></i
                 ></span>
-                <span class="phase-text">
-                  <span class="phase-title">{{ group.label }}</span>
-                  <span class="phase-sub">{{ group.stages.length }} etapas · {{ group.done }} completadas</span>
+                <span class="phase-text flex-1 min-w-0 flex flex-col leading-[1.25]">
+                  <span class="phase-title text-[0.84rem] font-[650] text-ink">{{ group.label }}</span>
+                  <span class="phase-sub text-[0.68rem] font-normal text-dim"
+                    >{{ group.stages.length }} etapas · {{ group.done }} completadas</span
+                  >
                 </span>
                 @if (group.active) {
-                  <span class="phase-live"
-                    ><i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i> En curso</span
+                  <span
+                    class="phase-live inline-flex items-center gap-[0.3rem] rounded-full px-2 py-[0.12rem] bg-brand-soft text-brand text-[0.66rem] font-semibold"
+                    ><i class="fa-solid fa-circle-notch fa-spin text-[0.55rem]" aria-hidden="true"></i> En curso</span
                   >
                 }
                 <span
-                  class="phase-progress"
+                  class="phase-progress rounded-full px-2 py-[0.1rem] border border-border bg-panel-2 text-dim text-[0.7rem] font-semibold tabular-nums"
                   [attr.aria-label]="group.done + ' de ' + group.total + ' etapas completadas'"
                   >{{ group.done }}/{{ group.total }}</span
                 >
               </button>
               @if (isExpanded(group.phase, group.active)) {
-                <ul class="phase-stages" role="list">
+                <ul class="phase-stages px-[0.55rem] pt-0 pb-[0.6rem] flex flex-col gap-[0.15rem]" role="list">
                   @for (stage of group.stages; track stage.id) {
                     <li>
                       <button
                         type="button"
                         data-testid="pipeline-stage"
-                        class="stage-row"
+                        class="stage-row w-full text-left flex items-center gap-[0.55rem] border rounded-[0.55rem] px-[0.6rem] py-[0.42rem] cursor-pointer transition-[background-color,border-color] duration-150 ease-[ease] hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-brand focus-visible:-outline-offset-2"
+                        [class]="
+                          isActive(stage)
+                            ? 'bg-brand-soft border-[color-mix(in_srgb,var(--color-brand)_32%,transparent)] shadow-[inset_3px_0_0_var(--color-brand)]'
+                            : 'bg-transparent border-transparent'
+                        "
                         [class.stage-row-active]="isActive(stage)"
                         [class.opacity-50]="stage.status === 'skipped'"
                         [attr.aria-current]="isActive(stage) ? 'step' : null"
                         (click)="select(stage)"
                       >
-                        <span class="stage-dot" [attr.data-status]="stage.status" aria-hidden="true"></span>
-                        <span class="stage-name truncate">{{ stage.name }}</span>
+                        <span
+                          class="stage-dot size-2 rounded-full shrink-0 bg-border data-[status=completed]:bg-green data-[status=running]:bg-brand data-[status=awaiting]:bg-brand data-[status=revising]:bg-yellow data-[status=unknown]:bg-yellow data-[status=running]:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-brand)_18%,transparent)]"
+                          [attr.data-status]="stage.status"
+                          aria-hidden="true"
+                        ></span>
+                        <span
+                          class="stage-name truncate text-[0.8rem] min-w-0"
+                          [class]="isActive(stage) ? 'text-brand font-semibold' : 'text-ink'"
+                          >{{ stage.name }}</span
+                        >
                         @if (stage.live) {
-                          <span class="stage-live"
-                            ><i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i> En vivo</span
+                          <span
+                            class="stage-live inline-flex items-center gap-[0.3rem] px-[0.4rem] py-[0.05rem] rounded-full bg-brand-soft text-brand text-[0.62rem] font-semibold whitespace-nowrap"
+                            ><i class="fa-solid fa-tower-broadcast text-[0.55rem]" aria-hidden="true"></i> En vivo</span
                           >
                         }
                         @if (stage.status === 'unknown') {
@@ -147,20 +174,29 @@ import { groupStagesByPhase, isStageActive, stageStatusLabel } from '../models/p
                             Estado desconocido
                           </span>
                         }
-                        <span data-testid="pipeline-stage-status" class="stage-status">
+                        <span
+                          data-testid="pipeline-stage-status"
+                          class="stage-status ml-auto text-[0.7rem] text-dim whitespace-nowrap"
+                        >
                           {{ statusLabel(stage.status) }}
                         </span>
                       </button>
                       @let timing = metrics()?.stages?.[stage.id];
                       @if (timing?.status === 'running' || timing?.status === 'complete') {
-                        <p data-testid="pipeline-stage-duration" class="stage-duration">
+                        <p
+                          data-testid="pipeline-stage-duration"
+                          class="stage-duration pt-[0.15rem] pb-[0.2rem] pl-[1.65rem] text-[0.68rem] text-dim"
+                        >
                           Tiempo transcurrido: {{ formatDuration(timing?.elapsedMs ?? null) }}
                           @if (timing?.status === 'running') {
                             <span>(incluye esperas)</span>
                           }
                         </p>
                       } @else if (showUnavailableDuration(stage, timing?.status)) {
-                        <p data-testid="pipeline-stage-duration-unavailable" class="stage-duration">
+                        <p
+                          data-testid="pipeline-stage-duration-unavailable"
+                          class="stage-duration pt-[0.15rem] pb-[0.2rem] pl-[1.65rem] text-[0.68rem] text-dim"
+                        >
                           Tiempo transcurrido: No disponible (faltan marcas inequívocas)
                         </p>
                       }
@@ -174,193 +210,6 @@ import { groupStagesByPhase, isStageActive, stageStatusLabel } from '../models/p
       }
     </section>
   `,
-  styles: [
-    `
-      .phase-list {
-        display: flex;
-        flex-direction: column;
-        gap: 0.55rem;
-      }
-      .phase-card {
-        border: 1px solid var(--color-border);
-        border-radius: 0.85rem;
-        background: var(--color-panel);
-        overflow: hidden;
-        transition:
-          border-color 0.15s ease,
-          box-shadow 0.15s ease;
-      }
-      .phase-card:hover {
-        border-color: color-mix(in srgb, var(--color-brand) 24%, var(--color-border));
-      }
-      .phase-active {
-        border-color: color-mix(in srgb, var(--color-brand) 55%, var(--color-border));
-        box-shadow:
-          0 0 0 1px color-mix(in srgb, var(--color-brand) 16%, transparent),
-          0 12px 26px -22px color-mix(in srgb, var(--color-brand) 80%, transparent);
-      }
-      .phase-toggle {
-        display: flex;
-        align-items: center;
-        gap: 0.7rem;
-        width: 100%;
-        padding: 0.7rem 0.8rem;
-        text-align: left;
-        cursor: pointer;
-        border: 0;
-        background: transparent;
-        color: inherit;
-        font: inherit;
-      }
-      .phase-toggle:hover {
-        background: color-mix(in srgb, var(--color-panel-2) 70%, transparent);
-      }
-      .phase-toggle:focus-visible,
-      .stage-row:focus-visible {
-        outline: 2px solid var(--color-brand);
-        outline-offset: -2px;
-      }
-      .phase-icon {
-        display: grid;
-        place-items: center;
-        width: 1.9rem;
-        height: 1.9rem;
-        border-radius: 0.55rem;
-        background: var(--color-brand-soft);
-        color: var(--color-brand);
-        font-size: 0.7rem;
-        flex-shrink: 0;
-      }
-      .phase-text {
-        flex: 1;
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-        line-height: 1.25;
-      }
-      .phase-title {
-        font-size: 0.84rem;
-        font-weight: 650;
-        color: var(--color-ink);
-      }
-      .phase-sub {
-        font-size: 0.68rem;
-        font-weight: 400;
-        color: var(--color-dim);
-      }
-      .phase-progress {
-        border-radius: 999px;
-        padding: 0.1rem 0.5rem;
-        border: 1px solid var(--color-border);
-        background: var(--color-panel-2);
-        color: var(--color-dim);
-        font-size: 0.7rem;
-        font-weight: 600;
-        font-variant-numeric: tabular-nums;
-      }
-      .phase-live {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.3rem;
-        border-radius: 999px;
-        padding: 0.12rem 0.5rem;
-        background: var(--color-brand-soft);
-        color: var(--color-brand);
-        font-size: 0.66rem;
-        font-weight: 600;
-      }
-      .phase-live i {
-        font-size: 0.55rem;
-      }
-      .phase-stages {
-        padding: 0 0.55rem 0.6rem;
-        display: flex;
-        flex-direction: column;
-        gap: 0.15rem;
-      }
-      .stage-row {
-        width: 100%;
-        text-align: left;
-        display: flex;
-        align-items: center;
-        gap: 0.55rem;
-        border: 1px solid transparent;
-        border-radius: 0.55rem;
-        padding: 0.42rem 0.6rem;
-        cursor: pointer;
-        background: transparent;
-        color: inherit;
-        font: inherit;
-        transition:
-          background-color 0.15s ease,
-          border-color 0.15s ease;
-      }
-      .stage-row:hover {
-        background: var(--color-panel-2);
-      }
-      .stage-row-active {
-        background: var(--color-brand-soft);
-        border-color: color-mix(in srgb, var(--color-brand) 32%, transparent);
-        box-shadow: inset 3px 0 0 var(--color-brand);
-      }
-      .stage-name {
-        font-size: 0.8rem;
-        color: var(--color-ink);
-        min-width: 0;
-      }
-      .stage-row-active .stage-name {
-        color: var(--color-brand);
-        font-weight: 600;
-      }
-      .stage-status {
-        margin-left: auto;
-        font-size: 0.7rem;
-        color: var(--color-dim);
-        white-space: nowrap;
-      }
-      .stage-live {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.3rem;
-        padding: 0.05rem 0.4rem;
-        border-radius: 999px;
-        background: var(--color-brand-soft);
-        color: var(--color-brand);
-        font-size: 0.62rem;
-        font-weight: 600;
-        white-space: nowrap;
-      }
-      .stage-live i {
-        font-size: 0.55rem;
-      }
-      .stage-dot {
-        width: 0.5rem;
-        height: 0.5rem;
-        border-radius: 50%;
-        flex-shrink: 0;
-        background: var(--color-border);
-      }
-      .stage-dot[data-status='completed'] {
-        background: var(--color-green);
-      }
-      .stage-dot[data-status='running'],
-      .stage-dot[data-status='awaiting'] {
-        background: var(--color-brand);
-      }
-      .stage-dot[data-status='running'] {
-        box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 18%, transparent);
-      }
-      .stage-dot[data-status='revising'],
-      .stage-dot[data-status='unknown'] {
-        background: var(--color-yellow);
-      }
-      .stage-duration {
-        padding: 0.15rem 0 0.2rem 1.65rem;
-        font-size: 0.68rem;
-        color: var(--color-dim);
-      }
-    `,
-  ],
 })
 export class PipelineTimelineComponent {
   readonly stages = input<readonly StageView[]>([]);

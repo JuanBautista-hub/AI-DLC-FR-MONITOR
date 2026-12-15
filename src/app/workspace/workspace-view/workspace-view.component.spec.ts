@@ -56,6 +56,29 @@ describe('WorkspaceViewComponent', () => {
     fixture.detectChanges();
   }
 
+  it('mantiene las herramientas cerradas y oculta controles sin función', () => {
+    data.response = { path: 'a.md', content: '# Uno', kind: 'markdown' };
+    load('a.md');
+    expect(fixture.nativeElement.querySelector('[data-testid="workspace-search"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="toggle-history"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="tools-panel"]')).toBeNull();
+    fixture.nativeElement.querySelector('[data-testid="toggle-tools"]').click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="tools-panel"]')).not.toBeNull();
+  });
+
+  it('identifica el archivo abierto y distingue un documento vacío de una selección vacía', () => {
+    data.response = { path: 'carpeta/vacio.md', content: '  ', kind: 'markdown' };
+    load('carpeta/vacio.md');
+    expect(fixture.nativeElement.querySelector('[data-testid="workspace-file-name"]').textContent).toContain(
+      'vacio.md',
+    );
+    expect(fixture.nativeElement.querySelector('[data-testid="workspace-empty-document"]').textContent).toContain(
+      'El documento está vacío',
+    );
+    expect(fixture.nativeElement.querySelector('[data-testid="workspace-empty"]')).toBeNull();
+  });
+
   it('carga un .md, deriva secciones y queda listo', () => {
     data.response = { path: 'a.md', content: '# Uno\n\ntexto', kind: 'markdown' };
     load('a.md');
@@ -69,9 +92,38 @@ describe('WorkspaceViewComponent', () => {
     fixture.detectChanges();
     const router = TestBed.inject(Router);
     const navigate = spyOn(router, 'navigateByUrl').and.resolveTo(true);
-    expect(fixture.nativeElement.querySelector('[data-testid="workspace-empty"]')?.textContent).toContain('No hay un artefacto');
+    expect(fixture.nativeElement.querySelector('[data-testid="workspace-empty"]')?.textContent).toContain(
+      'No hay un artefacto',
+    );
     fixture.nativeElement.querySelector('[data-testid="workspace-empty"] button').click();
     expect(navigate).toHaveBeenCalledWith('/intents');
+  });
+
+  it('ofrece un acceso identificable a Intents desde el estado vacío', () => {
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('[data-testid="workspace-empty-return"]') as HTMLButtonElement;
+    expect(button).not.toBeNull();
+    expect(button.textContent).toContain('Volver a Intents');
+    expect(fixture.nativeElement.querySelector('[data-testid="workspace-return"]')).toBeNull();
+  });
+
+  it('vuelve a la lista de origen guardada desde «Volver a artefactos»', () => {
+    data.response = { path: 'a.md', content: '# Uno', kind: 'markdown' };
+    fixture.componentRef.setInput('returnTo', '/pipeline');
+    load('a.md');
+    const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+    const button = fixture.nativeElement.querySelector('[data-testid="workspace-return"]') as HTMLButtonElement;
+    expect(button.textContent).toContain('Volver a artefactos');
+    button.click();
+    expect(navigate).toHaveBeenCalledWith('/pipeline');
+  });
+
+  it('no activa la pantalla completa del navegador al abrir un documento', () => {
+    const fullscreen = spyOn(document.documentElement, 'requestFullscreen').and.resolveTo();
+    data.response = { path: 'a.md', content: '# Uno', kind: 'markdown' };
+    load('a.md');
+    expect(fixture.componentInstance.state).toBe('ready');
+    expect(fullscreen).not.toHaveBeenCalled();
   });
 
   it('rechaza un destino de retorno externo', () => {
@@ -299,6 +351,28 @@ describe('WorkspaceViewComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-testid="editor-panel"]')).toBeTruthy();
     expect(fixture.componentInstance.mtimeMs).toBe(45);
+  });
+
+  it('muestra el editor dentro de la rejilla, en lugar del contenido, y restaura el contenido al cerrar', () => {
+    data.response = { path: 'editable.md', content: '# Base', kind: 'markdown', editable: true, mtimeMs: 45 };
+    load('editable.md');
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('.layout aidlc-content-view')).toBeTruthy();
+    expect(root.querySelector('aidlc-editor-panel')).toBeNull();
+
+    (root.querySelector('[data-testid="workspace-edit"]') as HTMLElement).click();
+    fixture.detectChanges();
+    const layout = root.querySelector('.layout') as HTMLElement;
+    const editor = root.querySelector('aidlc-editor-panel') as HTMLElement;
+    expect(layout.contains(editor)).toBeTrue();
+    expect(editor.parentElement).toBe(layout);
+    expect(root.querySelector('aidlc-content-view')).toBeNull();
+    expect(editor.previousElementSibling?.tagName.toLowerCase()).toBe('aidlc-outline-panel');
+
+    (root.querySelector('[data-testid="editor-close"]') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(root.querySelector('aidlc-editor-panel')).toBeNull();
+    expect(root.querySelector('.layout aidlc-content-view')).toBeTruthy();
   });
 
   it('oculta Editar para documentos no editables y conserva lectura', () => {

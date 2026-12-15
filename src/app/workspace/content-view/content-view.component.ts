@@ -16,6 +16,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, forkJoin, map, Observable, of, shareReplay, Subscription, switchMap, throwError } from 'rxjs';
 
 import { slugifyHeading } from '../../document/models/document-view.models';
+import { DocumentContentComponent } from '../../document/document-content/document-content.component';
 import type { RenderedMarkdownBlock } from '../../document/models/document-view.models';
 import type { ArtifactHistory, DiffResult } from '../models/artifact-history.models';
 import type { BlockAiIntent, BlockContext, BlockSelection, BlockSource } from '../models/block-actions.models';
@@ -35,44 +36,13 @@ let nextActionsId = 0;
 @Component({
   selector: 'aidlc-content-view',
   standalone: true,
-  imports: [BlockActionsComponent],
-  styles: `
-    .diff-result {
-      color: var(--color-ink);
-      background: var(--color-panel);
-    }
-    .diff-hunk {
-      font-family: monospace;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-    }
-    .tabs button:focus-visible,
-    .diff-refresh:focus-visible {
-      outline: 2px solid var(--color-brand);
-      outline-offset: 2px;
-    }
-    .preview-block {
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-    .block-trigger {
-      margin-block: 0.25rem;
-      color: #172033;
-      background: #f4f7ff;
-      border: 1px solid #65778d;
-      padding: 0.25rem 0.5rem;
-    }
-    .block-trigger:focus-visible {
-      outline: 3px solid #1746a2;
-      outline-offset: 2px;
-    }
-  `,
+  imports: [BlockActionsComponent, DocumentContentComponent],
   template: `
     <div class="content-view" data-testid="content-view">
       <div class="tabs mb-4 flex flex-wrap gap-1 border-b border-border" role="tablist">
         <button
           type="button"
-          class="rounded-t-lg px-3 py-2 text-sm text-dim transition-colors hover:bg-panel-2 hover:text-ink aria-selected:border-b-2 aria-selected:border-brand aria-selected:bg-panel aria-selected:text-brand"
+          class="rounded-t-lg px-3 py-2 text-sm text-dim transition-colors hover:bg-panel-2 hover:text-ink aria-selected:border-b-2 aria-selected:border-brand aria-selected:bg-panel aria-selected:text-brand focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
           role="tab"
           [attr.aria-selected]="mode === 'preview'"
           [class.active]="mode === 'preview'"
@@ -83,7 +53,7 @@ let nextActionsId = 0;
         </button>
         <button
           type="button"
-          class="rounded-t-lg px-3 py-2 text-sm text-dim transition-colors hover:bg-panel-2 hover:text-ink aria-selected:border-b-2 aria-selected:border-brand aria-selected:bg-panel aria-selected:text-brand"
+          class="rounded-t-lg px-3 py-2 text-sm text-dim transition-colors hover:bg-panel-2 hover:text-ink aria-selected:border-b-2 aria-selected:border-brand aria-selected:bg-panel aria-selected:text-brand focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
           role="tab"
           [attr.aria-selected]="mode === 'raw'"
           [class.active]="mode === 'raw'"
@@ -95,7 +65,7 @@ let nextActionsId = 0;
         @if (kind === 'markdown' && path) {
           <button
             type="button"
-            class="rounded-t-lg px-3 py-2 text-sm text-dim transition-colors hover:bg-panel-2 hover:text-ink aria-selected:border-b-2 aria-selected:border-brand aria-selected:bg-panel aria-selected:text-brand"
+            class="rounded-t-lg px-3 py-2 text-sm text-dim transition-colors hover:bg-panel-2 hover:text-ink aria-selected:border-b-2 aria-selected:border-brand aria-selected:bg-panel aria-selected:text-brand focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
             role="tab"
             id="artifact-diff-tab"
             aria-controls="artifact-diff-panel"
@@ -109,24 +79,35 @@ let nextActionsId = 0;
         }
       </div>
       @if (mode === 'raw') {
-        <pre class="raw max-h-[calc(100vh-13rem)] overflow-auto whitespace-pre-wrap break-words rounded-xl border border-border bg-panel p-5 font-mono text-sm leading-relaxed text-ink" data-testid="content-raw">{{ content }}</pre>
+        <pre
+          class="raw max-h-[calc(100vh-13rem)] overflow-auto whitespace-pre-wrap break-words rounded-xl border border-border bg-panel p-5 font-mono text-sm leading-relaxed text-ink"
+          data-testid="content-raw"
+          >{{ content }}</pre>
       } @else if (mode === 'diff') {
         <section role="tabpanel" id="artifact-diff-panel" aria-labelledby="artifact-diff-tab">
           @if (diff.error) {
             <p role="alert" data-testid="diff-error">{{ diff.message }}</p>
-            <button class="diff-refresh" type="button" (click)="refreshDiff()" data-testid="diff-refresh">
+            <button
+              class="diff-refresh focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+              type="button"
+              (click)="refreshDiff()"
+              data-testid="diff-refresh"
+            >
               Actualizar historial
             </button>
           } @else {
             <p role="status" data-testid="diff-status">{{ diff.message }}</p>
           }
           @if (diff.result; as result) {
-            <div class="diff-result" data-testid="diff-result">
+            <div class="diff-result text-ink bg-panel" data-testid="diff-result">
               @for (hunk of result.hunks; track $index) {
                 <strong>{{
                   hunk.type === 'add' ? 'Añadidas' : hunk.type === 'remove' ? 'Eliminadas' : 'Contexto'
                 }}</strong>
-                <div class="diff-hunk" [attr.data-diff-type]="hunk.type">
+                <div
+                  class="diff-hunk font-[family-name:monospace] whitespace-pre-wrap [overflow-wrap:anywhere]"
+                  [attr.data-diff-type]="hunk.type"
+                >
                   @for (line of hunk.lines; track $index) {
                     <div>{{ hunk.type === 'add' ? '+ ' : hunk.type === 'remove' ? '− ' : '  ' }}{{ line }}</div>
                   }
@@ -135,11 +116,17 @@ let nextActionsId = 0;
             </div>
           }
         </section>
+      } @else if (kind !== 'markdown') {
+        <app-document-content [kind]="kind" [content]="content" [path]="path" />
       } @else {
-        <article #previewRef class="preview mx-auto w-full max-w-5xl rounded-xl border border-border bg-panel p-6 leading-relaxed text-ink shadow-sm" data-testid="content-preview">
+        <article
+          #previewRef
+          class="preview md mx-auto w-full max-w-5xl rounded-xl border border-border bg-panel p-6 leading-relaxed text-ink shadow-sm"
+          data-testid="content-preview"
+        >
           @for (row of rows; track $index) {
             <div
-              class="preview-block"
+              class="preview-block group min-w-0 [overflow-wrap:anywhere]"
               [class.is-highlighted]="isHighlighted(row.block)"
               [attr.data-source-start]="row.block.startLine"
               [attr.data-source-end]="row.block.endLine"
@@ -150,7 +137,7 @@ let nextActionsId = 0;
               <div [innerHTML]="row.block.html"></div>
               @if (row.selection; as selection) {
                 <button
-                  class="block-trigger"
+                  class="block-trigger ml-auto my-1 flex w-fit cursor-pointer items-center gap-1 rounded-md border border-border bg-panel px-2 py-0.5 text-[11px] text-dim opacity-0 transition-[opacity,color,border-color] duration-150 hover:border-brand hover:text-brand group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
                   type="button"
                   data-testid="block-trigger"
                   [attr.aria-label]="'Acciones de este bloque, línea ' + selection.startLine"

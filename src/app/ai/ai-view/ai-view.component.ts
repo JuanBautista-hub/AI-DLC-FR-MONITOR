@@ -29,11 +29,13 @@ interface DirectoryEntry {
 @Component({
   selector: 'app-ai-view',
   standalone: true,
-  styleUrl: './ai-view.component.css',
+  host: { class: 'flex min-h-0 flex-1 flex-col gap-3.5 overflow-auto p-3.5 text-[0.8125rem]' },
   template: `
-    <details class="provider-settings">
-      <summary>Configuración del proveedor</summary>
-      <div class="provider-fields">
+    <details
+      class="provider-settings rounded-lg border border-border bg-[color-mix(in_srgb,var(--color-panel-2)_55%,var(--color-panel))] p-2.5 [overflow-wrap:anywhere]"
+    >
+      <summary class="cursor-pointer font-semibold">Configuración del proveedor</summary>
+      <div class="provider-fields mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2">
         <select class="input" [value]="provider" (change)="setProvider($event)" aria-label="Proveedor">
           @for (item of config?.providers ?? []; track item.id) {
             <option [value]="item.id">{{ item.label }}</option>
@@ -62,33 +64,45 @@ interface DirectoryEntry {
           aria-label="Clave API"
         />
         <span>{{ config?.hasKey ? 'Clave configurada' : 'Sin clave configurada' }}</span><button
-          class="btn"
+          class="btn justify-self-start"
           (click)="saveConfig()"
         >
           Guardar
         </button>
       </div>
     </details>
-    <section aria-label="Documentos de contexto" class="context-card">
-      <h3>Documentos de contexto (opcional)</h3>
+    <section
+      aria-label="Documentos de contexto"
+      class="context-card rounded-lg border border-border p-2.5 [overflow-wrap:anywhere]"
+    >
+      <h3 class="mb-1.5 font-semibold">Documentos de contexto (opcional)</h3>
       <div class="flex flex-wrap items-center gap-2">
-        <code class="current-directory">{{ currentDirectory }}</code>
-        <button class="btn compact" type="button" (click)="goParent()" [disabled]="!canGoParent()">
+        <code class="current-directory min-w-0 flex-[1_1_9rem] text-[0.75rem]">{{ currentDirectory }}</code>
+        <button
+          class="btn compact px-2 py-1 text-[0.75rem] disabled:cursor-not-allowed disabled:opacity-55"
+          type="button"
+          (click)="goParent()"
+          [disabled]="!canGoParent()"
+        >
           <i class="fa-solid fa-arrow-up" aria-hidden="true"></i> Subir
         </button>
-        <button class="btn compact" type="button" (click)="loadDirectory()">
+        <button class="btn compact px-2 py-1 text-[0.75rem]" type="button" (click)="loadDirectory()">
           <i class="fa-solid fa-rotate" aria-hidden="true"></i> Actualizar
         </button>
       </div>
       @if (directoryError) {
         <p role="alert" class="text-red-600">{{ directoryError }}</p>
       }
-      <ul class="context-entries">
+      <ul class="context-entries mt-1.5 flex max-h-32 flex-wrap items-center gap-1.5 overflow-auto">
         @for (entry of entries; track entry.name) {
-          <li>
+          <li class="max-w-full">
             @if (entry.dir) {
-              <button class="btn compact folder" type="button" (click)="openDirectory(entry.name)">
-                <i class="fa-regular fa-folder" aria-hidden="true"></i> {{ entry.name }}
+              <button
+                class="btn compact folder rounded-full px-2 py-1 text-[0.75rem]"
+                type="button"
+                (click)="openDirectory(entry.name)"
+              >
+                <i class="fa-regular fa-folder text-yellow" aria-hidden="true"></i> {{ entry.name }}
               </button>
             } @else if (isSelectableTextFile(entry.name)) {
               <label class="flex items-center gap-2">
@@ -103,9 +117,9 @@ interface DirectoryEntry {
           </li>
         }
       </ul>
-      <p class="context-count">{{ paths.length }} documento(s) seleccionado(s)</p>
+      <p class="context-count mt-1.5 text-[0.75rem] text-dim">{{ paths.length }} documento(s) seleccionado(s)</p>
       @if (paths.length) {
-        <ul class="selected-documents" aria-label="Documentos seleccionados">
+        <ul class="selected-documents max-h-32 overflow-auto" aria-label="Documentos seleccionados">
           @for (path of paths; track path) {
             <li class="flex items-center gap-2">
               <span>{{ path }}</span><button
@@ -121,12 +135,20 @@ interface DirectoryEntry {
         </ul>
       }
     </section>
-    <div aria-label="Conversación" class="conversation" role="log" tabindex="0">
+    <div
+      aria-label="Conversación"
+      class="conversation min-h-0 flex-[1_0_7rem] overflow-auto rounded-lg border border-border bg-panel-2 p-3.5 [overflow-wrap:anywhere]"
+      role="log"
+      tabindex="0"
+    >
       @if (!history.length) {
         <p class="text-sm text-dim">Tu conversación aparecerá aquí. Puedes comenzar sin documentos.</p>
       }
       @for (turn of history; track $index) {
-        <article class="rounded-lg border border-border bg-panel p-3 break-words" [attr.data-role]="turn.role">
+        <article
+          class="rounded-lg border border-border bg-panel p-3 break-words not-first:mt-2"
+          [attr.data-role]="turn.role"
+        >
           <strong>{{ turn.role === 'user' ? 'Tú' : 'Asistente' }}</strong>
           <p class="whitespace-pre-wrap">{{ turn.content }}</p>
         </article>
@@ -139,13 +161,21 @@ interface DirectoryEntry {
       {{ busy ? 'Generando respuesta…' : error ? 'Respuesta incompleta.' : '' }}
     </p>
     @if (busy) {
-      <button type="button" class="btn compact" data-testid="ai-cancel" (click)="cancel()">Cancelar</button>
+      <button type="button" class="btn compact px-2 py-1 text-[0.75rem]" data-testid="ai-cancel" (click)="cancel()">
+        Cancelar
+      </button>
     }
     @if (!busy && retryMessage && error) {
-      <button type="button" class="btn compact" data-testid="ai-retry" (click)="retry()">Reintentar</button>
+      <button type="button" class="btn compact px-2 py-1 text-[0.75rem]" data-testid="ai-retry" (click)="retry()">
+        Reintentar
+      </button>
     }
-    <form (submit)="send($event, draft)" class="composer">
+    <form
+      (submit)="send($event, draft)"
+      class="composer grid gap-1 rounded-lg border border-border bg-[color-mix(in_srgb,var(--color-panel-2)_55%,var(--color-panel))] p-2.5 [overflow-wrap:anywhere]"
+    >
       <textarea
+        class="max-h-32 min-h-11 w-full resize-y"
         #message
         name="prompt"
         aria-label="Mensaje"
@@ -155,7 +185,11 @@ interface DirectoryEntry {
         (input)="draft = inputValue($event)"
         data-testid="ai-message"
       ></textarea>
-      <button type="submit" class="btn primary compact" [disabled]="busy || !token">
+      <button
+        type="submit"
+        class="btn primary compact justify-self-end px-2 py-1 text-[0.75rem] disabled:cursor-not-allowed disabled:opacity-55"
+        [disabled]="busy || !token"
+      >
         <i class="fa-regular fa-paper-plane" aria-hidden="true"></i>
         {{ busy ? 'Enviando…' : 'Enviar' }}
       </button>

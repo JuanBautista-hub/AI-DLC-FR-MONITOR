@@ -29,7 +29,14 @@ import { StageArtifactsComponent } from '../stage-artifacts/stage-artifacts.comp
   imports: [PipelineTimelineComponent, StageArtifactsComponent, DocumentViewerComponent],
   template: `
     <div class="h-full min-h-0 overflow-auto p-4">
-      <div data-testid="pipeline-layout" class="pipeline-layout" [class.document-open]="openPath()">
+      <div
+        data-testid="pipeline-layout"
+        class="pipeline-layout grid gap-4 items-start max-[800px]:grid-cols-[minmax(0,1fr)]"
+        [class]="
+          openPath() ? 'grid-cols-[minmax(0,3fr)_minmax(0,7fr)]' : 'grid-cols-[minmax(0,1.4fr)_minmax(280px,1fr)]'
+        "
+        [class.document-open]="openPath()"
+      >
         <app-pipeline-timeline
           [stages]="stages()"
           [status]="timelineStatus()"
@@ -63,25 +70,6 @@ import { StageArtifactsComponent } from '../stage-artifacts/stage-artifacts.comp
       </div>
     </div>
   `,
-  styles: [
-    `
-      .pipeline-layout {
-        display: grid;
-        gap: 1rem;
-        align-items: start;
-        grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr);
-      }
-      .pipeline-layout.document-open {
-        grid-template-columns: minmax(0, 3fr) minmax(0, 7fr);
-      }
-      @media (max-width: 800px) {
-        .pipeline-layout,
-        .pipeline-layout.document-open {
-          grid-template-columns: minmax(0, 1fr);
-        }
-      }
-    `,
-  ],
 })
 export class PipelineViewComponent implements OnInit, OnDestroy {
   readonly embedded = input(false);

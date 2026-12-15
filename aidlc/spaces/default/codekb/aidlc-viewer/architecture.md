@@ -1,45 +1,34 @@
 # Arquitectura
 
-## Análisis de arquitectura
-### Visión del sistema
-Aplicación local Angular standalone, servida con backend Express; el servidor lee/actualiza los datos AI-DLC y ofrece API al cliente.
+Aplicación local con Angular standalone, servidor Node/Express y lectura de archivos del espacio AI-DLC. El servidor atiende HTTP y SSE, encapsula la PTY y dispone de integración MCP. Configuración local en SQLite o respaldo JSON; no se verificó despliegue remoto.
 
-### Estilo arquitectónico
-Monolito local modular: UI Angular y servidor HTTP dentro de un mismo proyecto npm.
-
-### Relaciones entre componentes
 ```mermaid
 flowchart LR
-  Browser[Angular shell y rutas] -->|HTTP| Express[Servidor Express]
-  Express --> FS[Árbol AI-DLC y archivos]
-  Browser --> Router[Rutas intents, document, workspace]
+  UI[Angular] --> HTTP[Servidor HTTP]
+  HTTP --> Files[Archivos AI-DLC]
+  HTTP --> Agent[Servicio PTY]
+  Agent --> SSE[Eventos SSE]
+  SSE --> UI
+  HTTP --> MCP[MCP]
 ```
-Texto: el navegador selecciona vistas y consume API; Express accede al árbol local.
 
-### Flujo de datos
-`ViewerDataService` consulta rutas locales del servidor; las vistas de intents y pipeline representan resultados. El workspace obtiene el documento por path y analiza Markdown para índice, filtros y acciones.
+Alternativa textual: Angular accede al servidor; este lee y escribe archivos, controla PTY y emite SSE; MCP es otra entrada.
 
-### Decisiones de diseño clave
-- `app.routes.ts`: ruta vacía redirige a `intents`; `workspace` y `document` son rutas distintas.
-- `AppShellComponent.tabs` expone intents, aprobaciones, actividad, proyecto y terminal, pero no workspace. El acceso actual al workspace es entrar directamente en `/workspace`.
-- `PipelineViewComponent` muestra `DocumentViewerComponent` en línea al abrir artefactos y le asigna `closeLabel="Volver a artefactos"`. Esta evidencia explica la captura como comportamiento actual, no como prueba de URL obsoleta.
-- Cambio mínimo candidato para seguimiento: agregar entrada de navegación al workspace o dirigir los Markdown seleccionados a él conservando contexto. No forzar `/workspace` como ruta inicial: necesita ruta de artefacto y se omitiría la vista de intents.
+## Interaction Diagrams
 
-### Oportunidades de mejora
-Definir explícitamente el flujo de lectura: qué documentos van al lector genérico frente al workspace, y proporcionar acceso visible/contextual al workspace.
-
-## Diagramas de interacción
 ```mermaid
 sequenceDiagram
   participant U as Persona
-  participant R as Router Angular
-  participant P as PipelineView
-  participant D as DocumentViewer
-  U->>R: abre / (o inicia app)
-  R->>R: redirige a /intents
-  U->>P: selecciona etapa y artefacto
-  P->>D: monta lector con path y etiqueta Volver a artefactos
-  U->>D: cierra lector
-  D->>P: emite closed
+  participant V as Visor
+  participant H as API
+  participant F as Archivos
+  U->>V: Edita documento
+  V->>H: PUT contenido y baseMtime
+  H->>F: Comprueba mtime
+  F-->>H: Versión actual
+  H-->>V: Guardado o conflicto 409
 ```
-Texto: el flujo por defecto conduce a intents y la selección de artefactos abre el lector integrado; no navega al workspace.
+
+Alternativa textual: el cliente envía contenido y versión base; el servidor comprueba `mtimeMs` y responde con éxito o conflicto. La comparación y el reemplazo no constituyen una transacción frente a otros procesos.
+
+La terminal consume estado y salida por SSE; el servidor también emite archivos mencionados, pero el componente actual no consume ese evento. La lectura segura está confinada a `config.root` y rechaza segmentos ocultos y enlaces simbólicos.

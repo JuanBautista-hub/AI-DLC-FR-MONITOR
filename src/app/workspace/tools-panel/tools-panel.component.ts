@@ -22,9 +22,15 @@ const QUICK_QUERIES = ['Explicar este artefacto', 'Identificar dudas y riesgos',
   selector: 'aidlc-tools-panel',
   standalone: true,
   template: `
-    <aside class="tools-panel" aria-label="Herramientas AI-DLC" data-testid="tools-panel">
-      <h2>Contexto</h2>
-      <dl>
+    <aside
+      class="tools-panel flex flex-col gap-1 border-l border-border bg-panel p-4 pb-24 text-ink [overflow-wrap:anywhere]"
+      aria-label="Herramientas AI-DLC"
+      data-testid="tools-panel"
+    >
+      <h2 [class]="headingClass">Contexto</h2>
+      <dl
+        class="mb-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px] [&_dd]:m-0 [&_dd]:text-dim [&_dt]:font-semibold [&_dt]:text-ink"
+      >
         <dt>Intent</dt>
         <dd>{{ intent || 'No disponible' }}</dd>
         <dt>Rama</dt>
@@ -47,9 +53,10 @@ const QUICK_QUERIES = ['Explicar este artefacto', 'Identificar dudas y riesgos',
         <dd>{{ activeUnit || resolvedUnit() || 'No disponible' }}</dd>
       </dl>
 
-      <h2>Comparar etapas</h2>
-      <label for="tools-target-stage">Etapa de destino</label>
+      <h2 [class]="headingClass">Comparar etapas</h2>
+      <label for="tools-target-stage" class="mt-2 block text-[13px] font-semibold text-ink">Etapa de destino</label>
       <select
+        [class]="selectClass"
         id="tools-target-stage"
         data-testid="target-stage"
         [disabled]="detailState() === 'loading' || detailState() === 'error'"
@@ -65,21 +72,28 @@ const QUICK_QUERIES = ['Explicar este artefacto', 'Identificar dudas y riesgos',
       }
       @if (detailState() === 'error') {
         <p role="alert">{{ detailError() }}</p>
-        <button type="button" data-testid="retry-detail" (click)="loadDetail()">Reintentar etapas</button>
+        <button type="button" [class]="buttonClass" data-testid="retry-detail" (click)="loadDetail()">
+          Reintentar etapas
+        </button>
       }
       @if (stageState() === 'loading') {
         <p role="status">Cargando artefactos…</p>
       }
       @if (stageState() === 'error') {
         <p role="alert">{{ stageError() }}</p>
-        <button type="button" data-testid="retry-stage" (click)="loadSelectedStage()">Reintentar artefactos</button>
+        <button type="button" [class]="buttonClass" data-testid="retry-stage" (click)="loadSelectedStage()">
+          Reintentar artefactos
+        </button>
       }
       @if (stageState() === 'empty') {
         <p role="status">La etapa no tiene artefactos disponibles.</p>
       }
       @if (artifacts().length) {
-        <label for="tools-target-artifact">Artefacto destino</label>
+        <label for="tools-target-artifact" class="mt-2 block text-[13px] font-semibold text-ink"
+          >Artefacto destino</label
+        >
         <select
+          [class]="selectClass"
           id="tools-target-artifact"
           data-testid="target-artifact"
           (change)="selectArtifact($any($event.target).value)"
@@ -97,8 +111,9 @@ const QUICK_QUERIES = ['Explicar este artefacto', 'Identificar dudas y riesgos',
         <p role="alert">{{ baseError() }}</p>
       }
       @if (baseVersions().length) {
-        <label for="tools-base-version">Revisión base</label>
+        <label for="tools-base-version" class="mt-2 block text-[13px] font-semibold text-ink">Revisión base</label>
         <select
+          [class]="selectClass"
           id="tools-base-version"
           data-testid="base-version"
           (change)="selectBaseVersion($any($event.target).value)"
@@ -116,8 +131,9 @@ const QUICK_QUERIES = ['Explicar este artefacto', 'Identificar dudas y riesgos',
         <p role="alert">{{ targetError() }}</p>
       }
       @if (targetVersions().length) {
-        <label for="tools-target-version">Revisión destino</label>
+        <label for="tools-target-version" class="mt-2 block text-[13px] font-semibold text-ink">Revisión destino</label>
         <select
+          [class]="selectClass"
           id="tools-target-version"
           data-testid="target-version"
           (change)="selectTargetVersion($any($event.target).value)"
@@ -128,15 +144,22 @@ const QUICK_QUERIES = ['Explicar este artefacto', 'Identificar dudas y riesgos',
           }
         </select>
       }
-      <p class="selection" aria-live="polite">{{ selectionSummary() }}</p>
-      <button type="button" data-testid="compare-confirm" [disabled]="!canCompare()" (click)="confirmCompare()">
+      <p class="selection [overflow-wrap:anywhere]" aria-live="polite">{{ selectionSummary() }}</p>
+      <button
+        type="button"
+        [class]="primaryClass"
+        data-testid="compare-confirm"
+        [disabled]="!canCompare()"
+        (click)="confirmCompare()"
+      >
         Comparar selecciones
       </button>
 
-      <h2>Consultas rápidas</h2>
+      <h2 [class]="headingClass">Consultas rápidas</h2>
       @for (query of quickQueries; track query) {
         <button
           type="button"
+          [class]="buttonClass"
           [attr.data-testid]="'quick-query-' + $index"
           (click)="requestQuickQuery(query, $event.currentTarget)"
         >
@@ -144,93 +167,50 @@ const QUICK_QUERIES = ['Explicar este artefacto', 'Identificar dudas y riesgos',
         </button>
       }
       <p role="status" aria-live="polite">{{ aiNotice() }}</p>
-      <h2>Sección seleccionada</h2>
+      <h2 [class]="headingClass">Sección seleccionada</h2>
       @if (selectedSectionId) {
         <p>{{ selectedSectionTitle }}</p>
-        <button type="button" data-testid="section-jump" (click)="sectionJump.emit(selectedSectionId)">
+        <button
+          type="button"
+          [class]="buttonClass"
+          data-testid="section-jump"
+          (click)="sectionJump.emit(selectedSectionId)"
+        >
           Saltar a la sección
         </button>
       } @else {
         <p>Selecciona un bloque en el documento para activar sus acciones.</p>
       }
-      <button type="button" data-testid="filter-pending" (click)="togglePendingTasks.emit()">
-        Alternar tareas pendientes
-      </button>
-      <button type="button" data-testid="filter-invariants" (click)="toggleInvariants.emit()">
-        Alternar invariantes
-      </button>
-      <div role="group" aria-label="Acciones de la sección seleccionada">
-        @for (action of sectionActions; track action) {
-          @if (action !== 'edit' || editable) {
-            <button
-              type="button"
-              [attr.data-testid]="'section-action-' + action"
-              [disabled]="!selectedSectionId"
-              (click)="sectionAction.emit(action)"
-            >
-              {{ actionLabel(action) }}
-            </button>
+      @if (selectedSectionId) {
+        <div class="mt-2 flex flex-col gap-1.5" role="group" aria-label="Acciones de la sección seleccionada">
+          @for (action of sectionActions; track action) {
+            @if (action !== 'edit' || editable) {
+              <button
+                type="button"
+                [class]="action === 'edit' ? primaryClass : buttonClass"
+                [attr.data-testid]="'section-action-' + action"
+                [disabled]="!selectedSectionId"
+                (click)="sectionAction.emit(action)"
+              >
+                {{ actionLabel(action) }}
+              </button>
+            }
           }
-        }
-      </div>
+        </div>
+      }
     </aside>
   `,
-  styles: `
-    :host {
-      display: block;
-      min-width: 16rem;
-      color: #172033;
-    }
-    .tools-panel {
-      padding: 1rem;
-      background: #f4f7ff;
-      border-left: 1px solid #65778d;
-      overflow-wrap: anywhere;
-    }
-    h2 {
-      font-size: 1rem;
-      margin: 0.5rem 0;
-    }
-    dl {
-      display: grid;
-      grid-template-columns: auto 1fr;
-      gap: 0.35rem 0.6rem;
-    }
-    dt {
-      font-weight: 700;
-    }
-    dd {
-      margin: 0;
-    }
-    label {
-      display: block;
-      margin-top: 0.65rem;
-      font-weight: 600;
-    }
-    select,
-    button {
-      max-width: 100%;
-      margin: 0.25rem 0;
-      color: #172033;
-      background: #fff;
-      border: 1px solid #65778d;
-      padding: 0.35rem;
-    }
-    button:disabled {
-      color: #4b5563;
-      opacity: 1;
-    }
-    button:focus-visible,
-    select:focus-visible {
-      outline: 3px solid #1746a2;
-      outline-offset: 2px;
-    }
-    .selection {
-      overflow-wrap: anywhere;
-    }
-  `,
+  host: { class: 'block min-w-64 text-ink' },
 })
 export class ToolsPanelComponent implements OnChanges {
+  readonly headingClass = 'mt-4 mb-1 text-[11px] font-semibold uppercase tracking-widest text-dim first:mt-0';
+  readonly selectClass =
+    'my-1 w-full max-w-full rounded-lg border border-border bg-panel-2 px-2.5 py-1.5 text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50';
+  readonly buttonClass =
+    'my-0.5 inline-flex w-full cursor-pointer select-none items-center justify-start gap-1.5 rounded-lg border border-border bg-panel px-3 py-1.5 text-left text-[13px] text-ink transition-colors duration-150 hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50';
+  readonly primaryClass =
+    'my-0.5 inline-flex w-full cursor-pointer select-none items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand px-3 py-1.5 text-[13px] font-semibold text-white transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--color-brand)_88%,#000)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50';
+
   @Input() intent = '';
   @Input() stage = '';
   @Input() path = '';

@@ -41,6 +41,17 @@ describe('EditorPanelComponent', () => {
     fixture.detectChanges();
   }
 
+  it('aplica los estilos del tema al editor: textarea monoespaciado, previa md y sin colores fijos', () => {
+    const textarea = find('editor-source') as HTMLTextAreaElement;
+    for (const cls of ['rounded-lg', 'border-border', 'bg-panel-2', 'font-mono', 'text-ink']) {
+      expect(textarea.classList).withContext(cls).toContain(cls);
+    }
+    const preview = find('editor-preview') as HTMLElement;
+    expect(preview.classList).toContain('md');
+    expect(preview.classList).toContain('border-border');
+    expect(find('editor-panel')?.classList).toContain('bg-panel');
+    expect(fixture.nativeElement.innerHTML).not.toContain('#2563eb');
+  });
   it('renderiza preview Markdown seguro', () => {
     change('# <img src=x onerror=alert(1)>');
     expect(find('editor-preview')?.querySelector('img')).toBeNull();

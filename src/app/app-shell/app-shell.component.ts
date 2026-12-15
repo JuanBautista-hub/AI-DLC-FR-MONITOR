@@ -20,9 +20,10 @@ interface ShellTab {
   selector: 'app-shell',
   standalone: true,
   imports: [RouterOutlet, RouterLink, RouterLinkActive, AiViewComponent],
-  styleUrl: './app-shell-assistant.css',
   template: `
-    <header class="viewer-header">
+    <header
+      class="viewer-header h-auto min-h-[3.75rem] flex-wrap px-3 py-2 bg-[color-mix(in_srgb,var(--color-panel)_96%,transparent)]"
+    >
       <div class="brand min-w-0">
         <span class="logo">AI</span>
         <div class="min-w-0">
@@ -30,11 +31,14 @@ interface ShellTab {
           <div class="brand-sub">Observabilidad del visor</div>
         </div>
       </div>
-      <nav class="viewer-nav" aria-label="Secciones">
+      <nav
+        class="viewer-nav flex flex-wrap items-center gap-1 ms-auto max-[52rem]:w-full max-[52rem]:ms-0"
+        aria-label="Secciones"
+      >
         @for (tab of tabs; track tab.key) {
           @if (tab.enabled) {
             <a
-              class="btn"
+              class="btn gap-2 border-transparent whitespace-nowrap [&:not(.primary):not(:hover)]:bg-transparent"
               [routerLink]="['/', tab.key]"
               routerLinkActive="primary"
               ariaCurrentWhenActive="page"
@@ -45,7 +49,7 @@ interface ShellTab {
               @if (tab.key === 'approvals' && approvals.pending().length > 0) {
                 <span
                   data-testid="approvals-count"
-                  class="approval-count"
+                  class="approval-count inline-flex items-center justify-center min-w-[1.2rem] h-[1.2rem] rounded-full bg-[#dc2626] text-white text-[0.7rem] font-bold px-1"
                   [attr.aria-label]="approvals.pending().length + ' aprobaciones pendientes'"
                   >{{ approvals.pending().length }}</span
                 >
@@ -53,7 +57,7 @@ interface ShellTab {
             </a>
           } @else {
             <span
-              class="btn opacity-50 cursor-not-allowed"
+              class="btn gap-2 border-transparent whitespace-nowrap [&:not(.primary):not(:hover)]:bg-transparent opacity-50 cursor-not-allowed"
               aria-disabled="true"
               [attr.title]="tab.label + ' llega en otra unidad'"
               [attr.data-testid]="'tab-' + tab.key"
@@ -65,7 +69,7 @@ interface ShellTab {
         }
         <button
           type="button"
-          class="btn ai-toggle"
+          class="btn ai-toggle gap-2 border-transparent whitespace-nowrap [&:not(.primary):not(:hover)]:bg-transparent aria-expanded:text-brand [&[aria-expanded=true]:not(.primary)]:bg-brand-soft!"
           data-testid="tab-ai"
           aria-controls="assistant-panel"
           [attr.aria-expanded]="assistantOpen"
@@ -86,32 +90,52 @@ interface ShellTab {
     <section
       #panel
       id="assistant-panel"
-      class="assistant-window"
+      class="assistant-window fixed z-60 end-3.5 bottom-[3.625rem] flex flex-col overflow-hidden border border-border rounded-xl bg-panel shadow-[0_6px_20px_rgb(16_24_40/14%)] [&[hidden]]:hidden"
       [class.expanded]="assistantExpanded"
+      [class]="
+        assistantExpanded
+          ? 'w-[min(46rem,calc(100%-1.75rem))] h-[min(48rem,calc(100dvh-4.5rem))]'
+          : 'w-[min(25.5rem,calc(100%-1.75rem))] h-[min(32rem,calc(100dvh-4.5rem))]'
+      "
       [hidden]="!assistantOpen"
       role="dialog"
       aria-labelledby="assistant-title"
       tabindex="-1"
       (keydown.escape)="minimizeAssistant(); $event.stopPropagation()"
     >
-      <div class="assistant-bar">
+      <div class="assistant-bar flex justify-between items-start gap-1 px-3.5 py-3 bg-[#4f46e5] text-white">
         <div class="assistant-heading">
-          <h2 id="assistant-title" tabindex="-1"><i class="fa-solid fa-robot" aria-hidden="true"></i> Asistente IA</h2>
-          <p>Conversa o selecciona documentos para añadir contexto.</p>
+          <h2 id="assistant-title" class="text-[1rem] font-[650]" tabindex="-1">
+            <i class="fa-solid fa-robot me-1" aria-hidden="true"></i> Asistente IA
+          </h2>
+          <p class="text-[#edeaff] text-[0.6875rem]">Conversa o selecciona documentos para añadir contexto.</p>
         </div>
-        <div class="assistant-controls" role="group" aria-label="Controles del asistente">
-          <button type="button" aria-label="Minimizar asistente" title="Minimizar" (click)="minimizeAssistant()">
+        <div class="assistant-controls flex" role="group" aria-label="Controles del asistente">
+          <button
+            type="button"
+            class="w-[1.625rem] h-[1.625rem] rounded-md cursor-pointer hover:bg-[rgb(255_255_255/18%)] focus-visible:outline-white"
+            aria-label="Minimizar asistente"
+            title="Minimizar"
+            (click)="minimizeAssistant()"
+          >
             <i class="fa-solid fa-minus" aria-hidden="true"></i>
           </button>
           <button
             type="button"
+            class="w-[1.625rem] h-[1.625rem] rounded-md cursor-pointer hover:bg-[rgb(255_255_255/18%)] focus-visible:outline-white"
             [attr.aria-label]="assistantExpanded ? 'Restaurar tamaño' : 'Ampliar asistente'"
             [title]="assistantExpanded ? 'Restaurar tamaño' : 'Ampliar asistente'"
             (click)="assistantExpanded = !assistantExpanded"
           >
             <i [class]="assistantExpanded ? 'fa-solid fa-compress' : 'fa-solid fa-expand'" aria-hidden="true"></i>
           </button>
-          <button type="button" aria-label="Cerrar asistente" title="Cerrar" (click)="closeAssistant()">
+          <button
+            type="button"
+            class="w-[1.625rem] h-[1.625rem] rounded-md cursor-pointer hover:bg-[rgb(255_255_255/18%)] focus-visible:outline-white"
+            aria-label="Cerrar asistente"
+            title="Cerrar"
+            (click)="closeAssistant()"
+          >
             <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
         </div>
@@ -119,73 +143,25 @@ interface ShellTab {
       @defer (when assistantOpen) {
         <app-ai-view />
       } @loading {
-        <p class="assistant-notice" role="status">Cargando asistente…</p>
+        <p class="assistant-notice p-3.5 text-dim" role="status">Cargando asistente…</p>
       } @error {
-        <p class="assistant-notice" role="alert">No se pudo cargar el asistente. Recarga el visor para reintentar.</p>
+        <p class="assistant-notice p-3.5 text-dim" role="alert">
+          No se pudo cargar el asistente. Recarga el visor para reintentar.
+        </p>
       }
     </section>
     <button
       #launcher
       type="button"
-      class="btn assistant-launcher"
+      class="btn assistant-launcher fixed z-60 end-3.5 bottom-3.5 font-semibold shadow-[0_6px_20px_rgb(16_24_40/14%)]"
       data-testid="ai-launcher"
       aria-controls="assistant-panel"
       [attr.aria-expanded]="assistantOpen"
       (click)="toggleAssistant($event, panel)"
     >
-      <i class="fa-solid fa-robot" aria-hidden="true"></i> Asistente IA
+      <i class="fa-solid fa-robot text-brand" aria-hidden="true"></i> Asistente IA
     </button>
   `,
-  styles: [
-    `
-      .viewer-header {
-        height: auto;
-        min-height: 3.75rem;
-        flex-wrap: wrap;
-        padding: 0.5rem 0.75rem;
-        background: color-mix(in srgb, var(--color-panel) 96%, transparent);
-      }
-
-      .viewer-nav {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.25rem;
-        margin-inline-start: auto;
-      }
-
-      .viewer-nav .btn {
-        gap: 0.5rem;
-        border-color: transparent;
-        white-space: nowrap;
-      }
-
-      .viewer-nav .btn:not(.primary):not(:hover) {
-        background: transparent;
-      }
-
-      @media (max-width: 52rem) {
-        .viewer-nav {
-          width: 100%;
-          margin-inline-start: 0;
-        }
-      }
-
-      .approval-count {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 1.2rem;
-        height: 1.2rem;
-        border-radius: 999px;
-        background: #dc2626;
-        color: white;
-        font-size: 0.7rem;
-        font-weight: 700;
-        padding: 0 0.25rem;
-      }
-    `,
-  ],
 })
 export class AppShellComponent implements OnInit {
   protected readonly approvals = inject(ApprovalsStateService);

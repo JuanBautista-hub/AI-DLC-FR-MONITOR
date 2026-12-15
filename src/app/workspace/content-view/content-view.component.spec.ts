@@ -37,6 +37,29 @@ describe('ContentViewComponent', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="content-raw"]').textContent).toContain('# Hola');
   });
 
+  it('muestra JSON y texto en vista previa sin perder su contenido', () => {
+    fixture.componentRef.setInput('kind', 'json');
+    fixture.componentRef.setInput('content', '{"valor":1}');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="document-json"]').textContent).toContain('"valor": 1');
+    fixture.componentRef.setInput('kind', 'text');
+    fixture.componentRef.setInput('content', 'contenido plano');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="document-text"]').textContent).toContain(
+      'contenido plano',
+    );
+  });
+
+  it('aísla HTML y rechaza rutas inseguras para recursos', () => {
+    fixture.componentRef.setInput('kind', 'html');
+    fixture.componentRef.setInput('path', '../privado.html');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('iframe')).toBeNull();
+    fixture.componentRef.setInput('path', 'spaces/default/seguro.html');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('iframe').getAttribute('sandbox')).toBe('');
+  });
+
   it('sanitiza el HTML del documento en la Previa', () => {
     fixture.componentRef.setInput('content', '<script>alert(1)</script>');
     fixture.detectChanges();
@@ -256,6 +279,25 @@ describe('Previa contextual integrada', () => {
     workspace.detectChanges();
   });
 
+  it('muestra el disparador del bloque solo con hover o foco, con tokens del tema y alcanzable por teclado', () => {
+    const button = trigger(9);
+    const block = button.closest('[data-testid="preview-block"]')!;
+    expect(block.classList).toContain('group');
+    ['opacity-0', 'group-hover:opacity-100', 'group-focus-within:opacity-100', 'aria-expanded:opacity-100'].forEach(
+      (name) => expect(button.classList).toContain(name),
+    );
+    ['text-dim', 'rounded-md', 'border-border', 'bg-panel', 'hover:text-brand', 'hover:border-brand'].forEach((name) =>
+      expect(button.classList).toContain(name),
+    );
+    expect(button.outerHTML).not.toMatch(/#f4f7ff|#65778d/i);
+    expect(button.classList).not.toContain('hidden');
+    expect(button.classList).not.toContain('invisible');
+    expect(button.disabled).toBeFalse();
+    expect(button.tabIndex).toBeGreaterThanOrEqual(0);
+    button.focus();
+    expect(document.activeElement).toBe(button);
+  });
+
   it('solo entrega el bloque al pulsar IA, sin red ni acceso al documento completo', () => {
     const deliver = jasmine.createSpy();
     workspace.componentRef.setInput('blockAiConsumer', deliver);
@@ -363,6 +405,8 @@ describe('Previa contextual integrada', () => {
     expect(data.saveDocument).toHaveBeenCalledTimes(1);
     expect(component.mtimeMs).toBe(81);
     expect(component.contentRevision).toBeGreaterThan(revision);
+    // El editor sustituye a la previa mientras está abierto: la nueva revisión se ve al cerrarlo.
+    click(find('editor-close'));
     expect(find('block-verify')).toBeNull();
     expect(find('content-preview').textContent).toContain('Interpretations');
   });

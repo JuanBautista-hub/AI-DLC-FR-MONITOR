@@ -22,87 +22,111 @@ import { editorOffset, insertTemplate, TEMPLATE_NAMES, type TemplateName } from 
   selector: 'aidlc-editor-panel',
   standalone: true,
   template: `
-    <section class="editor-panel" data-testid="editor-panel" aria-label="Editor Markdown">
-      <h2>Editar documento</h2>
-      <p aria-live="polite" role="status" data-testid="editor-status">{{ status }}</p>
-      @if (error) {
-        <p role="alert" data-testid="editor-error">{{ error }}</p>
-      }
-      @if (blockTarget && editable) {
-        <fieldset class="templates">
-          <legend>Insertar plantilla</legend>
-          @for (name of templates; track name) {
-            <button type="button" data-testid="editor-template" [disabled]="saving" (click)="applyTemplate(name)">
-              {{ name }}
-            </button>
-          }
-        </fieldset>
-      }
-      <div class="editor-columns">
-        <label
-          >Fuente
-          <textarea
-            #editor
-            data-testid="editor-source"
-            [value]="draft"
-            [readOnly]="!editable || saving"
-            wrap="off"
-            (input)="update($event)"
-            (keydown.escape)="close()"
-          ></textarea>
-        </label>
-        <div aria-label="Previa segura" data-testid="editor-preview" [innerHTML]="preview"></div>
-      </div>
-      <button type="button" data-testid="editor-save" [disabled]="!editable || !dirty || saving" (click)="save()">
-        Guardar
-      </button>
-      <button type="button" data-testid="editor-copy" (click)="copyDraft()">Copiar borrador</button>
-      @if (conflict) {
-        <button type="button" data-testid="editor-reload" (click)="reloadConfirmed()">Recargar desde disco</button>
-      }
-      @if (permissionFailure) {
-        <button type="button" data-testid="editor-refresh-permissions" (click)="refreshPermissions()">
-          Comprobar permisos
+    <section
+      class="editor-panel m-4 rounded-xl border border-border bg-panel shadow-sm focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-2 [&_:focus-visible]:outline-3 [&_:focus-visible]:outline-brand [&_:focus-visible]:outline-offset-2"
+      data-testid="editor-panel"
+      aria-label="Editor Markdown"
+    >
+      <header
+        class="editor-header sticky top-14 z-10 flex flex-wrap items-center gap-2 rounded-t-xl border-b border-border bg-panel px-4 py-3"
+      >
+        <h2 class="mr-auto text-[15px] font-semibold text-ink">Editar documento</h2>
+        <button
+          type="button"
+          class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-transparent bg-brand px-3 py-1.5 text-[13px] font-semibold text-white transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--color-brand)_88%,#000)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50"
+          data-testid="editor-save"
+          [disabled]="!editable || !dirty || saving"
+          (click)="save()"
+        >
+          Guardar
         </button>
-      }
-      <button type="button" data-testid="editor-close" (click)="close()">Cerrar</button>
+        <button
+          type="button"
+          class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-panel px-3 py-1.5 text-[13px] text-ink transition-colors duration-150 hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50"
+          data-testid="editor-copy"
+          (click)="copyDraft()"
+        >
+          Copiar borrador
+        </button>
+        @if (conflict) {
+          <button
+            type="button"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-panel px-3 py-1.5 text-[13px] text-ink transition-colors duration-150 hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50"
+            data-testid="editor-reload"
+            (click)="reloadConfirmed()"
+          >
+            Recargar desde disco
+          </button>
+        }
+        @if (permissionFailure) {
+          <button
+            type="button"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-panel px-3 py-1.5 text-[13px] text-ink transition-colors duration-150 hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50"
+            data-testid="editor-refresh-permissions"
+            (click)="refreshPermissions()"
+          >
+            Comprobar permisos
+          </button>
+        }
+        <button
+          type="button"
+          class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-panel px-3 py-1.5 text-[13px] text-ink transition-colors duration-150 hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50"
+          data-testid="editor-close"
+          (click)="close()"
+        >
+          Cerrar
+        </button>
+      </header>
+      <div class="flex flex-col gap-3 p-4">
+        <p class="m-0 text-xs text-dim" aria-live="polite" role="status" data-testid="editor-status">{{ status }}</p>
+        @if (error) {
+          <p class="m-0 text-xs text-red" role="alert" data-testid="editor-error">{{ error }}</p>
+        }
+        @if (blockTarget && editable) {
+          <fieldset class="templates m-0 flex flex-wrap items-center gap-2 border-0 p-0">
+            <legend class="float-left mr-2 p-0 text-[11px] font-semibold uppercase tracking-widest text-dim">
+              Insertar plantilla
+            </legend>
+            @for (name of templates; track name) {
+              <button
+                type="button"
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-panel-2 px-3 py-1 text-xs text-ink transition-colors duration-150 hover:bg-panel hover:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50"
+                data-testid="editor-template"
+                [disabled]="saving"
+                (click)="applyTemplate(name)"
+              >
+                {{ name }}
+              </button>
+            }
+          </fieldset>
+        }
+        <div class="editor-columns grid grid-cols-2 gap-4 max-[56rem]:grid-cols-1">
+          <label class="flex min-w-0 flex-col gap-1.5">
+            <span class="text-[11px] font-semibold uppercase tracking-widest text-dim">Fuente</span>
+            <textarea
+              #editor
+              class="block w-full min-h-[60vh] resize-y rounded-lg border border-border bg-panel-2 p-3 font-mono text-[13px] leading-relaxed text-ink focus-visible:outline-2 focus-visible:outline-brand"
+              data-testid="editor-source"
+              [value]="draft"
+              [readOnly]="!editable || saving"
+              wrap="off"
+              (input)="update($event)"
+              (keydown.escape)="close()"
+            ></textarea>
+          </label>
+          <div class="flex min-w-0 flex-col gap-1.5">
+            <span class="text-[11px] font-semibold uppercase tracking-widest text-dim" aria-hidden="true">Previa</span>
+            <div
+              class="md max-h-[60vh] overflow-auto rounded-lg border border-border bg-panel p-4"
+              aria-label="Previa segura"
+              data-testid="editor-preview"
+              [innerHTML]="preview"
+            ></div>
+          </div>
+        </div>
+      </div>
     </section>
   `,
-  styles: [
-    `
-      .editor-panel {
-        padding: 1rem;
-        border: 1px solid var(--color-border, #d9e0ea);
-      }
-      .editor-columns {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 1rem;
-      }
-      textarea {
-        display: block;
-        width: 100%;
-        min-height: 24rem;
-        line-height: 1.5;
-      }
-      .templates {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-        margin-bottom: 0.5rem;
-      }
-      .templates button {
-        color: #172033;
-        background: #f4f7ff;
-        border: 1px solid #65778d;
-        padding: 0.25rem 0.5rem;
-      }
-      :focus-visible {
-        outline: 3px solid #2563eb;
-        outline-offset: 2px;
-      }
-    `,
-  ],
 })
 export class EditorPanelComponent implements AfterViewInit, OnChanges {
   @Input({ required: true }) path = '';

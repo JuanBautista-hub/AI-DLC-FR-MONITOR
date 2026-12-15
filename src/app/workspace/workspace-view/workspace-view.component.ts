@@ -15,6 +15,7 @@ import { take } from 'rxjs';
 import { Router } from '@angular/router';
 
 import { ViewerDataService, ViewerProblemError } from '../../intents/services/viewer-data.service';
+import { documentFileLabel, documentViewStatus } from '../../document/models/document-view.models';
 import type { ArtifactAnalysis, FilterSelection, Section } from '../models/workspace.models';
 import {
   createBlockIntent,
@@ -41,45 +42,103 @@ type WorkspaceState = 'empty' | 'loading' | 'ready' | 'empty-doc' | 'partial' | 
   standalone: true,
   imports: [OutlinePanelComponent, ContentViewComponent, EditorPanelComponent, ToolsPanelComponent],
   template: `
-    <div class="workspace min-h-0 bg-bg text-ink" data-testid="workspace">
-      <header class="toolbar sticky top-0 z-20 flex min-h-14 items-center gap-2 border-b border-border bg-panel/95 px-4 py-2 backdrop-blur">
-        <input class="min-w-32 max-w-md flex-1 rounded-lg border border-border bg-panel px-3 py-2 text-ink placeholder:text-dim" type="search" placeholder="Buscar" aria-label="Buscar en el documento" data-testid="workspace-search" />
+    <div class="workspace min-h-0 bg-panel text-ink" data-testid="workspace">
+      <header
+        class="toolbar sticky top-0 z-20 flex min-h-14 items-center gap-2 border-b border-border bg-panel px-4 py-2 backdrop-blur max-[42rem]:flex-wrap max-[42rem]:p-2"
+      >
+        @if (path) {
+          <span class="min-w-0 truncate text-sm font-semibold" [title]="path" data-testid="workspace-file-name">
+            {{ fileName }}
+          </span>
+        }
         @if (kind === 'markdown' && editable && !editorOpen) {
-          <button #editButton class="rounded-lg border border-border bg-panel px-3 py-2 text-sm text-ink hover:bg-panel-2" type="button" data-testid="workspace-edit" (click)="openEditor()">Editar</button>
+          <button
+            #editButton
+            class="min-h-10 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-transparent bg-brand px-3 py-2 text-[13px] font-semibold text-white transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--color-brand)_88%,#000)] focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 max-[42rem]:flex-auto"
+            type="button"
+            data-testid="workspace-edit"
+            (click)="openEditor()"
+          >
+            Editar
+          </button>
         }
         @if (path) {
-          <button type="button" class="workspace-return rounded-lg border border-border bg-panel px-3 py-2 text-sm text-ink hover:bg-panel-2" data-testid="workspace-return" (click)="returnToList()">Volver a artefactos</button>
+          <button
+            type="button"
+            class="workspace-return min-h-10 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-panel px-3 py-2 text-[13px] text-ink transition-colors duration-150 hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 max-[42rem]:flex-auto"
+            data-testid="workspace-return"
+            (click)="returnToList()"
+          >
+            Volver a artefactos
+          </button>
         }
         <button
           type="button"
-          class="rounded-lg border border-border bg-panel px-3 py-2 text-sm text-ink hover:bg-panel-2"
+          class="min-h-10 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-panel px-3 py-2 text-[13px] text-ink transition-colors duration-150 hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 max-[42rem]:flex-auto"
           data-testid="toggle-tools"
           [attr.aria-expanded]="toolsOpen"
           (click)="toolsOpen = !toolsOpen"
         >
           Herramientas IA
         </button>
-        <button class="rounded-lg border border-border bg-panel px-3 py-2 text-sm text-ink hover:bg-panel-2" type="button" data-testid="toggle-history">Historial</button>
       </header>
 
       @if (state === 'error') {
-        <div class="banner error m-4 rounded-xl border border-red bg-red-soft p-4 text-ink" role="alert" data-testid="workspace-error">{{ errorMessage }}</div>
+        <div
+          class="banner error m-4 rounded-xl border border-[#dc2626] bg-panel p-4 text-ink"
+          role="alert"
+          data-testid="workspace-error"
+        >
+          {{ errorMessage }}
+        </div>
       } @else if (state === 'loading') {
-        <div class="banner m-4 rounded-xl border border-border bg-panel p-4 text-dim" data-testid="workspace-loading">Cargando…</div>
-      } @else if (state === 'empty' || state === 'empty-doc') {
-        <div class="banner m-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-panel p-4 text-dim" data-testid="workspace-empty">
+        <div class="banner m-4 rounded-xl border border-border bg-panel p-4 text-dim" data-testid="workspace-loading">
+          Cargando…
+        </div>
+      } @else if (state === 'empty') {
+        <div
+          class="banner m-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-panel p-4 text-dim"
+          data-testid="workspace-empty"
+        >
           No hay un artefacto seleccionado. Elige un archivo Markdown desde Intents o Pipeline.
-          <button type="button" class="workspace-return rounded-lg border border-border bg-panel px-3 py-2 text-sm text-ink hover:bg-panel-2" (click)="returnToList()">Volver a Intents</button>
+          <button
+            type="button"
+            class="workspace-return min-h-10 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-panel px-3 py-2 text-[13px] text-ink transition-colors duration-150 hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+            data-testid="workspace-empty-return"
+            (click)="returnToList()"
+          >
+            Volver a Intents
+          </button>
+        </div>
+      } @else if (state === 'empty-doc') {
+        <div
+          class="banner m-4 rounded-xl border border-border bg-panel p-4 text-dim"
+          data-testid="workspace-empty-document"
+        >
+          El documento está vacío.
         </div>
       } @else {
         @if (state === 'partial') {
-          <div class="banner warn m-4 rounded-xl border border-yellow bg-yellow-soft p-3 text-ink" role="status" data-testid="workspace-partial">
+          <div
+            class="banner warn m-4 rounded-xl border border-[#d97706] bg-panel p-4 text-ink"
+            role="status"
+            data-testid="workspace-partial"
+          >
             No se pudo actualizar el documento. Se conserva la última versión cargada.
           </div>
         }
         @if (state === 'ready' || state === 'partial') {
-          <div class="layout grid min-w-0 grid-cols-[minmax(14rem,18rem)_minmax(0,1fr)] items-start [&.with-tools]:grid-cols-[minmax(14rem,18rem)_minmax(0,1fr)_minmax(18rem,22rem)]" [class.with-tools]="toolsOpen">
+          <div
+            class="layout grid min-w-0 items-start max-[56rem]:grid-cols-[minmax(0,1fr)]"
+            [class]="
+              toolsOpen
+                ? 'grid-cols-[minmax(14rem,18rem)_minmax(0,1fr)_minmax(18rem,22rem)] max-[80rem]:grid-cols-[minmax(13rem,16rem)_minmax(0,1fr)]'
+                : 'grid-cols-[minmax(14rem,18rem)_minmax(0,1fr)]'
+            "
+            [class.with-tools]="toolsOpen"
+          >
             <aidlc-outline-panel
+              class="max-[56rem]:max-h-60"
               [sections]="sections"
               [showFilters]="kind === 'markdown'"
               [invariantCount]="analysis?.invariantCount ?? 0"
@@ -89,29 +148,45 @@ type WorkspaceState = 'empty' | 'loading' | 'ready' | 'empty-doc' | 'partial' | 
               [filtersActive]="filtersActive"
               [filterHasMatches]="filterHasMatches"
               [filterMatchesCount]="highlightLines.length"
+              [activeSectionId]="activeSectionId"
               (jumpTo)="onJump($event)"
               (togglePendingTasks)="togglePendingTasks()"
               (toggleInvariants)="toggleInvariants()"
             />
-            <aidlc-content-view
-              [content]="content"
-              [kind]="kind"
-              [path]="path"
-              [highlightLines]="highlightLines"
-              [blockSource]="blockSource"
-              [blockContext]="blockContext"
-              [blockEditable]="editable"
-              [blockAiAvailable]="true"
-              [basePath]="comparison?.base?.path ?? ''"
-              [baseVersion]="comparison?.base?.version?.id ?? ''"
-              [targetPath]="comparison?.target?.path ?? ''"
-              [targetVersion]="comparison?.target?.version?.id ?? ''"
-              (blockSelected)="selectBlock($event)"
-              (blockEdit)="openBlockEditor($event)"
-              (blockAi)="deliverBlockIntent($event.context, $event.intent)"
-            />
+            @if (editorOpen && kind === 'markdown' && editable) {
+              <aidlc-editor-panel
+                class="min-w-0"
+                [path]="path"
+                [content]="content"
+                [baseMtime]="mtimeMs"
+                [editable]="editable"
+                [focusTarget]="focusTarget"
+                [blockTarget]="editorTarget"
+                (saved)="onEditorSaved($event)"
+                (closed)="closeEditor()"
+              />
+            } @else {
+              <aidlc-content-view
+                [content]="content"
+                [kind]="kind"
+                [path]="path"
+                [highlightLines]="highlightLines"
+                [blockSource]="blockSource"
+                [blockContext]="blockContext"
+                [blockEditable]="editable"
+                [blockAiAvailable]="true"
+                [basePath]="comparison?.base?.path ?? ''"
+                [baseVersion]="comparison?.base?.version?.id ?? ''"
+                [targetPath]="comparison?.target?.path ?? ''"
+                [targetVersion]="comparison?.target?.version?.id ?? ''"
+                (blockSelected)="selectBlock($event)"
+                (blockEdit)="openBlockEditor($event)"
+                (blockAi)="deliverBlockIntent($event.context, $event.intent)"
+              />
+            }
             @if (toolsOpen) {
               <aidlc-tools-panel
+                class="max-[80rem]:col-span-full max-[56rem]:col-auto"
                 [intent]="intent"
                 [stage]="stage"
                 [path]="path"
@@ -122,108 +197,20 @@ type WorkspaceState = 'empty' | 'loading' | 'ready' | 'empty-doc' | 'partial' | 
                 (compare)="onCompare($event)"
                 (sectionAction)="onSectionAction($event)"
                 (sectionJump)="jumpToSection($event)"
-                (togglePendingTasks)="togglePendingTasks()"
-                (toggleInvariants)="toggleInvariants()"
               />
             }
           </div>
-          @if (editorOpen && kind === 'markdown' && editable) {
-            <aidlc-editor-panel
-              [path]="path"
-              [content]="content"
-              [baseMtime]="mtimeMs"
-              [editable]="editable"
-              [focusTarget]="focusTarget"
-              [blockTarget]="editorTarget"
-              (saved)="onEditorSaved($event)"
-              (closed)="closeEditor()"
-            />
-          }
         }
       }
     </div>
   `,
-  styles: `
-    .workspace {
-      --workspace-border: var(--color-border, #dbe2ea);
-      --workspace-panel: var(--color-panel, #fff);
-      --workspace-ink: var(--color-ink, #172033);
-      color: var(--workspace-ink);
-      min-height: 0;
-      background: var(--workspace-panel);
-    }
-    .toolbar {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      min-height: 3.5rem;
-      padding: 0.5rem 1rem;
-      border-bottom: 1px solid var(--workspace-border);
-      background: var(--workspace-panel);
-    }
-    .toolbar input[type='search'] {
-      flex: 1 1 14rem;
-      min-width: 8rem;
-      max-width: 28rem;
-      height: 2.5rem;
-      padding: 0 0.75rem;
-      border: 1px solid var(--workspace-border);
-      border-radius: 0.5rem;
-      color: var(--workspace-ink);
-      background: var(--workspace-panel);
-    }
-    .toolbar button,
-    .workspace-return {
-      min-height: 2.5rem;
-      padding: 0.5rem 0.75rem;
-      border: 1px solid var(--workspace-border);
-      border-radius: 0.5rem;
-      color: var(--workspace-ink);
-      background: var(--workspace-panel);
-      font: inherit;
-      cursor: pointer;
-    }
-    .toolbar button:hover,
-    .workspace-return:hover {
-      background: color-mix(in srgb, var(--workspace-border) 30%, var(--workspace-panel));
-    }
-    .toolbar :is(button, input):focus-visible,
-    .workspace-return:focus-visible {
-      outline: 2px solid var(--color-brand, #4f46e5);
-      outline-offset: 2px;
-    }
-    .banner {
-      margin: 1rem;
-      padding: 1rem;
-      border: 1px solid var(--workspace-border);
-      border-radius: 0.75rem;
-      background: var(--workspace-panel);
-    }
-    .banner.error { border-color: #dc2626; }
-    .banner.warn { border-color: #d97706; }
-    @media (max-width: 80rem) {
-      .layout.with-tools {
-        grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr);
-      }
-      .layout.with-tools > aidlc-tools-panel {
-        grid-column: 1 / -1;
-      }
-    }
-    @media (max-width: 56rem) {
-      .layout,
-      .layout.with-tools { grid-template-columns: minmax(0, 1fr); }
-      .layout > aidlc-outline-panel { max-height: 15rem; }
-      .layout.with-tools > aidlc-tools-panel { grid-column: auto; }
-    }
-    @media (max-width: 42rem) {
-      .toolbar { flex-wrap: wrap; padding: 0.5rem; }
-      .toolbar input[type='search'] { flex-basis: 100%; max-width: none; }
-      .toolbar button { flex: 1 1 auto; }
-    }
-  `,
 })
 export class WorkspaceViewComponent implements OnChanges, OnDestroy {
+  get fileName(): string {
+    return documentFileLabel(this.path);
+  }
   @Input() intent = '';
+  activeSectionId = '';
   @Input() stage = '';
   @Input() phase = '';
   @Input() unit = '';
@@ -247,7 +234,7 @@ export class WorkspaceViewComponent implements OnChanges, OnDestroy {
   blockSource: BlockSource | null = null;
   blockContext: BlockContext | null = null;
   editorTarget: { line: number } | null = null;
-  toolsOpen = true;
+  toolsOpen = false;
   comparison: ComparisonSelection | null = null;
   activeUnit = '';
   @ViewChild('editButton') private editButton?: ElementRef<HTMLButtonElement>;
@@ -334,7 +321,7 @@ export class WorkspaceViewComponent implements OnChanges, OnDestroy {
             this.filterSelection = { pendingTasks: false, invariants: false };
           }
           if (this.kind === 'image' || this.kind === 'html') this.state = 'ready';
-          else this.state = document.content.trim().length === 0 ? 'empty-doc' : 'ready';
+          else this.state = documentViewStatus(document.content) === 'empty' ? 'empty-doc' : 'ready';
           if (restoreFocus)
             afterNextRender(
               () => {
@@ -415,6 +402,7 @@ export class WorkspaceViewComponent implements OnChanges, OnDestroy {
   }
 
   onJump(section: Section): void {
+    this.activeSectionId = section.id;
     const target = this.host.nativeElement.ownerDocument.getElementById(section.id);
     if (target && typeof target.scrollIntoView === 'function') target.scrollIntoView({ behavior: 'smooth' });
   }

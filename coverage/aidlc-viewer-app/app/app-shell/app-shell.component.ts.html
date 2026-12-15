@@ -302,54 +302,7 @@
 <a name='L237'></a><a href='#L237'>237</a>
 <a name='L238'></a><a href='#L238'>238</a>
 <a name='L239'></a><a href='#L239'>239</a>
-<a name='L240'></a><a href='#L240'>240</a>
-<a name='L241'></a><a href='#L241'>241</a>
-<a name='L242'></a><a href='#L242'>242</a>
-<a name='L243'></a><a href='#L243'>243</a>
-<a name='L244'></a><a href='#L244'>244</a>
-<a name='L245'></a><a href='#L245'>245</a>
-<a name='L246'></a><a href='#L246'>246</a>
-<a name='L247'></a><a href='#L247'>247</a>
-<a name='L248'></a><a href='#L248'>248</a>
-<a name='L249'></a><a href='#L249'>249</a>
-<a name='L250'></a><a href='#L250'>250</a>
-<a name='L251'></a><a href='#L251'>251</a>
-<a name='L252'></a><a href='#L252'>252</a>
-<a name='L253'></a><a href='#L253'>253</a>
-<a name='L254'></a><a href='#L254'>254</a>
-<a name='L255'></a><a href='#L255'>255</a>
-<a name='L256'></a><a href='#L256'>256</a>
-<a name='L257'></a><a href='#L257'>257</a>
-<a name='L258'></a><a href='#L258'>258</a>
-<a name='L259'></a><a href='#L259'>259</a>
-<a name='L260'></a><a href='#L260'>260</a>
-<a name='L261'></a><a href='#L261'>261</a>
-<a name='L262'></a><a href='#L262'>262</a>
-<a name='L263'></a><a href='#L263'>263</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L240'></a><a href='#L240'>240</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -587,6 +540,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import { Component, ElementRef, Injector, OnInit, afterNextRender, effect, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -609,9 +563,10 @@ interface ShellTab {
   selector: 'app-shell',
   standalone: true,
   imports: [RouterOutlet, RouterLink, RouterLinkActive, AiViewComponent],
-  styleUrl: './app-shell-assistant.css',
   template: `
-    &lt;header class="viewer-header"&gt;
+    &lt;header
+      class="viewer-header h-auto min-h-[3.75rem] flex-wrap px-3 py-2 bg-[color-mix(in_srgb,var(--color-panel)_96%,transparent)]"
+    &gt;
       &lt;div class="brand min-w-0"&gt;
         &lt;span class="logo"&gt;AI&lt;/span&gt;
         &lt;div class="min-w-0"&gt;
@@ -619,11 +574,14 @@ interface ShellTab {
           &lt;div class="brand-sub"&gt;Observabilidad del visor&lt;/div&gt;
         &lt;/div&gt;
       &lt;/div&gt;
-      &lt;nav class="viewer-nav" aria-label="Secciones"&gt;
+      &lt;nav
+        class="viewer-nav flex flex-wrap items-center gap-1 ms-auto max-[52rem]:w-full max-[52rem]:ms-0"
+        aria-label="Secciones"
+      &gt;
         @for (tab of tabs; track tab.key) {
           @if (tab.enabled) {
             &lt;a
-              class="btn"
+              class="btn gap-2 border-transparent whitespace-nowrap [&amp;:not(.primary):not(:hover)]:bg-transparent"
               [routerLink]="['/', tab.key]"
               routerLinkActive="primary"
               ariaCurrentWhenActive="page"
@@ -634,7 +592,7 @@ interface ShellTab {
               @if (tab.key === 'approvals' &amp;&amp; approvals.pending().length &gt; 0) {
                 &lt;span
                   data-testid="approvals-count"
-                  class="approval-count"
+                  class="approval-count inline-flex items-center justify-center min-w-[1.2rem] h-[1.2rem] rounded-full bg-[#dc2626] text-white text-[0.7rem] font-bold px-1"
                   [attr.aria-label]="approvals.pending().length + ' aprobaciones pendientes'"
                   &gt;{{ approvals.pending().length }}&lt;/span
                 &gt;
@@ -642,7 +600,7 @@ interface ShellTab {
             &lt;/a&gt;
           } @else {
             &lt;span
-              class="btn opacity-50 cursor-not-allowed"
+              class="btn gap-2 border-transparent whitespace-nowrap [&amp;:not(.primary):not(:hover)]:bg-transparent opacity-50 cursor-not-allowed"
               aria-disabled="true"
               [attr.title]="tab.label + ' llega en otra unidad'"
               [attr.data-testid]="'tab-' + tab.key"
@@ -654,7 +612,7 @@ interface ShellTab {
         }
         &lt;button
           type="button"
-          class="btn ai-toggle"
+          class="btn ai-toggle gap-2 border-transparent whitespace-nowrap [&amp;:not(.primary):not(:hover)]:bg-transparent aria-expanded:text-brand [&amp;[aria-expanded=true]:not(.primary)]:bg-brand-soft!"
           data-testid="tab-ai"
           aria-controls="assistant-panel"
           [attr.aria-expanded]="assistantOpen"
@@ -675,32 +633,52 @@ interface ShellTab {
     &lt;section
       #panel
       id="assistant-panel"
-      class="assistant-window"
+      class="assistant-window fixed z-60 end-3.5 bottom-[3.625rem] flex flex-col overflow-hidden border border-border rounded-xl bg-panel shadow-[0_6px_20px_rgb(16_24_40/14%)] [&amp;[hidden]]:hidden"
       [class.expanded]="assistantExpanded"
+      [class]="
+        assistantExpanded
+          ? 'w-[min(46rem,calc(100%-1.75rem))] h-[min(48rem,calc(100dvh-4.5rem))]'
+          : 'w-[min(25.5rem,calc(100%-1.75rem))] h-[min(32rem,calc(100dvh-4.5rem))]'
+      "
       [hidden]="!assistantOpen"
       role="dialog"
       aria-labelledby="assistant-title"
       tabindex="-1"
       (keydown.escape)="minimizeAssistant(); $event.stopPropagation()"
     &gt;
-      &lt;div class="assistant-bar"&gt;
+      &lt;div class="assistant-bar flex justify-between items-start gap-1 px-3.5 py-3 bg-[#4f46e5] text-white"&gt;
         &lt;div class="assistant-heading"&gt;
-          &lt;h2 id="assistant-title" tabindex="-1"&gt;&lt;i class="fa-solid fa-robot" aria-hidden="true"&gt;&lt;/i&gt; Asistente IA&lt;/h2&gt;
-          &lt;p&gt;Conversa o selecciona documentos para añadir contexto.&lt;/p&gt;
+          &lt;h2 id="assistant-title" class="text-[1rem] font-[650]" tabindex="-1"&gt;
+            &lt;i class="fa-solid fa-robot me-1" aria-hidden="true"&gt;&lt;/i&gt; Asistente IA
+          &lt;/h2&gt;
+          &lt;p class="text-[#edeaff] text-[0.6875rem]"&gt;Conversa o selecciona documentos para añadir contexto.&lt;/p&gt;
         &lt;/div&gt;
-        &lt;div class="assistant-controls" role="group" aria-label="Controles del asistente"&gt;
-          &lt;button type="button" aria-label="Minimizar asistente" title="Minimizar" (click)="minimizeAssistant()"&gt;
+        &lt;div class="assistant-controls flex" role="group" aria-label="Controles del asistente"&gt;
+          &lt;button
+            type="button"
+            class="w-[1.625rem] h-[1.625rem] rounded-md cursor-pointer hover:bg-[rgb(255_255_255/18%)] focus-visible:outline-white"
+            aria-label="Minimizar asistente"
+            title="Minimizar"
+            (click)="minimizeAssistant()"
+          &gt;
             &lt;i class="fa-solid fa-minus" aria-hidden="true"&gt;&lt;/i&gt;
           &lt;/button&gt;
           &lt;button
             type="button"
+            class="w-[1.625rem] h-[1.625rem] rounded-md cursor-pointer hover:bg-[rgb(255_255_255/18%)] focus-visible:outline-white"
             [attr.aria-label]="assistantExpanded ? 'Restaurar tamaño' : 'Ampliar asistente'"
             [title]="assistantExpanded ? 'Restaurar tamaño' : 'Ampliar asistente'"
             (click)="assistantExpanded = !assistantExpanded"
           &gt;
             &lt;i [class]="assistantExpanded ? 'fa-solid fa-compress' : 'fa-solid fa-expand'" aria-hidden="true"&gt;&lt;/i&gt;
           &lt;/button&gt;
-          &lt;button type="button" aria-label="Cerrar asistente" title="Cerrar" (click)="closeAssistant()"&gt;
+          &lt;button
+            type="button"
+            class="w-[1.625rem] h-[1.625rem] rounded-md cursor-pointer hover:bg-[rgb(255_255_255/18%)] focus-visible:outline-white"
+            aria-label="Cerrar asistente"
+            title="Cerrar"
+            (click)="closeAssistant()"
+          &gt;
             &lt;i class="fa-solid fa-xmark" aria-hidden="true"&gt;&lt;/i&gt;
           &lt;/button&gt;
         &lt;/div&gt;
@@ -708,73 +686,25 @@ interface ShellTab {
       @defer (when assistantOpen) {
         &lt;app-ai-view /&gt;
       } @loading {
-        &lt;p class="assistant-notice" role="status"&gt;Cargando asistente…&lt;/p&gt;
+        &lt;p class="assistant-notice p-3.5 text-dim" role="status"&gt;Cargando asistente…&lt;/p&gt;
       } @error {
-        &lt;p class="assistant-notice" role="alert"&gt;No se pudo cargar el asistente. Recarga el visor para reintentar.&lt;/p&gt;
+        &lt;p class="assistant-notice p-3.5 text-dim" role="alert"&gt;
+          No se pudo cargar el asistente. Recarga el visor para reintentar.
+        &lt;/p&gt;
       }
     &lt;/section&gt;
     &lt;button
       #launcher
       type="button"
-      class="btn assistant-launcher"
+      class="btn assistant-launcher fixed z-60 end-3.5 bottom-3.5 font-semibold shadow-[0_6px_20px_rgb(16_24_40/14%)]"
       data-testid="ai-launcher"
       aria-controls="assistant-panel"
       [attr.aria-expanded]="assistantOpen"
       (click)="toggleAssistant($event, panel)"
     &gt;
-      &lt;i class="fa-solid fa-robot" aria-hidden="true"&gt;&lt;/i&gt; Asistente IA
+      &lt;i class="fa-solid fa-robot text-brand" aria-hidden="true"&gt;&lt;/i&gt; Asistente IA
     &lt;/button&gt;
   `,
-  styles: [
-    `
-      .viewer-header {
-        height: auto;
-        min-height: 3.75rem;
-        flex-wrap: wrap;
-        padding: 0.5rem 0.75rem;
-        background: color-mix(in srgb, var(--color-panel) 96%, transparent);
-      }
-&nbsp;
-      .viewer-nav {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.25rem;
-        margin-inline-start: auto;
-      }
-&nbsp;
-      .viewer-nav .btn {
-        gap: 0.5rem;
-        border-color: transparent;
-        white-space: nowrap;
-      }
-&nbsp;
-      .viewer-nav .btn:not(.primary):not(:hover) {
-        background: transparent;
-      }
-&nbsp;
-      @media (max-width: 52rem) {
-        .viewer-nav {
-          width: 100%;
-          margin-inline-start: 0;
-        }
-      }
-&nbsp;
-      .approval-count {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 1.2rem;
-        height: 1.2rem;
-        border-radius: 999px;
-        background: #dc2626;
-        color: white;
-        font-size: 0.7rem;
-        font-weight: 700;
-        padding: 0 0.25rem;
-      }
-    `,
-  ],
 })
 export class AppShellComponent implements OnInit {
   protected readonly approvals = inject(ApprovalsStateService);
@@ -843,6 +773,7 @@ export class AppShellComponent implements OnInit {
   }
   readonly tabs: readonly ShellTab[] = [
     { key: 'intents', label: 'Intents', icon: 'fa-diagram-project', enabled: true },
+    { key: 'workspace', label: 'Workspace', icon: 'fa-book-open', enabled: true },
     { key: 'approvals', label: 'Aprobaciones', icon: 'fa-square-check', enabled: true },
     { key: 'activity', label: 'Actividad', icon: 'fa-wave-square', enabled: true },
     { key: 'project', label: 'Proyecto', icon: 'fa-folder-open', enabled: true },
@@ -856,7 +787,7 @@ export class AppShellComponent implements OnInit {
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-12-15T03:30:22.573Z
+                at 2026-12-15T18:21:28.876Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

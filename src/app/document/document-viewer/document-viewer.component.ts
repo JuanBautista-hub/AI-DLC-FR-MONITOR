@@ -4,19 +4,13 @@ import { Subscription } from 'rxjs';
 import {
   documentKindFromPath,
   isSafeDocumentPath,
-  rawUrl,
   type DocumentKind,
   type ViewStatus,
 } from '../../intents/models/intent-view.models';
 import { ViewerDataService, ViewerProblemError } from '../../intents/services/viewer-data.service';
 import { ArtifactDraftService } from '../../workspace/services/artifact-draft.service';
-import {
-  documentFileLabel,
-  documentViewStatus,
-  prettyJson,
-  renderMarkdown,
-  tableRows,
-} from '../models/document-view.models';
+import { DocumentContentComponent } from '../document-content/document-content.component';
+import { documentFileLabel, documentViewStatus, renderMarkdown } from '../models/document-view.models';
 
 const KIND_LABELS: Readonly<Record<DocumentKind, string>> = {
   markdown: 'Markdown',
@@ -36,22 +30,31 @@ const KIND_LABELS: Readonly<Record<DocumentKind, string>> = {
 @Component({
   selector: 'app-document-viewer',
   standalone: true,
+  imports: [DocumentContentComponent],
   template: `
     <section
       data-testid="document-viewer"
-      class="flex flex-col min-h-0 rounded-xl border border-border bg-panel"
+      class="flex flex-col min-h-0 border border-border bg-panel"
+      [class]="fullscreen() ? 'fixed inset-0 z-1000 w-screen h-screen rounded-none' : 'rounded-xl'"
       [class.document-fullscreen]="fullscreen()"
       aria-label="Visor de documento"
       tabindex="0"
       (keydown.escape)="onEscape()"
     >
-      <header class="document-toolbar" aria-label="Acciones del documento">
-        <div class="document-identity">
+      <header
+        class="document-toolbar flex flex-wrap items-center gap-2 p-[0.65rem] border-b border-border"
+        aria-label="Acciones del documento"
+      >
+        <div class="document-identity flex flex-[1_1_12rem] min-w-0 items-center gap-2">
           <i class="fa-solid fa-file-lines text-dim"></i>
           <span class="mono text-[12px] text-ink truncate">{{ fileLabel() }}</span>
           <span class="tag">{{ kindLabel() }}</span>
         </div>
-        <div class="document-actions" role="group" aria-label="Edición">
+        <div
+          class="document-actions flex flex-wrap items-center gap-[0.3rem] p-1 rounded-lg bg-[rgba(100,116,139,0.09)]"
+          role="group"
+          aria-label="Edición"
+        >
           @if (editable() && !editing() && status() !== 'loading' && status() !== 'error') {
             <button data-testid="document-edit" class="btn primary" type="button" (click)="startEditing()">
               <i class="fa-solid fa-pen" aria-hidden="true"></i><span>Editar</span>
@@ -79,7 +82,11 @@ const KIND_LABELS: Readonly<Record<DocumentKind, string>> = {
             </button>
           }
         </div>
-        <div class="document-actions document-view-actions" role="group" aria-label="Visualización">
+        <div
+          class="document-actions document-view-actions flex flex-wrap items-center gap-[0.3rem] p-1 rounded-lg bg-[rgba(59,130,246,0.1)]"
+          role="group"
+          aria-label="Visualización"
+        >
           <button
             data-testid="document-zoom-out"
             class="btn"
@@ -125,12 +132,17 @@ const KIND_LABELS: Readonly<Record<DocumentKind, string>> = {
             <span>{{ fullscreen() ? 'Restaurar' : 'Pantalla completa' }}</span>
           </button>
         </div>
-        <div class="document-actions" role="group" aria-label="Archivo">
+        <div
+          class="document-actions flex flex-wrap items-center gap-[0.3rem] p-1 rounded-lg bg-[rgba(100,116,139,0.09)]"
+          role="group"
+          aria-label="Archivo"
+        >
           <button
             data-testid="document-bookmark"
             class="btn document-bookmark"
             type="button"
             [disabled]="!activePath()"
+            [class]="bookmarked() ? 'text-[#a16207] bg-[#fef3c7] border-[#eab308]' : ''"
             [class.document-bookmarked]="bookmarked()"
             [attr.aria-pressed]="bookmarked()"
             (click)="toggleBookmark()"
@@ -140,7 +152,7 @@ const KIND_LABELS: Readonly<Record<DocumentKind, string>> = {
           </button>
           <button
             data-testid="document-close"
-            class="btn document-close"
+            class="btn document-close text-[#b91c1c]"
             type="button"
             [attr.aria-label]="closeLabel()"
             (click)="close()"
@@ -217,110 +229,16 @@ const KIND_LABELS: Readonly<Record<DocumentKind, string>> = {
 
         <div class="min-h-0 overflow-auto flex-1">
           <div data-testid="document-zoom-content" [style.zoom]="zoom() / 100">
-            @switch (resolvedKind()) {
-              @case ('image') {
-                <img
-                  data-testid="document-image"
-                  class="max-w-full rounded-lg border border-border m-3"
-                  [attr.src]="imageUrl()"
-                  [attr.alt]="fileLabel()"
-                />
-              }
-              @case ('html') {
-                <iframe
-                  data-testid="document-html"
-                  class="h-[60vh] w-full border-0 bg-white"
-                  [attr.src]="imageUrl()"
-                  sandbox=""
-                  [attr.title]="fileLabel()"
-                ></iframe>
-              }
-              @case ('markdown') {
-                <article data-testid="document-content" class="md p-4" [innerHTML]="html()"></article>
-              }
-              @case ('json') {
-                <pre data-testid="document-json" class="code m-3"><code>{{ jsonText() }}</code></pre>
-              }
-              @case ('table') {
-                <div class="m-3 overflow-auto">
-                  <table data-testid="document-table" class="text-[13px]">
-                    <thead>
-                      <tr>
-                        @for (cell of tableHead(); track $index) {
-                          <th>{{ cell }}</th>
-                        }
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (row of tableBody(); track $index) {
-                        <tr>
-                          @for (cell of row; track $index) {
-                            <td>{{ cell }}</td>
-                          }
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
-              @default {
-                <pre data-testid="document-text" class="m-3 whitespace-pre-wrap break-words text-[12.5px]">{{
-                  content()
-                }}</pre>
-              }
+            @if (resolvedKind() === 'markdown') {
+              <article data-testid="document-content" class="md p-4" [innerHTML]="html()"></article>
+            } @else {
+              <app-document-content [kind]="resolvedKind()" [content]="content()" [path]="activePath()" />
             }
           </div>
         </div>
       }
     </section>
   `,
-  styles: [
-    `
-      .document-toolbar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.5rem;
-        padding: 0.65rem;
-        border-bottom: 1px solid var(--color-border, #d9e0ea);
-      }
-      .document-identity {
-        display: flex;
-        flex: 1 1 12rem;
-        min-width: 0;
-        align-items: center;
-        gap: 0.5rem;
-      }
-      .document-actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.3rem;
-        padding: 0.25rem;
-        border-radius: 0.5rem;
-        background: rgba(100, 116, 139, 0.09);
-      }
-      .document-view-actions {
-        background: rgba(59, 130, 246, 0.1);
-      }
-      .document-bookmarked {
-        color: #a16207;
-        background: #fef3c7;
-        border-color: #eab308;
-      }
-      .document-close {
-        color: #b91c1c;
-      }
-      .document-fullscreen {
-        position: fixed;
-        inset: 0;
-        z-index: 1000;
-        width: 100vw;
-        height: 100vh;
-        border-radius: 0;
-      }
-    `,
-  ],
 })
 export class DocumentViewerComponent implements OnDestroy {
   private readonly data = inject(ViewerDataService);
@@ -373,13 +291,6 @@ export class DocumentViewerComponent implements OnDestroy {
 
   protected readonly fileLabel = computed(() => documentFileLabel(this.activePath()));
   protected readonly kindLabel = computed(() => KIND_LABELS[this.resolvedKind()]);
-  protected readonly imageUrl = computed(() => rawUrl(this.activePath()));
-  protected readonly jsonText = computed(() => prettyJson(this.content()));
-  protected readonly table = computed(() =>
-    tableRows(this.content(), this.activePath().toLowerCase().endsWith('.csv') ? ',' : '\t'),
-  );
-  protected readonly tableHead = computed(() => this.table()[0] ?? []);
-  protected readonly tableBody = computed(() => this.table().slice(1));
 
   ngOnDestroy(): void {
     this.documentSubscription?.unsubscribe();

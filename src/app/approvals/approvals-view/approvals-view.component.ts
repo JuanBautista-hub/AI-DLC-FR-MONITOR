@@ -16,8 +16,11 @@ import { ApprovalsStateService } from '../services/approvals-state.service';
   standalone: true,
   imports: [ApprovalsPanelComponent, ApprovalHistoryComponent, DocumentViewerComponent],
   template: `
-    <div data-testid="approvals-view" class="approvals-layout">
-      <div class="approvals-sidebar">
+    <div
+      data-testid="approvals-view"
+      class="approvals-layout h-full min-h-0 grid grid-cols-[minmax(280px,30%)_minmax(0,70%)] gap-4 p-4 max-[800px]:flex max-[800px]:flex-col max-[800px]:overflow-auto"
+    >
+      <div class="approvals-sidebar min-h-0 overflow-auto flex flex-col gap-4 max-[800px]:overflow-visible">
         <section class="flex flex-col gap-2 min-h-0">
           <h2 class="text-[11px] font-semibold uppercase tracking-widest text-dim">Aprobaciones pendientes</h2>
           <app-approvals-panel
@@ -42,7 +45,10 @@ import { ApprovalsStateService } from '../services/approvals-state.service';
         </section>
       </div>
 
-      <section data-testid="approvals-document-panel" class="approvals-document-panel">
+      <section
+        data-testid="approvals-document-panel"
+        class="approvals-document-panel min-w-0 min-h-0 overflow-auto max-[800px]:order-first max-[800px]:overflow-visible"
+      >
         @if (documentPath()) {
           <app-document-viewer
             data-testid="approvals-view-document"
@@ -51,68 +57,16 @@ import { ApprovalsStateService } from '../services/approvals-state.service';
             (closed)="closeDocument()"
           />
         } @else {
-          <div class="approvals-placeholder">
-            <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
+          <div
+            class="approvals-placeholder flex flex-col items-center justify-center min-h-56 gap-3 border border-dashed border-[#cbd5e1] rounded-xl text-[#64748b] text-center p-4"
+          >
+            <i class="fa-regular fa-file-lines text-[1.75rem]" aria-hidden="true"></i>
             <p>Selecciona «Ver documento» en una aprobación para revisarlo aquí.</p>
           </div>
         }
       </section>
     </div>
   `,
-  styles: [
-    `
-      .approvals-layout {
-        height: 100%;
-        min-height: 0;
-        display: grid;
-        grid-template-columns: minmax(280px, 30%) minmax(0, 70%);
-        gap: 1rem;
-        padding: 1rem;
-      }
-      .approvals-sidebar {
-        min-height: 0;
-        overflow: auto;
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
-      }
-      .approvals-document-panel {
-        min-width: 0;
-        min-height: 0;
-        overflow: auto;
-      }
-      .approvals-placeholder {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        min-height: 14rem;
-        gap: 0.75rem;
-        border: 1px dashed #cbd5e1;
-        border-radius: 0.75rem;
-        color: #64748b;
-        text-align: center;
-        padding: 1rem;
-      }
-      .approvals-placeholder i {
-        font-size: 1.75rem;
-      }
-      @media (max-width: 800px) {
-        .approvals-layout {
-          display: flex;
-          flex-direction: column;
-          overflow: auto;
-        }
-        .approvals-sidebar {
-          overflow: visible;
-        }
-        .approvals-document-panel {
-          order: -1;
-          overflow: visible;
-        }
-      }
-    `,
-  ],
 })
 export class ApprovalsViewComponent implements OnInit {
   protected readonly state = inject(ApprovalsStateService);

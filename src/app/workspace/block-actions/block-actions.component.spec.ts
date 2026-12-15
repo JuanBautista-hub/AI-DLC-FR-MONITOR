@@ -22,6 +22,18 @@ describe('BlockActionsComponent', () => {
     fixture.detectChanges();
   });
 
+  it('usa los tokens del tema en el contenedor y los botones, sin colores fijos', () => {
+    const section = query('block-actions');
+    ['bg-panel', 'border-border', 'rounded-lg', 'text-ink'].forEach((name) =>
+      expect(section.classList).toContain(name),
+    );
+    const button = query('block-verify');
+    ['rounded-md', 'border-border', 'bg-panel', 'text-ink', 'hover:bg-panel-2', 'focus-visible:outline-brand'].forEach(
+      (name) => expect(button.classList).toContain(name),
+    );
+    expect(fixture.nativeElement.innerHTML).not.toMatch(/#f4f7ff|#65778d/i);
+  });
+
   it('usa el rango más interno y distingue secciones repetidas; conserva el prólogo como bloque', () => {
     expect(resolveBlock(source, select(7))).toEqual(
       jasmine.objectContaining({ startLine: 6, endLine: 8, sectionId: 'igual-1' }),

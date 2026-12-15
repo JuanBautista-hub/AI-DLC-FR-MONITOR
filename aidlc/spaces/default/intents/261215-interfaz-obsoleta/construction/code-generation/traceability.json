@@ -1,0 +1,41 @@
+{
+  "stage": "code-generation",
+  "unit": "",
+  "upstream_ids": [
+    "FR1",
+    "FR2",
+    "FR3",
+    "FR4",
+    "AC1.1",
+    "AC1.2",
+    "AC2.1",
+    "AC2.2",
+    "AC2.3",
+    "AC3.1",
+    "AC3.2",
+    "AC4.1",
+    "AC4.2",
+    "NFR1",
+    "NFR2",
+    "NFR3"
+  ],
+  "coverage": [
+    { "id": "FR1", "status": "OK", "target": "src/app/app-shell/app-shell.component.ts" },
+    { "id": "AC1.1", "status": "OK", "target": "src/app/app-shell/app-shell.component.spec.ts" },
+    { "id": "AC1.2", "status": "OK", "target": "src/app/workspace/workspace-view/workspace-view.component.ts" },
+    { "id": "FR2", "status": "OK", "target": "src/app/pipeline/pipeline-view/pipeline-view.component.ts" },
+    { "id": "AC2.1", "status": "OK", "target": "src/app/pipeline/pipeline-view/pipeline-view.component.spec.ts" },
+    { "id": "AC2.2", "status": "OK", "target": "src/app/workspace/workspace-view/workspace-view.component.spec.ts" },
+    { "id": "AC2.3", "status": "OK", "target": "src/app/workspace/workspace-view/workspace-view.component.ts" },
+    { "id": "FR3", "status": "OK", "target": "src/app/pipeline/pipeline-view/pipeline-view.component.ts" },
+    { "id": "AC3.1", "status": "OK", "target": "src/app/pipeline/pipeline-view/pipeline-view.component.spec.ts" },
+    { "id": "AC3.2", "status": "OK", "target": "src/app/pipeline/pipeline-view/pipeline-view.component.spec.ts" },
+    { "id": "FR4", "status": "OK", "target": "src/app/app-shell/app-shell.component.ts" },
+    { "id": "AC4.1", "status": "OK", "target": "src/app/app-shell/app-shell.component.spec.ts" },
+    { "id": "AC4.2", "status": "OK", "target": "src/app/workspace/workspace-view/workspace-view.component.spec.ts" },
+    { "id": "NFR1", "status": "OK", "target": "src/app/workspace/workspace-view/workspace-view.component.ts" },
+    { "id": "NFR2", "status": "OK", "target": "src/app/workspace/workspace-view/workspace-view.component.ts" },
+    { "id": "NFR3", "status": "OK", "target": "features/workspace-navigation.feature" }
+  ],
+  "reverse": []
+}

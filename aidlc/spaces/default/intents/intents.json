@@ -28,7 +28,7 @@
     "slug": "bugfix-ui-terminal",
     "dirName": "261211-bugfix-ui-terminal",
     "scope": "bugfix",
-    "status": "in-flight",
+    "status": "archived",
     "request": "a71203f4"
   },
   {
@@ -60,7 +60,15 @@
     "slug": "interfaz-obsoleta",
     "dirName": "261215-interfaz-obsoleta",
     "scope": "bugfix",
-    "status": "in-flight",
+    "status": "complete",
     "request": "9ae3a4dd"
+  },
+  {
+    "uuid": "01a27b35-3aa1-7211-afe5-0229d23fe2c9",
+    "slug": "archivo-terminal",
+    "dirName": "261215-archivo-terminal",
+    "scope": "bugfix",
+    "status": "in-flight",
+    "request": "8fc24656"
   }
 ]

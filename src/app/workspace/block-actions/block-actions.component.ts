@@ -23,11 +23,17 @@ const LABELS: Record<BlockAction, string> = {
   selector: 'aidlc-block-actions',
   standalone: true,
   template: `
-    <section role="group" aria-label="Acciones del bloque seleccionado" data-testid="block-actions">
-      <div class="buttons">
+    <section
+      class="mt-1 rounded-lg border border-border bg-panel p-2 text-[13px] text-ink shadow-sm [overflow-wrap:anywhere]"
+      role="group"
+      aria-label="Acciones del bloque seleccionado"
+      data-testid="block-actions"
+    >
+      <div class="buttons flex flex-wrap gap-2">
         @for (action of actions; track action) {
           <button
             type="button"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-panel px-2.5 py-1 text-[12px] text-ink transition-colors duration-150 hover:bg-panel-2 hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50"
             [attr.data-testid]="'block-' + action"
             [disabled]="!aiAvailable && (action === 'ask' || action === 'summarize')"
             (click)="activate(action)"
@@ -48,34 +54,6 @@ const LABELS: Record<BlockAction, string> = {
         </ul>
       }
     </section>
-  `,
-  styles: `
-    section {
-      padding: 0.5rem;
-      color: #172033;
-      background: #f4f7ff;
-      border: 1px solid #65778d;
-      overflow-wrap: anywhere;
-    }
-    .buttons {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
-    button {
-      color: #172033;
-      background: #fff;
-      border: 1px solid #65778d;
-      padding: 0.25rem 0.5rem;
-    }
-    button:disabled {
-      color: #4b5563;
-      opacity: 1;
-    }
-    button:focus-visible {
-      outline: 3px solid #1746a2;
-      outline-offset: 2px;
-    }
   `,
 })
 export class BlockActionsComponent implements OnChanges {

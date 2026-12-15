@@ -1,12 +1,7 @@
 # Panorama de negocio
 
-## Propósito
-Visor local para explorar intents, etapas, artefactos y actividad AI-DLC, con una experiencia Angular para lectura interactiva de Markdown.
+Visor local de espacios AI-DLC: presenta intents, pipeline, artefactos, actividad y aprobaciones; permite consultar documentos, editar Markdown permitido, usar un asistente de IA y ejecutar una terminal de agente. Evidencia: `README.md`, `src/app/app-shell/app-shell.component.ts`, `server/routes/routes.ts`.
 
-## Funcionalidades
-- Seleccionar intents y revisar su progreso, historial, aprobaciones y artefactos.
-- Consultar Markdown/JSON y otros documentos; el workspace ofrece índice, filtros, edición y herramientas de análisis.
-- Servidor local Express proporciona datos del árbol AI-DLC y servicios del visor.
+La iniciativa pretende mostrar sobre la terminal el archivo seleccionado o modificado por la IA y permitir elegir, editar y guardar sin sobrescritura silenciosa. La implementación actual de detección PTY identifica menciones de rutas, no demuestra modificaciones; el servicio de archivos solo admite escritura de Markdown autorizado bajo la raíz AI-DLC.
 
-## Navegación observada
-La entrada `/` lleva a `/intents`. El panel de artefactos del pipeline abre el lector `/document` integrado y rotulado «Volver a artefactos». `/workspace` existe como ruta separada; el shell no la enlaza. La URL directa `/workspace` abre el workspace pero el componente necesita `path` para cargar contenido. Para el análisis de evidencia de rutas, véase `architecture.md`.
+Este candidato se basa en una inspección parcial; las áreas superficiales figuran en `reverse-engineering-timestamp.md` y en el handoff.

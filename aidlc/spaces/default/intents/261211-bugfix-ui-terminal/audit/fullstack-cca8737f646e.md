@@ -195,3 +195,43 @@
 **Message Id**: 07dff40e
 
 ---
+
+## Human Turn
+**Timestamp**: 2026-12-15T19:27:23Z
+**Event**: HUMAN_TURN
+**Session**: ses_d84d780b7ffek8sqwpWe2LhBMa
+**Origin**: person
+**Source**: typed
+**Open Question**: new-work-routing
+**Message Id**: d787769e
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-15T19:30:24Z
+**Event**: HUMAN_TURN
+**Session**: ses_d84d780b7ffek8sqwpWe2LhBMa
+**Origin**: person
+**Source**: typed
+**Open Question**: new-work-routing
+**Message Id**: 4496db16
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-15T19:30:43Z
+**Event**: HUMAN_TURN
+**Session**: ses_d84d780b7ffek8sqwpWe2LhBMa
+**Origin**: person
+**Source**: typed
+**Open Question**: new-work-routing
+**Message Id**: 1f7a022c
+
+---
+
+## Workflow Archived
+**Timestamp**: 2026-12-15T19:31:09Z
+**Event**: WORKFLOW_ARCHIVED
+**Stage**: reverse-engineering
+
+---

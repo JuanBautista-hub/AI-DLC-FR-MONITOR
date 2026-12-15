@@ -1,11 +1,16 @@
-# Documentación de API
+# Superficies API
 
-## API del cliente
-- Angular Router: `/` redirige a `/intents`; rutas lazy `/intents`, `/pipeline`, `/document`, `/workspace`, `/activity`, `/approvals`, `/project`, `/terminal`; `/ai` redirige a intents con `assistant=1`; comodín vuelve a intents.
-- `/document` es lector genérico; `/workspace` recibe contexto/path mediante binding de inputs, y no se observa un vínculo de navegación desde el shell.
+| Ruta | Contrato observado |
+|---|---|
+| `GET /api/agent` | Devuelve `info`, `buffer`, `files`; mismo origen. |
+| `GET /api/agent/files` | Devuelve `files`; mismo origen. |
+| `POST /api/agent/start`, `/input`, `/resize`, `/stop` | Control PTY; proceso local confiable o mismo origen con token. |
+| `GET /api/file?path=...` | Contenido, `mtimeMs`, `editable`; extensión y tamaño limitados. |
+| `PUT /api/file?path=...` | `{content, baseMtime}`, token y mismo origen; 409 si cambia la versión, 403 si no editable. |
+| `/api/overview`, `/api/intent`, `/api/stage`, `/api/ls`, `/api/project`, `/api/fs`, `/api/root` | Consultas de espacio y proyecto y selección de raíz; consultar `workspace-routes.ts` para métodos y parámetros. |
+| `GET /api/events` | SSE; eventos de estado y salida de agente, entre otros. |
+| `/api/ai/config`, `/api/ai/models`, `/api/ai/analyze` | Configuración, modelos y análisis en flujo. |
+| `/api/artifact/history`, `/api/artifact/content` | Lecturas de historial Git para Markdown en `aidlc/`. |
+| `/mcp` | MCP Streamable HTTP; herramientas de avisos, aprobaciones, intents y lectura. |
 
-## API HTTP interna
-Express registra las rutas desde `server/routes/routes.ts`; `server/routes/workspace-routes.ts` entrega funcionalidades de documentos/versiones del workspace. `ViewerDataService` adapta solicitudes de documentos. Los detalles completos de métodos no se enumeran aquí; consultar las rutas fuente.
-
-## Navegación de artefactos
-La selección en `StageArtifactsComponent` emite `open`; `PipelineViewComponent` monta `DocumentViewerComponent` inline y configura «Volver a artefactos». No se efectúa navegación a `/workspace`.
+Errores enviados por `send` normalizan cuerpos `{error}` a `application/problem+json`; `instance` es opcional en la implementación. Los demás contratos, métodos y controles no se presentan como inventario exhaustivo.

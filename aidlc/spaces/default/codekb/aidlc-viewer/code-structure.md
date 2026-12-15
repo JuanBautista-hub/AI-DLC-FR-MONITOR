@@ -1,15 +1,9 @@
-# Estructura de código
+# Estructura del código
 
-## Organización
-- `src/app/`: frontend Angular standalone, separado por intents, pipeline, documento, workspace, aprobaciones, actividad y herramientas.
-- `server/`: API Express, rutas, servicios, adaptadores y persistencia/configuración local.
-- `features/`: escenarios Cucumber; `public/` y `web/`: recursos estáticos/CSS.
+- `src/app/`: componentes Angular, servicios, modelos y pruebas cercanas; áreas de intents, pipeline, documento, workspace, actividad, aprobaciones, proyecto, IA y terminal.
+- `server/routes/`: adaptadores HTTP; `server/services/`: lógica de aplicación; `server/infra/`: configuración y almacenamiento; `server/adapters/`: MCP, puertos y PTY; `server/lib/`: utilidades.
+- `server/tests/`: pruebas Node; `features/` y `features/steps/`: escenarios Cucumber y sus pasos.
+- `public/`: interfaz anterior; `web/`: fuente CSS; `scripts/`: controles auxiliares.
+- `server.ts` inicia `server/app.ts`; este usa `routes.ts` y arranca el watcher.
 
-## Patrones
-Rutas lazy-loaded, componentes de vista/contenedor y servicios Angular para datos; en workspace, modelos puros y servicios de análisis Markdown. El pipeline compone timeline, artefactos y lector genérico.
-
-## Enrutamiento relevante
-`src/app/app.routes.ts`: `/` → `/intents`; `/document` → `DocumentViewerComponent`; `/workspace` → `WorkspaceViewComponent`. `app-shell.component.ts` omite workspace de la navegación. `pipeline-view.component.ts` monta inline el documento con botón para volver.
-
-## Clasificación
-Vistas/componentes: `src/app/**/**/*.component.ts`; modelos: `models/`; servicios: `services/`; API: `server/routes/` y `server/services/`; pruebas adyacentes `*.spec.ts` y `server/tests/`.
+La clasificación es por directorio; no se ha verificado profundamente cada archivo. Alcance detallado en `reverse-engineering-timestamp.md`.
