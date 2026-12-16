@@ -62,6 +62,10 @@ describe('AiActionsService', () => {
     const start = validateAiStreamEvent({ type: 'start', provider: 'local', model: 'm', files: [] }, false);
     expect(start.started).toBeTrue();
     expect(validateAiStreamEvent({ type: 'delta', text: 'hola' }, start.started).event.type).toBe('delta');
+    const retry = { type: 'retry', attempt: 1, waitMs: 1000, status: 429, text: 'Reintentando' };
+    expect(validateAiStreamEvent(retry, start.started).event.type).toBe('retry');
+    expect(() => validateAiStreamEvent(retry, false)).toThrow();
+    expect(() => validateAiStreamEvent({ ...retry, waitMs: -1 }, true)).toThrow();
     expect(validateAiStreamEvent({ type: 'done' }, start.started).event.type).toBe('done');
     expect(validateAiStreamEvent({ type: 'aborted' }, start.started).event.type).toBe('aborted');
     expect(validateAiStreamEvent({ type: 'error', error: 'fallo' }, start.started).event.type).toBe('error');

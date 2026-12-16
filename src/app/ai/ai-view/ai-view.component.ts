@@ -1,7 +1,23 @@
 import { HttpClient } from '@angular/common/http';
-import { afterNextRender, ChangeDetectorRef, Component, ElementRef, Injector, effect, inject } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  effect,
+  inject,
+} from '@angular/core';
 import { AiActionsService, FrameDeltaBuffer, summaryCanRun, validateAiStreamEvent } from '../ai-actions.service';
 import type { AiAction } from '../ai-action.models';
+import type { AiSource } from '../ai-actions.service';
+
+interface ProjectContext {
+  id: string;
+  name: string;
+  enabled: boolean;
+}
 
 interface AiProvider {
   id: string;
@@ -12,6 +28,7 @@ interface AiProvider {
   needsKey: boolean;
 }
 interface AiConfig {
+  projectContext?: ProjectContext;
   provider: string;
   model: string;
   baseUrl: string;
@@ -19,6 +36,8 @@ interface AiConfig {
   providers: AiProvider[];
 }
 interface Turn {
+  sources?: AiSource[];
+  noProjectSources?: boolean;
   role: 'user' | 'assistant';
   content: string;
 }
@@ -71,64 +90,98 @@ interface DirectoryEntry {
         </button>
       </div>
     </details>
-    <section
-      aria-label="Documentos de contexto"
-      class="context-card rounded-lg border border-border p-2.5 [overflow-wrap:anywhere]"
-    >
-      <h3 class="mb-1.5 font-semibold">Documentos de contexto (opcional)</h3>
-      <div class="flex flex-wrap items-center gap-2">
-        <code class="current-directory min-w-0 flex-[1_1_9rem] text-[0.75rem]">{{ currentDirectory }}</code>
+    @if (projectContext; as project) {
+      <div class="flex flex-wrap items-center gap-2 text-xs">
         <button
-          class="btn compact px-2 py-1 text-[0.75rem] disabled:cursor-not-allowed disabled:opacity-55"
           type="button"
-          (click)="goParent()"
-          [disabled]="!canGoParent()"
+          class="btn compact"
+          data-testid="ai-project-context"
+          [attr.aria-pressed]="project.enabled"
+          [disabled]="busy || contextSaving || !token"
+          (click)="toggleProjectContext()"
         >
-          <i class="fa-solid fa-arrow-up" aria-hidden="true"></i> Subir
+          Contexto del proyecto: {{ project.enabled ? 'activo' : 'inactivo' }}
         </button>
-        <button class="btn compact px-2 py-1 text-[0.75rem]" type="button" (click)="loadDirectory()">
-          <i class="fa-solid fa-rotate" aria-hidden="true"></i> Actualizar
-        </button>
+        <span>{{ project.name }}</span>
       </div>
-      @if (directoryError) {
-        <p role="alert" class="text-red-600">{{ directoryError }}</p>
+      @if (confirmContext) {
+        <div class="rounded-lg border border-border p-2">
+          <p>
+            El proveedor de IA puede ser externo y recibirá datos del proyecto y fragmentos de documentos relevantes.
+          </p>
+          <button type="button" class="btn compact" data-testid="ai-context-confirm" (click)="saveProjectContext(true)">
+            Activar para este proyecto
+          </button>
+          <button type="button" class="btn compact" (click)="confirmContext = false">Cancelar</button>
+        </div>
       }
-      <ul class="context-entries mt-1.5 flex max-h-32 flex-wrap items-center gap-1.5 overflow-auto">
-        @for (entry of entries; track entry.name) {
-          <li class="max-w-full">
-            @if (entry.dir) {
-              <button
-                class="btn compact folder rounded-full px-2 py-1 text-[0.75rem]"
-                type="button"
-                (click)="openDirectory(entry.name)"
-              >
-                <i class="fa-regular fa-folder text-yellow" aria-hidden="true"></i> {{ entry.name }}
-              </button>
-            } @else if (isSelectableTextFile(entry.name)) {
-              <label class="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  [checked]="paths.includes(filePath(entry.name))"
-                  (change)="toggleDocument(filePath(entry.name), $event)"
-                />
-                {{ entry.name }}
-              </label>
+    }
+    <section aria-label="Documentos de contexto" class="context-card [overflow-wrap:anywhere]">
+      <details>
+        <summary class="btn compact inline-flex cursor-pointer items-center gap-1 px-2 py-1 text-[0.75rem]">
+          <i class="fa-solid fa-paperclip" aria-hidden="true"></i> Adjuntar contexto
+          @if (paths.length) {
+            <span>({{ paths.length }})</span>
+          }
+        </summary>
+        <div class="mt-2 rounded-lg border border-border p-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <code class="current-directory min-w-0 flex-[1_1_9rem] text-[0.75rem]">{{ currentDirectory }}</code>
+            <button
+              class="btn compact px-2 py-1 text-[0.75rem] disabled:cursor-not-allowed disabled:opacity-55"
+              type="button"
+              (click)="goParent()"
+              [disabled]="!canGoParent()"
+            >
+              <i class="fa-solid fa-arrow-up" aria-hidden="true"></i> Subir
+            </button>
+            <button class="btn compact px-2 py-1 text-[0.75rem]" type="button" (click)="loadDirectory()">
+              <i class="fa-solid fa-rotate" aria-hidden="true"></i> Actualizar
+            </button>
+          </div>
+          @if (directoryError) {
+            <p role="alert" class="text-red-600">{{ directoryError }}</p>
+          }
+          <ul class="context-entries mt-1.5 flex max-h-32 flex-wrap items-center gap-1.5 overflow-auto">
+            @for (entry of entries; track entry.name) {
+              <li class="max-w-full">
+                @if (entry.dir) {
+                  <button
+                    class="btn compact folder rounded-full px-2 py-1 text-[0.75rem]"
+                    type="button"
+                    (click)="openDirectory(entry.name)"
+                  >
+                    <i class="fa-regular fa-folder text-yellow" aria-hidden="true"></i> {{ entry.name }}
+                  </button>
+                } @else if (isSelectableTextFile(entry.name)) {
+                  <label class="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      [checked]="paths.includes(filePath(entry.name))"
+                      (change)="toggleDocument(filePath(entry.name), $event)"
+                    />
+                    {{ entry.name }}
+                  </label>
+                }
+              </li>
             }
-          </li>
-        }
-      </ul>
-      <p class="context-count mt-1.5 text-[0.75rem] text-dim">{{ paths.length }} documento(s) seleccionado(s)</p>
+          </ul>
+        </div>
+      </details>
       @if (paths.length) {
-        <ul class="selected-documents max-h-32 overflow-auto" aria-label="Documentos seleccionados">
+        <ul
+          class="selected-documents mt-2 flex max-h-24 flex-wrap gap-1.5 overflow-auto"
+          aria-label="Documentos seleccionados"
+        >
           @for (path of paths; track path) {
-            <li class="flex items-center gap-2">
+            <li class="flex max-w-full items-center gap-2 rounded-full border border-border px-2 py-1 text-[0.75rem]">
               <span>{{ path }}</span><button
-                class="btn"
+                class="cursor-pointer"
                 type="button"
                 [attr.aria-label]="'Quitar ' + path"
                 (click)="removeDocument(path)"
               >
-                Quitar
+                ×
               </button>
             </li>
           }
@@ -151,6 +204,19 @@ interface DirectoryEntry {
         >
           <strong>{{ turn.role === 'user' ? 'Tú' : 'Asistente' }}</strong>
           <p class="whitespace-pre-wrap">{{ turn.content }}</p>
+          @if (turn.sources?.length) {
+            <details class="mt-2 text-xs" data-testid="ai-sources">
+              <summary>Fuentes enviadas ({{ turn.sources?.length }})</summary>
+              <ul>
+                @for (source of turn.sources; track $index) {
+                  <li>{{ source.path }} — {{ source.origin === 'manual' ? 'Adjunto' : 'Automática' }}</li>
+                }
+              </ul>
+            </details>
+          }
+          @if (turn.noProjectSources) {
+            <p class="mt-2 text-xs text-dim">No se encontraron fuentes documentales relevantes.</p>
+          }
         </article>
       }
     </div>
@@ -188,7 +254,7 @@ interface DirectoryEntry {
       <button
         type="submit"
         class="btn primary compact justify-self-end px-2 py-1 text-[0.75rem] disabled:cursor-not-allowed disabled:opacity-55"
-        [disabled]="busy || !token"
+        [disabled]="busy || !token || contextSaving"
       >
         <i class="fa-regular fa-paper-plane" aria-hidden="true"></i>
         {{ busy ? 'Enviando…' : 'Enviar' }}
@@ -197,6 +263,10 @@ interface DirectoryEntry {
   `,
 })
 export class AiViewComponent {
+  projectContext?: ProjectContext;
+  confirmContext = false;
+  contextSaving = false;
+  private projectRevision = 0;
   private readonly http = inject(HttpClient);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -227,6 +297,9 @@ export class AiViewComponent {
   private pendingSummary: AiAction | null = null;
   private readonly summaryInstruction = 'Resume el siguiente bloque de Markdown:\n\n';
   constructor() {
+    const onProjectChanged = () => this.refreshProjectContext();
+    window.addEventListener('viewer-project-changed', onProjectChanged);
+    inject(DestroyRef).onDestroy(() => window.removeEventListener('viewer-project-changed', onProjectChanged));
     effect(() => {
       const intent = this.aiActions.pendingIntent();
       if (!intent || intent.id === this.consumedId) return;
@@ -255,6 +328,7 @@ export class AiViewComponent {
     this.http.get<{ config: AiConfig }>('/api/ai/config').subscribe({
       next: (r) => {
         this.config = r.config;
+        if (this.projectRevision === 0) this.projectContext = r.config.projectContext;
         this.provider = r.config.provider;
         this.model = r.config.model;
         this.baseUrl = r.config.baseUrl;
@@ -280,6 +354,80 @@ export class AiViewComponent {
         this.fail(e);
         this.rejectPendingSummary('No se pudo cargar la autorización del asistente.');
       },
+    });
+  }
+  toggleProjectContext(): void {
+    if (this.projectContext?.enabled) this.saveProjectContext(false);
+    else this.confirmContext = !this.confirmContext;
+  }
+
+  saveProjectContext(enabled: boolean): void {
+    const projectId = this.projectContext?.id;
+    const revision = this.projectRevision;
+    if (!projectId || !this.token || this.contextSaving || (enabled && !this.confirmContext)) return;
+    this.contextSaving = true;
+    this.confirmContext = false;
+    this.http
+      .post<{ projectContext: ProjectContext }>(
+        '/api/ai/project-context',
+        { projectId, enabled },
+        {
+          headers: { 'x-viewer-token': this.token },
+        },
+      )
+      .subscribe({
+        next: ({ projectContext }) => {
+          if (this.projectRevision !== revision) return;
+          this.contextSaving = false;
+          if (this.projectContext?.id === projectId) this.projectContext = projectContext;
+          this.changeDetector.markForCheck();
+        },
+        error: (error) => {
+          if (this.projectRevision !== revision) return;
+          this.contextSaving = false;
+          if (error.status === 409) this.refreshProjectContext();
+          this.fail(error);
+          this.changeDetector.markForCheck();
+        },
+      });
+  }
+
+  private refreshProjectContext(): void {
+    const revision = ++this.projectRevision;
+    this.cancel();
+    this.history = [];
+    this.paths = [];
+    this.entries = [];
+    this.currentDirectory = '';
+    this.draft = '';
+    this.error = '';
+    this.retryMessage = '';
+    if (this.blockIntent) this.aiActions.clear(this.blockIntent);
+    this.blockIntent = null;
+    this.pendingSummary = null;
+    this.confirmContext = false;
+    this.contextSaving = true;
+    this.http.get<{ config: AiConfig }>('/api/ai/config').subscribe({
+      next: ({ config }) => {
+        if (this.projectRevision !== revision) return;
+        this.projectContext = config.projectContext;
+        this.contextSaving = false;
+        this.changeDetector.markForCheck();
+      },
+      error: (error) => {
+        if (this.projectRevision !== revision) return;
+        this.contextSaving = false;
+        this.fail(error);
+        this.changeDetector.markForCheck();
+      },
+    });
+    this.http.get<{ space: string }>('/api/overview').subscribe({
+      next: ({ space }) => {
+        if (this.projectRevision !== revision) return;
+        this.currentDirectory = `spaces/${space || 'default'}`;
+        this.loadDirectory();
+      },
+      error: (error) => this.fail(error),
     });
   }
   inputValue(event: Event): string {
@@ -311,9 +459,14 @@ export class AiViewComponent {
   loadDirectory(): void {
     if (!this.currentDirectory) return;
     this.directoryError = '';
-    this.http.get<{ items: DirectoryEntry[] }>('/api/ls', { params: { path: this.currentDirectory } }).subscribe({
-      next: (r) => (this.entries = r.items || []),
+    const revision = this.projectRevision;
+    const directory = this.currentDirectory;
+    this.http.get<{ items: DirectoryEntry[] }>('/api/ls', { params: { path: directory } }).subscribe({
+      next: (r) => {
+        if (revision === this.projectRevision && directory === this.currentDirectory) this.entries = r.items || [];
+      },
       error: (e) => {
+        if (revision !== this.projectRevision || directory !== this.currentDirectory) return;
         this.entries = [];
         this.directoryError = e.error?.error || e.message || 'No se pudo listar la carpeta.';
       },
@@ -378,7 +531,7 @@ export class AiViewComponent {
   async send(event: Event, text: string): Promise<void> {
     event.preventDefault();
     const message = text.trim();
-    if (!message || this.busy) return;
+    if (!message || this.busy || this.contextSaving) return;
     if (!this.token || !this.provider || !this.model) {
       this.error = 'IA no configurada. Configura el proveedor y la autorización del asistente.';
       return;
@@ -428,6 +581,10 @@ export class AiViewComponent {
           model: this.model,
           baseUrl: this.baseUrl,
           history: action ? [] : this.history.slice(0, -2),
+          ...(this.projectContext && {
+            projectId: this.projectContext.id,
+            useProjectContext: this.projectContext.enabled && (!action || !!action.quickPrompt),
+          }),
         }),
       });
       if (requestId !== this.activeRequestId) {
@@ -436,6 +593,11 @@ export class AiViewComponent {
       }
       if (!response.ok) {
         const body = await response.json();
+        if (response.status === 409 && this.projectContext) {
+          this.refreshProjectContext();
+          this.error = 'El proyecto cambió. Escribe una nueva consulta para el proyecto actual.';
+          return;
+        }
         throw new Error(body.detail || body.error || 'No se pudo iniciar el análisis.');
       }
       const reader = response.body?.getReader();
@@ -460,12 +622,18 @@ export class AiViewComponent {
         for (const frame of frames) {
           const line = frame.split('\n').find((part) => part.startsWith('data:'));
           if (!line) continue;
-          const data = JSON.parse(line.slice(5).trim());
+          const raw = JSON.parse(line.slice(5).trim());
           if (requestId !== this.activeRequestId) continue;
           if (terminal) throw new Error('El stream envió eventos después del terminal.');
-          const validated = validateAiStreamEvent(data, started);
+          const validated = validateAiStreamEvent(raw, started);
+          const data = validated.event;
           started = validated.started;
-          if (data.type === 'start' && action) this.aiActions.update(action.id, 'streaming');
+          if (data.type === 'start') {
+            answer.sources = data.sources;
+            answer.noProjectSources = data.noProjectSources;
+            if (action) this.aiActions.update(action.id, 'streaming');
+            this.changeDetector.markForCheck();
+          }
           if (data.type === 'delta') {
             deltas.enqueue(data.text);
           } else if (data.type === 'done') {

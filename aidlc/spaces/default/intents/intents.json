@@ -70,5 +70,13 @@
     "scope": "bugfix",
     "status": "in-flight",
     "request": "8fc24656"
+  },
+  {
+    "uuid": "01a27d54-0e21-7eb7-9050-86bde6341f00",
+    "slug": "contexto-asistente",
+    "dirName": "261216-contexto-asistente",
+    "scope": "express",
+    "status": "in-flight",
+    "request": "e2d1fff2"
   }
 ]

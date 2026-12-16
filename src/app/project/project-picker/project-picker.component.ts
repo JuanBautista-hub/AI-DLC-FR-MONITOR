@@ -86,6 +86,7 @@ export class ProjectPickerComponent implements OnInit {
       .subscribe({
         next: (r) => {
           this.project = r.project;
+          window.dispatchEvent(new Event('viewer-project-changed'));
           this.browse(path);
         },
         error: (e) => this.fail(e),

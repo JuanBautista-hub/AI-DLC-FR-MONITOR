@@ -1,16 +1,21 @@
-# Superficies API
+# Superficies de API
 
-| Ruta | Contrato observado |
-|---|---|
-| `GET /api/agent` | Devuelve `info`, `buffer`, `files`; mismo origen. |
-| `GET /api/agent/files` | Devuelve `files`; mismo origen. |
-| `POST /api/agent/start`, `/input`, `/resize`, `/stop` | Control PTY; proceso local confiable o mismo origen con token. |
-| `GET /api/file?path=...` | Contenido, `mtimeMs`, `editable`; extensión y tamaño limitados. |
-| `PUT /api/file?path=...` | `{content, baseMtime}`, token y mismo origen; 409 si cambia la versión, 403 si no editable. |
-| `/api/overview`, `/api/intent`, `/api/stage`, `/api/ls`, `/api/project`, `/api/fs`, `/api/root` | Consultas de espacio y proyecto y selección de raíz; consultar `workspace-routes.ts` para métodos y parámetros. |
-| `GET /api/events` | SSE; eventos de estado y salida de agente, entre otros. |
-| `/api/ai/config`, `/api/ai/models`, `/api/ai/analyze` | Configuración, modelos y análisis en flujo. |
-| `/api/artifact/history`, `/api/artifact/content` | Lecturas de historial Git para Markdown en `aidlc/`. |
-| `/mcp` | MCP Streamable HTTP; herramientas de avisos, aprobaciones, intents y lectura. |
+Servidor en loopback, puerto 5600 por defecto (`server/infra/config.ts`). Los controles dependen del handler: `sameOrigin`, token `x-viewer-token` y, en ciertas mutaciones, alternativa para integraciones locales `trustedLocal`. La API HTTP normaliza errores `{ error }` a `application/problem+json` (RFC 9457); JSON-RPC de MCP y fallos dentro de SSE tienen contratos distintos. No se observó limitador global de tasa; sí límites de cuerpo y tiempos en rutas concretas.
 
-Errores enviados por `send` normalizan cuerpos `{error}` a `application/problem+json`; `instance` es opcional en la implementación. Los demás contratos, métodos y controles no se presentan como inventario exhaustivo.
+| Superficie | Contrato observado | Evidencia |
+|---|---|---|
+| Proyecto | `/api/overview`: `project`, `root`, `documentRoot`, `space`, `intents` y token condicionado al origen; `edited=1` en GET local añade archivos editados de Git. `/api/project` devuelve raíz en `root`, mapas y `docs`; `/api/fs?path` explora carpetas con control de origen; POST `/api/root` con `{path}` y token cambia la selección. | `workspace-routes.ts:42-63,115-149` |
+| Documentos | `/api/intent?name`, `/api/stage?intent&phase&stage`, `/api/ls?path`; GET `/api/file?path` devuelve `{content,mtimeMs,editable}`; PUT con `{content,baseMtime}` y token, 409 si cambió. `/raw/*` sirve tipos permitidos con sandbox; GET `/api/artifact/history?path` y `/api/artifact/content?path&revision` exponen historial o blob Markdown autorizado. | `workspace-routes.ts:38-113`, `artifact-history-routes.ts` |
+| Aprobaciones y actividad | GET `/api/activity`, `/api/notifications`, `/api/approvals?status`, `/api/aidlc-approvals`, `/api/approvals/history?limit&offset`; POST `/api/notify`, `/api/approvals`, `/api/approvals/:id` para avisos, creación o decisión local. Las decisiones admiten `approved` y `rejected`. | `approval-routes.ts` |
+| Eventos | GET `/api/events`: SSE `snapshot`, `change`, `notify`, `sync`, `approval`, `decision` y eventos de terminal; heartbeat y reconexión de `EventSource`. | `store.ts:47-65,195-218`, `agent.ts`, `watcher.ts` |
+| Terminal embebida | GET `/api/agent` y `/api/agent/files`; POST `/api/agent/{start,input,resize,stop}` administra la PTY; 409 al enviar entrada sin sesión y 501 si no hay PTY. | `terminal-routes.ts`, `agent.ts` |
+| Archivos de terminal | POST `/api/agent/file` con proyecto coincidente y token, acciones `read`, `write`, `preview`; texto versionado o binario con CSP. POST `/api/agent/edited` registra ediciones del puente con credencial de sesión. | `terminal-file-routes.ts`, `terminal-files.ts` |
+| Terminal nativa | POST `/api/windows-terminal` recibe `{mode: 'window'|'tab'}` sin query; exige peer loopback, origen y token; usa la raíz activa del servidor. 204 indica aceptación, no verificación visual; 400/403/404/409/500 en errores. | `windows-terminal-routes.ts:43-82`, `windows-terminal.ts` |
+| MCP | `/mcp` Streamable HTTP/JSON-RPC; sesión MCP y token opcional según configuración. Herramientas `notify`, `request_approval`, `list_pending`, `list_approvals`, `resolve_approval`, `wait_for_decision`, `list_intents`, `get_intent`, `read_file`. | `server/adapters/mcp.ts:21-112,197-275` |
+
+## Contrato del asistente
+
+- GET `/api/ai/config` → `{config}` con proveedor, modelo, URL base, catálogo y `hasKey`; GET `/api/ai/models` → `{provider,models}`. No publica claves. POST `/api/ai/config` (64 KiB) acepta proveedor, modelo, URL y guardar/quitar clave; devuelve `{ok,config}`.
+- POST `/api/ai/analyze` (1 MiB) acepta `prompt`, `paths?`, `history?`, `system?` y parámetros opcionales de proveedor/modelo. Maneja 400/403 antes de abrir SSE. Si abre el canal, transmite `start {provider,model,files}`, `delta`, eventos auxiliares y un terminal `done`, `aborted` o `error`; cancelación por cierre o 180 s. El validador Angular admite `retry`, pero hoy no admite `usage`/`notice` que el proveedor puede emitir.
+- `createAiService` inyecta ajustes, transporte y acceso a documentos; `readSelection` limita a 40 archivos, 60 000 caracteres por archivo y 200 000 en total; `normalizeHistory` limita a 40 turnos y 100 000 caracteres. `files` comunica rutas efectivamente incluidas, no citas ni fragmentos estructurados. Evidencia: `server/routes/ai-routes.ts`, `server/services/ai.ts:103-170`, `server/services/ai-context.ts:36-115`.
+- Salida del servidor: OpenAI compatible (`/chat/completions`), Gemini (`streamGenerateContent`) y Anthropic (`/messages`); listado de modelos por proveedor. Transporte `fetch`, reintentos de fallos transitorios y normalización a eventos del visor (`ai-providers.ts`).

@@ -8,6 +8,7 @@ export function createAiHandler(
   ai: {
     publicConfig(): unknown;
     saveConfig(body: unknown): unknown;
+    setProjectContext?(body: unknown): unknown;
     listModels(): Promise<unknown>;
     analyzeStream(body: unknown, options: { signal: AbortSignal; onEvent: (event: object) => void }): Promise<void>;
   },
@@ -58,7 +59,8 @@ export function createAiHandler(
 
   return async function handleAi(req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
     const readable = req.method === 'GET' && ['/api/ai/config', '/api/ai/models'].includes(path);
-    const writable = req.method === 'POST' && ['/api/ai/config', '/api/ai/analyze'].includes(path);
+    const writable =
+      req.method === 'POST' && ['/api/ai/config', '/api/ai/analyze', '/api/ai/project-context'].includes(path);
     if (!readable && !writable) return false;
     if (readable && !sameOrigin(req)) {
       send(res, 403, { error: 'origen no permitido' });
@@ -81,6 +83,9 @@ export function createAiHandler(
       if (readable && path === '/api/ai/config') send(res, 200, { config: ai.publicConfig() });
       else if (readable) send(res, 200, await ai.listModels());
       else if (path === '/api/ai/config') send(res, 200, { ok: true, config: ai.saveConfig(body || {}) });
+      else if (path === '/api/ai/project-context' && ai.setProjectContext)
+        send(res, 200, { projectContext: ai.setProjectContext(body) });
+      else if (path === '/api/ai/project-context') return false;
       else await streamAnalysis(req, res, body || {});
     } catch (error) {
       if (!res.headersSent) send(res, error.status || 500, { error: String(error.message || error) });

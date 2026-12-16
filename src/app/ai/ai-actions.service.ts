@@ -2,10 +2,22 @@ import { Injectable, signal } from '@angular/core';
 import type { BlockAiIntent } from '../workspace/models/block-actions.models';
 import type { AiAction } from './ai-action.models';
 
+export type AiSource = { path: string; origin: 'manual' | 'automatic' };
+
 export type AiStreamEvent =
-  | { type: 'start'; provider: string; model: string; files: unknown[] }
+  | {
+      type: 'start';
+      provider: string;
+      model: string;
+      files: unknown[];
+      sources?: AiSource[];
+      noProjectSources?: boolean;
+    }
   | { type: 'delta'; text: string }
+  | { type: 'retry'; attempt: number; waitMs: number; text: string; status?: number }
   | { type: 'done' }
+  | { type: 'notice'; text: string }
+  | { type: 'usage'; usage: object }
   | { type: 'aborted' }
   | { type: 'error'; error: string };
 
@@ -17,13 +29,38 @@ export function validateAiStreamEvent(value: unknown, started: boolean): { event
     !started &&
     typeof event['provider'] === 'string' &&
     typeof event['model'] === 'string' &&
-    Array.isArray(event['files'])
+    Array.isArray(event['files']) &&
+    (event['sources'] === undefined ||
+      (Array.isArray(event['sources']) &&
+        event['sources'].every(
+          (source) => source && typeof source.path === 'string' && ['manual', 'automatic'].includes(source.origin),
+        ))) &&
+    (event['noProjectSources'] === undefined || typeof event['noProjectSources'] === 'boolean')
   ) {
     return { event: value as AiStreamEvent, started: true };
   }
   if (event['type'] === 'delta' && started && typeof event['text'] === 'string')
     return { event: value as AiStreamEvent, started };
+  if (
+    event['type'] === 'retry' &&
+    started &&
+    Number.isInteger(event['attempt']) &&
+    typeof event['attempt'] === 'number' &&
+    event['attempt'] > 0 &&
+    typeof event['waitMs'] === 'number' &&
+    Number.isFinite(event['waitMs']) &&
+    event['waitMs'] >= 0 &&
+    typeof event['text'] === 'string' &&
+    (event['status'] === undefined || (typeof event['status'] === 'number' && Number.isInteger(event['status'])))
+  )
+    return { event: value as AiStreamEvent, started };
   if (event['type'] === 'done' && started) return { event: value as AiStreamEvent, started };
+  if (
+    started &&
+    ((event['type'] === 'notice' && typeof event['text'] === 'string') ||
+      (event['type'] === 'usage' && event['usage'] && typeof event['usage'] === 'object'))
+  )
+    return { event: value as AiStreamEvent, started };
   if (event['type'] === 'aborted' && started) return { event: value as AiStreamEvent, started };
   if (event['type'] === 'error' && started && typeof event['error'] === 'string' && event['error'])
     return { event: value as AiStreamEvent, started };

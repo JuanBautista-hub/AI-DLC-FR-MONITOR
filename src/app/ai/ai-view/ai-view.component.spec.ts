@@ -109,6 +109,40 @@ describe('AiViewComponent: integración C4', () => {
     fixture.destroy();
   });
 
+  it('pide consentimiento, muestra fuentes reales y aísla el chat al abrir otro proyecto', async () => {
+    configure();
+    const component = fixture.componentInstance;
+    component.projectContext = { id: 'uno', name: 'Uno', enabled: false };
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('[data-testid="ai-project-context"]').click();
+    http.expectNone('/api/ai/project-context');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('puede ser externo');
+    fixture.nativeElement.querySelector('[data-testid="ai-context-confirm"]').click();
+    const setting = http.expectOne('/api/ai/project-context');
+    expect(setting.request.body).toEqual({ projectId: 'uno', enabled: true });
+    setting.flush({ projectContext: { id: 'uno', name: 'Uno', enabled: true } });
+    const pending = component.send(new Event('submit'), 'pagos');
+    await settle();
+    expect(JSON.parse(fetchSpy.calls.mostRecent().args[1].body)).toEqual(
+      jasmine.objectContaining({ projectId: 'uno', useProjectContext: true }),
+    );
+    emit({ ...start, sources: [{ path: 'pagos.md', origin: 'automatic' }] });
+    emit({ type: 'delta', text: 'Respuesta' });
+    emit({ type: 'usage', usage: { tokens: 2 } });
+    emit({ type: 'done' });
+    stream.close();
+    await pending;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="ai-sources"]').textContent).toContain('pagos.md');
+    window.dispatchEvent(new Event('viewer-project-changed'));
+    http.expectOne('/api/ai/config').flush({ config: { projectContext: { id: 'dos', name: 'Dos', enabled: false } } });
+    http.expectOne('/api/overview').flush({ space: 'default' });
+    http.expectOne('/api/ls?path=spaces/default').flush({ items: [] });
+    expect(component.history).toEqual([]);
+    expect(component.projectContext?.enabled).toBeFalse();
+  });
+
   it('espera pregunta explícita y aísla bloque de selección e historial no vacíos', async () => {
     configure();
     fixture.componentInstance.paths = ['privado.md'];

@@ -1,0 +1,55 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": [
+    "FR1",
+    "FR2",
+    "FR3",
+    "FR4",
+    "FR5",
+    "NFR1",
+    "NFR2",
+    "NFR3"
+  ],
+  "coverage": [
+    {
+      "id": "FR1",
+      "status": "OK",
+      "target": "src/app/ai/ai-view/ai-view.component.ts"
+    },
+    {
+      "id": "FR2",
+      "status": "OK",
+      "target": "server/services/ai.ts"
+    },
+    {
+      "id": "FR3",
+      "status": "OK",
+      "target": "server/services/ai-project-context.ts"
+    },
+    {
+      "id": "FR4",
+      "status": "OK",
+      "target": "src/app/ai/ai-view/ai-view.component.spec.ts"
+    },
+    {
+      "id": "FR5",
+      "status": "OK",
+      "target": "features/ai-project-context.feature"
+    },
+    {
+      "id": "NFR1",
+      "status": "OK",
+      "target": "server/services/ai-project-context.ts"
+    },
+    {
+      "id": "NFR2",
+      "status": "OK",
+      "target": "features/steps/ai-project-context.steps.ts"
+    },
+    {
+      "id": "NFR3",
+      "status": "OK",
+      "target": "server/tests/ai-privacy.test.js"
+    }
+  ]
+}
