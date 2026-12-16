@@ -1,5 +1,6 @@
 'use strict';
 export {};
+import { scheduleEdits, stopEditObserver } from './edit-observer';
 // Vigila solo el space activo y avisa por SSE cuando cambia (sin polling).
 // Más barato que vigilar todo aidlc/: ignora sesiones, transacciones y memoria temporal.
 const fs = require('fs');
@@ -36,6 +37,7 @@ function ignored(filename) {
 }
 
 function schedule() {
+  scheduleEdits();
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => {
     timer = null;
@@ -139,6 +141,7 @@ function watchPlan() {
 }
 
 function stop() {
+  stopEditObserver();
   if (timer) {
     clearTimeout(timer);
     timer = null;
@@ -177,6 +180,7 @@ function start() {
 // Reinicia al cambiar de proyecto/space.
 function restart() {
   start();
+  scheduleEdits();
 }
 
 export { start, stop, restart };

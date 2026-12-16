@@ -83,8 +83,11 @@ Then('el documento seleccionado se envía como contexto', () => {
 Given('que abro la vista de terminal Angular', () => {
   terminalSource = readFileSync('src/app/terminal/terminal-view/terminal-view.component.ts', 'utf8');
 });
-When('consulto el área de salida', () => {});
-Then('la terminal tiene un área adaptable y estilos xterm', () => {
-  assert.match(terminalSource, /#terminalHost[^>]*h-\[/);
-  assert.match(readFileSync('src/styles.css', 'utf8'), /@xterm\/xterm\/css\/xterm\.css/);
+When('consulto el panel de archivos', () => {});
+Then('encuentro la lista, el visor y los accesos a Windows Terminal sin una consola integrada', () => {
+  assert.match(terminalSource, /Lista de archivos editados/);
+  assert.match(terminalSource, /Visor de archivos/);
+  assert.match(terminalSource, /Nueva ventana/);
+  assert.match(terminalSource, /Nueva pestaña/);
+  assert.doesNotMatch(terminalSource, /#terminalHost|\/api\/agent\/input/);
 });

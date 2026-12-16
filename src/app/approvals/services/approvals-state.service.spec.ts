@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { ToastService } from '../../shared/toast/toast.service';
 import { Observable, Subject, of, throwError } from 'rxjs';
 
 import type { ViewerEvent } from '../../intents/models/intent-view.models';
@@ -38,17 +39,21 @@ describe('ApprovalsStateService', () => {
   let pending$: Observable<ApprovalView[]>;
   let history$: (limit: number, offset: number) => Observable<ApprovalHistory>;
   let pendingCalls: number;
+  let showToast: jasmine.Spy;
   let historyCalls: Array<{ limit: number; offset: number }>;
 
   beforeEach(() => {
+    jasmine.clock().install();
     events$ = new Subject<ViewerEvent>();
     pending$ = of([pendingApproval('a1')]);
     history$ = () => of({ approvals: [decidedApproval('h1', 'approved', '2026-12-05T10:00:00.000Z')], total: 1 });
     pendingCalls = 0;
+    showToast = jasmine.createSpy('show');
     historyCalls = [];
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ToastService, useValue: { show: showToast } },
         {
           provide: ApprovalsDataService,
           useValue: {
@@ -68,12 +73,35 @@ describe('ApprovalsStateService', () => {
     state = TestBed.inject(ApprovalsStateService);
   });
 
-  afterEach(() => {
-    events$.complete();
+  it('avisa una vez por una nueva aprobación externa recibida en segundo plano', () => {
+    const existing = { ...pendingApproval('a1'), readOnly: true };
+    const incoming = { ...pendingApproval('a2'), readOnly: true };
+    pending$ = of([existing]);
+    state.load();
+    expect(showToast).not.toHaveBeenCalled();
+
+    pending$ = of([existing, incoming]);
+    events$.next({ type: 'sync' });
+    events$.next({ type: 'change' });
+    jasmine.clock().tick(200);
+    expect(showToast).toHaveBeenCalledOnceWith('warning', 'Nueva aprobación pendiente: Aprobación a2');
+
+    state.refresh();
+    expect(showToast.calls.count()).toBe(1);
+    expect(historyCalls.length).toBe(0);
   });
 
-  it('carga las pendientes y la primera página del historial', () => {
+  afterEach(() => {
+    events$.complete();
+    jasmine.clock().uninstall();
+  });
+
+  it('carga las pendientes una vez y difiere el historial hasta abrir su vista', () => {
     state.load();
+    state.load();
+    expect(pendingCalls).toBe(1);
+    expect(historyCalls).toEqual([]);
+    state.openHistory();
 
     expect(state.pending().length).toBe(1);
     expect(state.pendingStatus()).toBe('success');
@@ -81,12 +109,16 @@ describe('ApprovalsStateService', () => {
     expect(state.historyStatus()).toBe('success');
     expect(state.historyTotal()).toBe(1);
     expect(historyCalls).toEqual([{ limit: 100, offset: 0 }]);
+    state.closeHistory();
+    state.openHistory();
+    expect(pendingCalls).toBe(1);
+    expect(historyCalls.length).toBe(1);
   });
 
   it('el fallo de las pendientes no bloquea el historial', () => {
     pending$ = throwError(() => new Error('fallo de red'));
 
-    state.load();
+    state.openHistory();
 
     expect(state.pendingStatus()).toBe('error');
     expect(state.pendingError()).toContain('fallo de red');
@@ -97,7 +129,7 @@ describe('ApprovalsStateService', () => {
   it('el fallo del historial no bloquea las pendientes', () => {
     history$ = () => throwError(() => new Error('historial caído'));
 
-    state.load();
+    state.openHistory();
 
     expect(state.historyStatus()).toBe('error');
     expect(state.historyError()).toContain('historial caído');
@@ -105,15 +137,36 @@ describe('ApprovalsStateService', () => {
     expect(state.pending().length).toBe(1);
   });
 
-  it('un evento SSE recarga las pendientes y el historial', () => {
-    state.load();
+  it('ignora la salida de la terminal, las notificaciones y el snapshot inicial', () => {
+    state.openHistory();
+    events$.next({ type: 'snapshot' });
+    events$.next({ type: 'notify' });
+    for (let i = 0; i < 10; i++) events$.next({ type: 'agent' });
+    jasmine.clock().tick(200);
+
+    expect(pendingCalls).toBe(1);
+    expect(historyCalls.length).toBe(1);
+  });
+
+  it('agrupa los eventos relevantes y difiere el refresco del historial fuera de su vista', () => {
+    state.openHistory();
     const pendingBefore = pendingCalls;
     const historyBefore = historyCalls.length;
 
     events$.next({ type: 'decision' });
+    events$.next({ type: 'sync' });
+    events$.next({ type: 'change' });
+    jasmine.clock().tick(200);
 
     expect(pendingCalls).toBe(pendingBefore + 1);
     expect(historyCalls.length).toBe(historyBefore + 1);
+    state.closeHistory();
+    events$.next({ type: 'decision' });
+    jasmine.clock().tick(200);
+    expect(pendingCalls).toBe(pendingBefore + 2);
+    expect(historyCalls.length).toBe(historyBefore + 1);
+    state.openHistory();
+    expect(historyCalls.length).toBe(historyBefore + 2);
   });
 
   it('loadMoreHistory pide la siguiente página y conserva el tramo cargado', () => {
@@ -122,7 +175,7 @@ describe('ApprovalsStateService', () => {
         ? of({ approvals: [decidedApproval('h1', 'approved', '2026-12-05T10:00:00.000Z')], total: 3 })
         : of({ approvals: [decidedApproval('h2', 'rejected', '2026-12-04T09:00:00.000Z')], total: 3 });
 
-    state.load();
+    state.openHistory();
     expect(state.history().length).toBe(1);
     expect(state.hasMoreHistory()).toBeTrue();
     expect(state.historyStatus()).toBe('partial');
@@ -137,7 +190,7 @@ describe('ApprovalsStateService', () => {
   });
 
   it('no pide más páginas cuando el historial ya está completo', () => {
-    state.load();
+    state.openHistory();
 
     state.loadMoreHistory();
 

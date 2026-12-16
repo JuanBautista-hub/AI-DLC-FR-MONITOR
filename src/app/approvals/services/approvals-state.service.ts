@@ -1,8 +1,9 @@
 import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { Subscription, auditTime, filter } from 'rxjs';
 
 import type { ViewStatus } from '../../intents/models/intent-view.models';
 import { ViewerProblemError } from '../../intents/services/viewer-data.service';
+import { ToastService } from '../../shared/toast/toast.service';
 import { approvalHistoryStatus, approvalListStatus, type ApprovalView } from '../models/approval-view.models';
 import { ApprovalsDataService } from './approvals-data.service';
 
@@ -22,11 +23,13 @@ interface HistoryRequest {
 /**
  * Estado de la vista de aprobaciones con signals. Las dos listas (pendientes e
  * historial) tienen su propio ciclo de carga y error: el fallo de una no
- * bloquea a la otra. Un evento SSE (C2) recarga ambas sin recargar la página.
+ * bloquea a la otra. Los eventos SSE relevantes actualizan el contador y, si
+ * la vista está abierta, el historial.
  */
 @Injectable({ providedIn: 'root' })
 export class ApprovalsStateService implements OnDestroy {
   private readonly data = inject(ApprovalsDataService);
+  private readonly toasts = inject(ToastService);
 
   private readonly _pending = signal<readonly ApprovalView[]>([]);
   private readonly _pendingStatus = signal<ViewStatus>('idle');
@@ -39,6 +42,9 @@ export class ApprovalsStateService implements OnDestroy {
   private pendingSubscription: Subscription | null = null;
   private historySubscription: Subscription | null = null;
   private eventsSubscription: Subscription | null = null;
+  private historyOpen = false;
+  private historyDirty = true;
+  private pendingBaseline: Set<string> | null = null;
 
   readonly pending = this._pending.asReadonly();
   readonly pendingStatus = this._pendingStatus.asReadonly();
@@ -51,22 +57,32 @@ export class ApprovalsStateService implements OnDestroy {
   /** ¿Quedan decisiones por cargar en el historial? */
   readonly hasMoreHistory = computed(() => this._history().length < this._historyTotal());
 
-  /** Arranque de la vista: carga ambas listas y abre la suscripción SSE. */
+  /** Arranque del contador global y su suscripción SSE. */
   load(): void {
-    this.loadPending(false);
-    this.loadHistory({ offset: 0, append: false, background: false });
+    if (this._pendingStatus() === 'idle') this.loadPending(false);
     this.connectEvents();
   }
 
-  /** Refresco: vuelve a pedir las pendientes y la primera página del historial. */
+  openHistory(): void {
+    this.load();
+    this.historyOpen = true;
+    if (this.historyDirty) this.loadFirstHistoryPage();
+  }
+
+  closeHistory(): void {
+    this.historyOpen = false;
+  }
+
+  /** Refresco: invalida el historial y solo lo consulta si está visible. */
   refresh(): void {
     this.loadPending(true);
-    this.loadHistory({ offset: 0, append: false, background: true });
+    this.historyDirty = true;
+    if (this.historyOpen) this.loadFirstHistoryPage();
   }
 
   /** Pide la siguiente página del historial y conserva el tramo ya cargado. */
   loadMoreHistory(): void {
-    if (!this.hasMoreHistory()) return;
+    if (!this.historyOpen || !this.hasMoreHistory() || this.historySubscription?.closed === false) return;
     this.loadHistory({ offset: this._history().length, append: true, background: true });
   }
 
@@ -85,6 +101,7 @@ export class ApprovalsStateService implements OnDestroy {
     this.pendingSubscription?.unsubscribe();
     this.pendingSubscription = this.data.getPendingApprovals().subscribe({
       next: (approvals) => {
+        this.notifyNewPending(approvals);
         this._pending.set(approvals);
         this._pendingStatus.set(approvalListStatus(approvals));
         this._pendingError.set(null);
@@ -96,6 +113,25 @@ export class ApprovalsStateService implements OnDestroy {
         this._pendingError.set(errorMessage(failure));
       },
     });
+  }
+
+  private notifyNewPending(approvals: readonly ApprovalView[]): void {
+    const previous = this.pendingBaseline;
+    const added: ApprovalView[] = [];
+    const current = new Set<string>();
+    for (const approval of approvals) {
+      if (!approval.readOnly || !approval.id) continue;
+      if (!current.has(approval.id) && previous && !previous.has(approval.id)) added.push(approval);
+      current.add(approval.id);
+    }
+    this.pendingBaseline = current;
+    if (added.length === 1) this.toasts.show('warning', `Nueva aprobación pendiente: ${added[0].title}`);
+    else if (added.length > 1) this.toasts.show('warning', `${added.length} nuevas aprobaciones pendientes.`);
+  }
+
+  private loadFirstHistoryPage(): void {
+    this.historyDirty = false;
+    this.loadHistory({ offset: 0, append: false, background: this._history().length > 0 });
   }
 
   private loadHistory(request: HistoryRequest): void {
@@ -114,6 +150,7 @@ export class ApprovalsStateService implements OnDestroy {
         this._historyStatus.set(approvalHistoryStatus({ approvals, total: history.total }));
       },
       error: (failure: unknown) => {
+        if (!append) this.historyDirty = true;
         this._historyError.set(errorMessage(failure));
         // El tramo ya cargado se conserva; solo la carga inicial sin contenido
         // pasa a estado de error.
@@ -125,12 +162,27 @@ export class ApprovalsStateService implements OnDestroy {
 
   private connectEvents(): void {
     if (this.eventsSubscription) return;
-    this.eventsSubscription = this.data.subscribeEvents().subscribe({
-      next: () => this.refresh(),
-      error: () => {
-        // `EventSource` reconecta por sí mismo; las listas conservan lo cargado.
-      },
-    });
+    let initialSnapshot = true;
+    this.eventsSubscription = this.data
+      .subscribeEvents()
+      .pipe(
+        filter(({ type }) => {
+          if (type === 'snapshot') {
+            if (!initialSnapshot) return true; // Reconexión: pueden haberse perdido cambios.
+            initialSnapshot = false;
+            return false; // La consulta de arranque ya está en curso o completada.
+          }
+          // `change` cubre decisiones escritas directamente en el audit del motor.
+          return type === 'change' || type === 'sync' || type === 'approval' || type === 'decision';
+        }),
+        auditTime(150),
+      )
+      .subscribe({
+        next: () => this.refresh(),
+        error: () => {
+          // `EventSource` reconecta por sí mismo; las listas conservan lo cargado.
+        },
+      });
   }
 }
 

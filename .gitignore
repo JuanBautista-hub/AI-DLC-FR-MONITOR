@@ -2,6 +2,8 @@ backups/
 node_modules/
 data/
 dist/
+/coverage/
+/.angular/
 .viewer-state.json*
 .viewer-ai.json*
 

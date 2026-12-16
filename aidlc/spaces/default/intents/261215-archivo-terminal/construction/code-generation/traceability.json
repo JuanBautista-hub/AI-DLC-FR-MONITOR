@@ -1,0 +1,52 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": [
+    "FR1",
+    "FR2",
+    "FR3",
+    "FR4",
+    "FR5",
+    "FR6",
+    "NFR1",
+    "NFR2",
+    "NFR3"
+  ],
+  "coverage": [
+    {
+      "id": "FR1",
+      "status": "OK", "target": "scripts/terminal-edits.mjs"
+    },
+    {
+      "id": "FR2",
+      "status": "OK", "target": "src/app/terminal/terminal-view/terminal-view.component.ts"
+    },
+    {
+      "id": "FR3",
+      "status": "OK", "target": "src/app/terminal/terminal-view/terminal-view.component.spec.ts"
+    },
+    {
+      "id": "FR4",
+      "status": "OK", "target": "src/app/terminal/terminal-view/terminal-file.models.ts"
+    },
+    {
+      "id": "FR5",
+      "status": "OK", "target": "server/services/terminal-files.ts"
+    },
+    {
+      "id": "FR6",
+      "status": "OK", "target": "server/services/terminal-files.ts"
+    },
+    {
+      "id": "NFR1",
+      "status": "OK", "target": "server/tests/archivo-terminal.test.js"
+    },
+    {
+      "id": "NFR2",
+      "status": "OK", "target": "server/routes/terminal-file-routes.ts"
+    },
+    {
+      "id": "NFR3",
+      "status": "OK", "target": ".github/workflows/ci.yml"
+    }
+  ]
+}

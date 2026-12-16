@@ -1,4 +1,8 @@
 'use strict';
+import { edits, editContext } from '../services/session-edits';
+import { gitEditedFiles } from '../services/git-edited-files';
+import { pluginConfig } from '../adapters/pty-adapter';
+import { relative, sep } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { HttpPort } from '../adapters/ports';
 import { extname } from 'node:path';
@@ -36,10 +40,21 @@ export function createWorkspaceHandler(deps: {
       return true;
     }
     if (p === '/api/overview') {
+      const local = sameOrigin(req);
+      const projectAtRequest = config.projectRoot;
+      const changed =
+        local && req.method === 'GET' && url.searchParams.get('edited') === '1'
+          ? await gitEditedFiles(projectAtRequest, config.maxFile)
+          : undefined;
       const { space } = aidlc.spaceDir();
       send(res, 200, {
         root: config.root,
         project: config.projectRoot,
+        documentRoot: relative(config.projectRoot, config.root).split(sep).join('/'),
+        editedFiles: local ? edits.list(config.projectRoot) : [],
+        ...(changed && { gitEditedFiles: config.projectRoot === projectAtRequest ? changed : [] }),
+        editContext: editContext(),
+        editConfigInvalid: pluginConfig(process.env.OPENCODE_CONFIG_CONTENT, 'visor') === null,
         space,
         exists: isDir(config.root),
         intents: aidlc.listIntents(),
@@ -125,7 +140,9 @@ export function createWorkspaceHandler(deps: {
         return true;
       }
       try {
-        send(res, 200, project.applyProjectRoot(body && body.path));
+        const result = project.applyProjectRoot(body && body.path);
+        edits.reset();
+        send(res, 200, result);
       } catch (e) {
         send(res, e.status || 500, { error: String(e.message || e) });
       }

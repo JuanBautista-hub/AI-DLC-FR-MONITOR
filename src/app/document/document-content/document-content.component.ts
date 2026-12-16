@@ -1,12 +1,15 @@
 import { Component, Input, inject } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
-import { documentFileLabel, prettyJson, tableRows } from '../models/document-view.models';
+import { documentFileLabel, tableRows } from '../models/document-view.models';
+import { sourceProfile } from '../models/source-file-type';
+import { SourceViewerComponent } from '../source-viewer/source-viewer.component';
 import { isSafeDocumentPath, rawUrl } from '../../intents/models/intent-view.models';
 
 /** Presentación compartida de formatos no Markdown. */
 @Component({
   selector: 'app-document-content',
   standalone: true,
+  imports: [SourceViewerComponent],
   template: `
     @switch (kind) {
       @case ('image') {
@@ -35,7 +38,7 @@ import { isSafeDocumentPath, rawUrl } from '../../intents/models/intent-view.mod
         }
       }
       @case ('json') {
-        <pre data-testid="document-json" class="code m-3"><code>{{ json }}</code></pre>
+        <app-source-viewer data-testid="document-json" [path]="path" [content]="content" format="json" />
       }
       @case ('table') {
         <div class="m-3 overflow-auto">
@@ -60,7 +63,11 @@ import { isSafeDocumentPath, rawUrl } from '../../intents/models/intent-view.mod
         </div>
       }
       @default {
-        <pre data-testid="document-text" class="m-3 whitespace-pre-wrap break-words text-[12.5px]">{{ content }}</pre>
+        @if (isSource) {
+          <app-source-viewer [path]="path" [content]="content" />
+        } @else {
+          <pre data-testid="document-text" class="m-3 whitespace-pre-wrap break-words text-[12.5px]">{{ content }}</pre>
+        }
       }
     }
   `,
@@ -83,8 +90,8 @@ export class DocumentContentComponent {
   get fileName(): string {
     return documentFileLabel(this.path);
   }
-  get json(): string {
-    return prettyJson(this.content);
+  get isSource(): boolean {
+    return !!sourceProfile(this.path);
   }
   get rows(): string[][] {
     return tableRows(this.content, this.path.toLowerCase().endsWith('.csv') ? ',' : '\t');

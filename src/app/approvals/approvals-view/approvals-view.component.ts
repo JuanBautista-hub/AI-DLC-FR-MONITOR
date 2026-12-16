@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 
 import { DocumentViewerComponent } from '../../document/document-viewer/document-viewer.component';
 import { ApprovalHistoryComponent } from '../approval-history/approval-history.component';
@@ -68,12 +68,16 @@ import { ApprovalsStateService } from '../services/approvals-state.service';
     </div>
   `,
 })
-export class ApprovalsViewComponent implements OnInit {
+export class ApprovalsViewComponent implements OnInit, OnDestroy {
   protected readonly state = inject(ApprovalsStateService);
   protected readonly documentPath = signal('');
 
   ngOnInit(): void {
-    this.state.load();
+    this.state.openHistory();
+  }
+
+  ngOnDestroy(): void {
+    this.state.closeHistory();
   }
 
   /** Abre el documento de una aprobación en el visor de U2 (C4). */

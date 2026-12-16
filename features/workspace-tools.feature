@@ -33,7 +33,7 @@ Característica: Herramientas accesibles desde Angular
     Cuando solicito un análisis
     Entonces el documento seleccionado se envía como contexto
 
-  Escenario: La terminal dispone de un área de tamaño definido
+  Escenario: Windows Terminal se abre desde un visor sin consola integrada
     Dado que abro la vista de terminal Angular
-    Cuando consulto el área de salida
-    Entonces la terminal tiene un área adaptable y estilos xterm
+    Cuando consulto el panel de archivos
+    Entonces encuentro la lista, el visor y los accesos a Windows Terminal sin una consola integrada

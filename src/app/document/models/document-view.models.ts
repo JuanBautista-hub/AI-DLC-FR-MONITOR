@@ -27,8 +27,42 @@ export function slugifyHeading(text: string): string {
   return base.length > 0 ? base : 'seccion';
 }
 
-function inline(text: string): string {
+function inline(text: string, localLinks = false): string {
   const codes: string[] = [];
+  const links: string[] = [];
+  if (localLinks) {
+    const reserve = (href: string, labelHtml: string) => {
+      links.push(`<a href="#archivo:${encodeURIComponent(href)}">${labelHtml}</a>`);
+      return `\u0001${links.length - 1}\u0001`;
+    };
+    // Reservar los enlaces antes del formato para que sus destinos nunca se interpreten como HTML.
+    text = text.replace(
+      /`[^`]+`|(?<!!)\[([^\]\n]+)\]\((?:<([^>\n]+)>|([^\s)]+))\)/g,
+      (match, label: string | undefined, angled: string | undefined, direct: string | undefined) => {
+        const href = angled ?? direct;
+        if (match.startsWith('`')) {
+          const path = match.slice(1, -1);
+          return /^(?:(?:[A-Za-z]:[\\/])?[^<>:"|?*\r\n]+[\\/])[^<>:"|?*\r\n]+\.[a-z0-9]{1,10}$/i.test(path)
+            ? reserve(path, `<code>${escapeHtml(path)}</code>`)
+            : match;
+        }
+        if (!href || !label || /^(?:[a-z][\w+.-]*:|[\\/]{2})/i.test(href)) return match;
+        try {
+          return reserve(href, inline(label));
+        } catch {
+          return match;
+        }
+      },
+    );
+    text = text.replace(
+      /(^|[\s(])((?:aidlc|spaces)[\\/](?:[\w.@%+-]+[\\/])*[\w.@%+-]+\.[a-z0-9]{1,10})(?:\s+>\s+([^,;|"()]+))?/gi,
+      (_, lead: string, path: string, section?: string) => {
+        const heading = section?.trim();
+        const href = heading ? `${path}#${slugifyHeading(heading)}` : path;
+        return lead + reserve(href, escapeHtml(heading ? `${path} > ${heading}` : path));
+      },
+    );
+  }
   let out = escapeHtml(text).replace(/`([^`]+)`/g, (_, code: string) => {
     codes.push(code);
     return `\u0000${codes.length - 1}\u0000`;
@@ -41,7 +75,9 @@ function inline(text: string): string {
     /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
     '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>',
   );
-  return out.replace(/\u0000(\d+)\u0000/g, (_, index: string) => `<code>${codes[Number(index)]}</code>`);
+  return out
+    .replace(/\u0000(\d+)\u0000/g, (_, index: string) => `<code>${codes[Number(index)]}</code>`)
+    .replace(/\u0001(\d+)\u0001/g, (match, index: string) => links[Number(index)] ?? match);
 }
 
 const RE_FENCE = /^\s*```(\S*)/;
@@ -86,13 +122,14 @@ export interface RenderedMarkdownBlock {
  * durante el mismo recorrido que genera el HTML. El contenido del documento
  * nunca aporta los wrappers ni su metadata.
  */
-export function renderMarkdownBlocks(text: string): RenderedMarkdownBlock[] {
+export function renderMarkdownBlocks(text: string, localLinks = false): RenderedMarkdownBlock[] {
   const lines = String(text || '')
     .replace(/\r\n/g, '\n')
     .split('\n');
   const out: RenderedMarkdownBlock[] = [];
   const headingIds = new Map<string, number>();
   let index = 0;
+  const format = (value: string) => inline(value, localLinks);
   const emit = (html: string, kind: RenderedMarkdownBlockKind, startIndex: number): void => {
     const endExclusive = Math.min(lines.length, index);
     out.push({ html, kind, startLine: startIndex + 1, endLine: Math.max(startIndex + 1, endExclusive) });
@@ -126,7 +163,7 @@ export function renderMarkdownBlocks(text: string): RenderedMarkdownBlock[] {
       const seen = headingIds.get(slug) ?? 0;
       headingIds.set(slug, seen + 1);
       const id = seen === 0 ? slug : `${slug}-${seen}`;
-      emit(`<h${level} id="${id}">${inline(heading[2])}</h${level}>`, 'heading', blockStart);
+      emit(`<h${level} id="${id}">${format(heading[2])}</h${level}>`, 'heading', blockStart);
       index += 1;
       continue;
     }
@@ -143,7 +180,7 @@ export function renderMarkdownBlocks(text: string): RenderedMarkdownBlock[] {
         buffer.push(lines[index].replace(/^\s*>\s?/, ''));
         index += 1;
       }
-      emit(`<blockquote>${renderMarkdown(buffer.join('\n'))}</blockquote>`, 'blockquote', blockStart);
+      emit(`<blockquote>${renderMarkdown(buffer.join('\n'), localLinks)}</blockquote>`, 'blockquote', blockStart);
       continue;
     }
 
@@ -155,8 +192,8 @@ export function renderMarkdownBlocks(text: string): RenderedMarkdownBlock[] {
         rows.push(cells(lines[index]));
         index += 1;
       }
-      const headHtml = head.map((cell) => `<th>${inline(cell)}</th>`).join('');
-      const bodyHtml = rows.map((row) => `<tr>${row.map((cell) => `<td>${inline(cell)}</td>`).join('')}</tr>`).join('');
+      const headHtml = head.map((cell) => `<th>${format(cell)}</th>`).join('');
+      const bodyHtml = rows.map((row) => `<tr>${row.map((cell) => `<td>${format(cell)}</td>`).join('')}</tr>`).join('');
       emit(`<table><thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table>`, 'table', blockStart);
       continue;
     }
@@ -179,7 +216,7 @@ export function renderMarkdownBlocks(text: string): RenderedMarkdownBlock[] {
           break;
         }
       }
-      emit(renderList(items), 'list', blockStart);
+      emit(renderList(items, format), 'list', blockStart);
       continue;
     }
 
@@ -192,20 +229,23 @@ export function renderMarkdownBlocks(text: string): RenderedMarkdownBlock[] {
       paragraph.push(lines[index].trim());
       index += 1;
     }
-    emit(`<p>${inline(paragraph.join(' '))}</p>`, 'paragraph', blockStart);
+    emit(`<p>${format(paragraph.join(' '))}</p>`, 'paragraph', blockStart);
   }
 
   return out;
 }
 
 /** Convierte Markdown a HTML seguro, preservando la salida legacy del visor. */
-export function renderMarkdown(text: string): string {
-  return renderMarkdownBlocks(text)
+export function renderMarkdown(text: string, localLinks = false): string {
+  return renderMarkdownBlocks(text, localLinks)
     .map((block) => block.html)
     .join('\n');
 }
 
-function renderList(items: ReadonlyArray<{ indent: number; tag: 'ul' | 'ol'; text: string }>): string {
+function renderList(
+  items: ReadonlyArray<{ indent: number; tag: 'ul' | 'ol'; text: string }>,
+  format: (text: string) => string,
+): string {
   const stack: Array<{ indent: number; tag: 'ul' | 'ol' }> = [];
   let html = '';
   for (const item of items) {
@@ -214,7 +254,7 @@ function renderList(items: ReadonlyArray<{ indent: number; tag: 'ul' | 'ol'; tex
     }
     const top = stack[stack.length - 1];
     const task = item.text.match(/^\[([ xX])\]\s+(.*)$/);
-    const body = task ? `<span>${task[1] === ' ' ? '☐' : '☑'}</span> ${inline(task[2])}` : inline(item.text);
+    const body = task ? `<span>${task[1] === ' ' ? '☐' : '☑'}</span> ${format(task[2])}` : format(item.text);
     const cssClass = task ? ' class="task"' : '';
     if (!top || item.indent > top.indent) {
       html += `<${item.tag}><li${cssClass}>${body}`;

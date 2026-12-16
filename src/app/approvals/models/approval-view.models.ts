@@ -20,6 +20,8 @@ export interface ApprovalView {
   readonly intent: string;
   /** Workspace (raíz AI-DLC) del que viene la fila. */
   readonly workspace: string;
+  readonly readOnly?: boolean;
+  readonly createdAt?: string;
 }
 
 /** Documento asociado a una aprobación pendiente. */
@@ -57,6 +59,7 @@ export interface RawApproval {
   readonly intent?: string;
   /** Workspace (raíz AI-DLC) al que pertenece la fila. */
   readonly workspace?: string;
+  readonly readOnly?: boolean;
 }
 
 export interface RawApprovalList {
@@ -120,6 +123,8 @@ export function adaptApproval(raw: RawApproval | null | undefined): ApprovalView
     date: toStringValue(raw?.decidedAt),
     intent: toStringValue(raw?.intent),
     workspace: toStringValue(raw?.workspace),
+    ...(raw?.readOnly === true && { readOnly: true }),
+    ...(raw?.createdAt && { createdAt: raw.createdAt }),
   };
 }
 

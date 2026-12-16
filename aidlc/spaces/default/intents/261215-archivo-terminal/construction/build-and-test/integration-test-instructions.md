@@ -1,0 +1,5 @@
+# Integración y regresión
+
+Preparar el entorno según [compilación](build-instructions.md). Ejecutar una vez los cuatro comandos de [unit-test-instructions.md](../code-generation/unit-test-instructions.md). Los temporales de archivo-terminal usan texto sintético, enlaces y copias en directorios aislados bajo el proyecto. El servidor local de prueba usa un puerto libre. La prueba del complemento simula `file.edited` y mide hasta la publicación en el servidor (<1000 ms); para validar el panel haría falta medir hasta el cambio visible tras reconectar SSE.
+
+Ejecutar `npm run test:bdd`, `npm run test:server:coverage`, `npx ng test --watch=false --code-coverage --reporters=dots` y `npm run verify:coverage`. Exigir suite verde, regresión de copia y al menos 80 % de líneas por plataforma en las suites completas. No sumar las pruebas focalizadas dos veces. Comprobar `npm run lint` y `npm run format:check:all` sin desactivar reglas. Revisar [plan](../code-generation/code-generation-plan.md) y [limitaciones](../code-generation/code-summary.md).

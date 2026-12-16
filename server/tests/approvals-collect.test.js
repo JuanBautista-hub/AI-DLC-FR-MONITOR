@@ -78,3 +78,30 @@ test('listPending recoge preguntas abiertas del ledger', (t) => {
   const items = approvals.listPending();
   assert.ok(items.some((i) => i.id === 'aidlc-q-q1'));
 });
+
+test('una aprobación global conserva documentos de diseño de todas sus unidades', (t) => {
+  const originalRoot = config.root;
+  const originalProject = config.projectRoot;
+  const root = workspace();
+  config.root = root;
+  config.projectRoot = root;
+  t.after(() => {
+    config.root = originalRoot;
+    config.projectRoot = originalProject;
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  const intent = path.join(root, 'spaces', 'default', 'intents', '261201-demo');
+  fs.writeFileSync(path.join(intent, 'aidlc-state.md'), '### CONSTRUCTION PHASE\n- [?] nfr-design — EXECUTE\n');
+  for (const unit of ['u1-contrato', 'u2-lectura', 'u3-cobro', 'u4-ticket-pantalla']) {
+    const stage = path.join(intent, 'construction', unit, 'nfr-design');
+    fs.mkdirSync(stage, { recursive: true });
+    for (const file of ['memory.md', 'security-design.md', 'performance-design.md']) {
+      fs.writeFileSync(path.join(stage, file), '# Documento');
+    }
+  }
+  const item = approvals.listPending().find((i) => i.stage === 'nfr-design');
+  assert.equal(item.unit, '');
+  assert.equal(item.documents.length, 8);
+  assert.equal(item.documents.filter((d) => d.name === 'security-design.md').length, 4);
+  assert.ok(item.documents.some((d) => d.unit === 'u4-ticket-pantalla' && d.name === 'security-design.md'));
+});

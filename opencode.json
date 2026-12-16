@@ -1,5 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "shell": "powershell.exe",
   "skills": { "paths": [".aidlc/skills"] },
   "instructions": [".aidlc/onboarding.md", "aidlc/.aidlc-engine/active-memory/**/*.md"],
   "mcp": {

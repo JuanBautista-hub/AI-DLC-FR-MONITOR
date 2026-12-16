@@ -6,6 +6,8 @@ const { fs, path, statSafe, readBuffer } = require('../lib/fs-utils');
 const { send, sendFailure, sameOrigin } = require('../lib/http');
 import { handleAi, handleTerminal, handleApprovals, handleWorkspace, mcp } from './route-adapters';
 import { handleArtifactHistory } from './artifact-history-routes';
+import { handleTerminalFile } from './terminal-file-routes';
+import { handleWindowsTerminal } from './windows-terminal-routes';
 
 const STATIC_TYPES = {
   '.css': 'text/css; charset=utf-8',
@@ -125,6 +127,7 @@ async function handle(req, res) {
       return servePublic(res, p.slice(1));
     }
 
+    if (await handleTerminalFile(req, res, p)) return;
     if (await handleArtifactHistory(req, res, url)) return;
     if (await handleWorkspace(req, res, url)) return;
 
@@ -135,6 +138,7 @@ async function handle(req, res) {
 
     if (await handleAi(req, res, p)) return;
 
+    if (await handleWindowsTerminal(req, res, url)) return;
     if (await handleTerminal(req, res, p)) return;
 
     send(res, 404, { error: 'no encontrado' });

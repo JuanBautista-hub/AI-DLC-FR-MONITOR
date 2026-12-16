@@ -68,8 +68,16 @@
     "slug": "archivo-terminal",
     "dirName": "261215-archivo-terminal",
     "scope": "bugfix",
-    "status": "in-flight",
+    "status": "complete",
     "request": "8fc24656"
+  },
+  {
+    "uuid": "01a27cc7-822d-7e37-bf79-69380ceed32e",
+    "slug": "windows-terminal",
+    "dirName": "261216-windows-terminal",
+    "scope": "express",
+    "status": "complete",
+    "request": "f4bc12cd"
   },
   {
     "uuid": "01a27d54-0e21-7eb7-9050-86bde6341f00",

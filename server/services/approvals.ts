@@ -102,21 +102,17 @@ function documentsFor(intent, phase, stage, unit) {
     const scoped = files.filter((f) => f.unit === unit || !f.unit);
     if (scoped.length) files = scoped;
   }
-  const seenLabel = new Set();
   const seenPath = new Set();
   const out = [];
   for (const f of files) {
     const name = String(f.name || '')
       .split('/')
       .pop();
-    if (!/\.(md|json|txt)$/i.test(name)) continue;
+    if (!/\.(md|json|txt)$/i.test(name) || name.toLowerCase() === 'memory.md') continue;
     if (seenPath.has(f.path)) continue;
     const label = docLabel(name);
-    if (seenLabel.has(label)) continue;
-    seenLabel.add(label);
     seenPath.add(f.path);
     out.push({ name, label, path: f.path, unit: f.unit || '' });
-    if (out.length >= 5) break;
   }
   return out;
 }

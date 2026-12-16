@@ -1,4 +1,16 @@
-import { Component, OnDestroy, computed, effect, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  OnDestroy,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { Subscription } from 'rxjs';
 
 import {
@@ -10,7 +22,9 @@ import {
 import { ViewerDataService, ViewerProblemError } from '../../intents/services/viewer-data.service';
 import { ArtifactDraftService } from '../../workspace/services/artifact-draft.service';
 import { DocumentContentComponent } from '../document-content/document-content.component';
-import { documentFileLabel, documentViewStatus, renderMarkdown } from '../models/document-view.models';
+import { SelectedDocumentService } from '../services/selected-document.service';
+import { documentFileLabel, documentViewStatus, renderMarkdown, slugifyHeading } from '../models/document-view.models';
+import { markdownReferenceFromClick, resolveMarkdownReference } from '../models/markdown-file-reference';
 
 const KIND_LABELS: Readonly<Record<DocumentKind, string>> = {
   markdown: 'Markdown',
@@ -227,10 +241,25 @@ const KIND_LABELS: Readonly<Record<DocumentKind, string>> = {
           </div>
         }
 
-        <div class="min-h-0 overflow-auto flex-1">
+        @if (referenceHistory().length) {
+          <div class="px-4 py-1">
+            <button type="button" class="btn" [disabled]="editing() || saving()" (click)="backToReference()">
+              ← Volver al documento anterior
+            </button>
+          </div>
+        }
+        @if (referenceError()) {
+          <p class="px-4 text-sm text-red" role="alert">{{ referenceError() }}</p>
+        }
+        <div class="min-h-0 overflow-auto flex-1" data-document-scroll>
           <div data-testid="document-zoom-content" [style.zoom]="zoom() / 100">
             @if (resolvedKind() === 'markdown') {
-              <article data-testid="document-content" class="md p-4" [innerHTML]="html()"></article>
+              <article
+                data-testid="document-content"
+                class="md p-4"
+                [innerHTML]="html()"
+                (click)="followReference($event)"
+              ></article>
             } @else {
               <app-document-content [kind]="resolvedKind()" [content]="content()" [path]="activePath()" />
             }
@@ -243,6 +272,11 @@ const KIND_LABELS: Readonly<Record<DocumentKind, string>> = {
 export class DocumentViewerComponent implements OnDestroy {
   private readonly data = inject(ViewerDataService);
   private readonly drafts = inject(ArtifactDraftService);
+  private readonly selectedDocument = inject(SelectedDocumentService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  protected readonly referenceHistory = signal<readonly { path: string; kind: DocumentKind; scroll: number }[]>([]);
+  protected readonly referenceError = signal('');
 
   readonly path = input<string>('');
   readonly kind = input<DocumentKind | null>(null);
@@ -278,6 +312,7 @@ export class DocumentViewerComponent implements OnDestroy {
 
   constructor() {
     effect(() => {
+      this.referenceHistory.set([]);
       this.load(this.path(), this.kind());
     });
     effect(() => {
@@ -298,7 +333,60 @@ export class DocumentViewerComponent implements OnDestroy {
   }
 
   protected retry(): void {
-    this.load(this.path(), this.kind());
+    this.load(this.activePath() || this.path(), this.resolvedKind());
+  }
+
+  protected followReference(event: MouseEvent) {
+    const target = markdownReferenceFromClick(event);
+    if (!target || this.editing() || this.saving()) return;
+    const current = this.activePath();
+    const destination = resolveMarkdownReference(current, target, { documentOnly: true });
+    if (!destination || !isSafeDocumentPath(destination.path)) {
+      this.referenceError.set('La referencia no corresponde a un documento de este espacio.');
+      return;
+    }
+    this.referenceError.set('');
+    if (destination.path === current) {
+      this.restoreReferenceScroll(destination.anchor);
+      return;
+    }
+    const origin = { path: current, kind: this.resolvedKind(), scroll: this.referenceScroll()?.scrollTop ?? 0 };
+    this.referenceHistory.update((history) => [...history.slice(-49), origin]);
+    this.load(destination.path, null, () => this.restoreReferenceScroll(destination.anchor));
+  }
+
+  protected backToReference() {
+    const origin = this.referenceHistory().at(-1);
+    if (!origin || this.editing() || this.saving()) return;
+    this.referenceHistory.update((history) => history.slice(0, -1));
+    this.load(origin.path, origin.kind, () => this.restoreReferenceScroll('', origin.scroll));
+  }
+
+  private referenceScroll(): HTMLElement | null {
+    let element = this.host.nativeElement.querySelector<HTMLElement>('[data-document-scroll]');
+    while (element && element !== document.body) {
+      if (/(auto|scroll)/.test(getComputedStyle(element).overflowY) && element.scrollHeight > element.clientHeight) {
+        return element;
+      }
+      element = element.parentElement;
+    }
+    return document.scrollingElement instanceof HTMLElement ? document.scrollingElement : null;
+  }
+
+  private restoreReferenceScroll(anchor: string, top = 0) {
+    afterNextRender(
+      () => {
+        const scroll = this.referenceScroll();
+        if (!scroll) return;
+        scroll.scrollTop = top;
+        if (!anchor) return;
+        const heading = Array.from(this.host.nativeElement.querySelectorAll('article :is(h1,h2,h3,h4,h5,h6)')).find(
+          (candidate) => candidate.id === anchor || slugifyHeading(candidate.textContent ?? '') === anchor,
+        );
+        if (heading) heading.scrollIntoView({ block: 'start', inline: 'nearest' });
+      },
+      { injector: this.injector },
+    );
   }
 
   protected close(): void {
@@ -396,7 +484,7 @@ export class DocumentViewerComponent implements OnDestroy {
         this.draftBaseMtime = null;
         this.hasDraft.set(false);
         this.content.set(text);
-        this.html.set(this.resolvedKind() === 'markdown' ? renderMarkdown(text) : '');
+        this.html.set(this.resolvedKind() === 'markdown' ? renderMarkdown(text, true) : '');
         this.status.set(documentViewStatus(text));
         this.editing.set(false);
       },
@@ -421,7 +509,7 @@ export class DocumentViewerComponent implements OnDestroy {
     });
   }
 
-  private load(path: string, kind: DocumentKind | null): void {
+  private load(path: string, kind: DocumentKind | null, loaded?: () => void): void {
     this.documentSubscription?.unsubscribe();
     this.documentSubscription = null;
     this.editing.set(false);
@@ -430,6 +518,7 @@ export class DocumentViewerComponent implements OnDestroy {
     this.draftBaseMtime = null;
     this.saveError.set(null);
     this.error.set(null);
+    this.referenceError.set('');
     this.content.set('');
     this.html.set('');
 
@@ -459,6 +548,8 @@ export class DocumentViewerComponent implements OnDestroy {
       return;
     }
 
+    this.selectedDocument.select(trimmed);
+
     const resolved = kind && KIND_LABELS[kind] ? kind : documentKindFromPath(trimmed);
     this.resolvedKind.set(resolved);
 
@@ -473,8 +564,9 @@ export class DocumentViewerComponent implements OnDestroy {
         this.content.set(document.content);
         this.editable.set(document.editable === true && typeof document.mtimeMs === 'number');
         this.mtime.set(typeof document.mtimeMs === 'number' ? document.mtimeMs : null);
-        this.html.set(resolved === 'markdown' ? renderMarkdown(document.content) : '');
+        this.html.set(resolved === 'markdown' ? renderMarkdown(document.content, true) : '');
         this.status.set(documentViewStatus(document.content));
+        loaded?.();
       },
       error: (failure: unknown) => {
         this.status.set('error');

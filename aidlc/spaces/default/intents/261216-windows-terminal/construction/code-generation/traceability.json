@@ -1,0 +1,13 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": ["FR1", "FR2", "FR3", "FR4", "NFR1", "NFR2"],
+  "coverage": [
+    { "id": "FR1", "status": "OK", "target": "features/windows-terminal.feature" },
+    { "id": "FR2", "status": "OK", "target": "server/services/windows-terminal.ts" },
+    { "id": "FR3", "status": "OK", "target": "features/windows-terminal.feature" },
+    { "id": "FR4", "status": "OK", "target": "server/routes/windows-terminal-routes.ts" },
+    { "id": "NFR1", "status": "OK", "target": "server/tests/windows-terminal.test.js" },
+    { "id": "NFR2", "status": "OK", "target": "server/services/windows-terminal.ts" }
+  ],
+  "reverse": []
+}

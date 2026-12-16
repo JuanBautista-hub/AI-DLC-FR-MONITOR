@@ -27,6 +27,7 @@ import {
   type BlockSource,
 } from '../models/block-actions.models';
 import { ArtifactAnalyzerService } from '../services/artifact-analyzer.service';
+import { SelectedDocumentService } from '../../document/services/selected-document.service';
 import { ContentViewComponent } from '../content-view/content-view.component';
 import { OutlinePanelComponent } from '../outline-panel/outline-panel.component';
 import { EditorPanelComponent } from '../editor-panel/editor-panel.component';
@@ -241,6 +242,7 @@ export class WorkspaceViewComponent implements OnChanges, OnDestroy {
   @ViewChild(ContentViewComponent) private contentView?: ContentViewComponent;
   private readonly injector = inject(Injector);
   private readonly aiActions = inject(AiActionsService);
+  private readonly selectedDocument = inject(SelectedDocumentService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private loadSubscription?: Subscription;
   private eventsSubscription?: Subscription;
@@ -261,6 +263,7 @@ export class WorkspaceViewComponent implements OnChanges, OnDestroy {
     if (!changes['path']) return;
     this.eventsSubscription?.unsubscribe();
     if (this.path) {
+      this.selectedDocument.select(this.path);
       this.load(this.path);
       if (typeof this.data.subscribeEvents === 'function') {
         this.eventsSubscription = this.data.subscribeEvents().subscribe({

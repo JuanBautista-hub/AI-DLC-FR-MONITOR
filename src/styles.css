@@ -50,3 +50,19 @@ app-root {
   background: var(--color-yellow-soft);
   color: var(--color-ink);
 }
+
+.source-code .source-token-comment {
+  color: var(--color-dim);
+  font-style: italic;
+}
+.source-code .source-token-keyword,
+.source-code .source-token-marker {
+  color: var(--color-brand);
+  font-weight: 600;
+}
+.source-code .source-token-string {
+  color: var(--color-green);
+}
+.source-code .source-token-number {
+  color: var(--color-brand);
+}
