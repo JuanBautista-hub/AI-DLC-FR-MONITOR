@@ -6,7 +6,7 @@ before it is built, ask in chat.
 
 ## Plan Approval
 
-Built without asking: plan approval is off for this piece of work (from AIDLC_DISABLE_PLAN_APPROVAL_GUARD in C:\Users\dios_\AppData\Local\aidlc\aidlc.settings.json).
+Built without asking: plan approval is off for this piece of work (from scope express).
 
 - Builds: búsqueda contextual acotada por proyecto, activación explícita y fuentes visibles en el chat.
 - Touches: `server/services/ai*.ts`, rutas y adaptadores de IA, componentes Angular de IA y sus pruebas; `features/`.
@@ -15,8 +15,8 @@ Built without asking: plan approval is off for this piece of work (from AIDLC_DI
 Full plan: aidlc/spaces/default/intents/261216-contexto-asistente/construction/code-generation/code-generation-plan.md
 Test instructions: aidlc/spaces/default/intents/261216-contexto-asistente/construction/code-generation/unit-test-instructions.md
 
-[Approval Fingerprint]: sha256:v3:8b28eb5c2884d83605552b36c1efd17e14573e0cdf6733529b258bf6d34ada3b
-[Planned Source]: d8d9d6fca4cb30afa9cb296a678d5c4d503ce5f5ddf0e7b5e932bc2308c607de
+[Approval Fingerprint]: sha256:v3:e971b04e91b27d995042f0d1b3296037b6b39e0204857b580d938f022c26c714
+[Planned Source]: cf4fcb243b7df938dbb879a994faf93a925071ff56a2b7a7b3195fbdb6198b3c
 
 
 [Answer]: Plan approval off

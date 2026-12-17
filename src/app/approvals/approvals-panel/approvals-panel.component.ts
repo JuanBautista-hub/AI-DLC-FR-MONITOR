@@ -20,34 +20,6 @@ import {
   selector: 'app-approvals-panel',
   standalone: true,
   imports: [DatePipe, NgTemplateOutlet],
-  styles: `
-    :host {
-      display: block;
-      min-width: 0;
-    }
-    .review-card {
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-    .review-card.active {
-      border-color: var(--color-brand);
-    }
-    .review-document {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      min-width: 0;
-      max-width: 100%;
-      text-align: start;
-    }
-    .review-document[aria-current='true'] {
-      color: var(--color-brand);
-      background: var(--color-brand-soft);
-    }
-    .review-document i {
-      flex: none;
-    }
-  `,
   template: `
     <section
       data-testid="approvals-panel"
@@ -114,12 +86,14 @@ import {
                   <span data-testid="approvals-panel-stage" class="tag">{{ approval.stage }}</span>
                 }
               </div>
-              @if (showReviewContext()) {
+              @if (approval.intent || (showReviewContext() && timestamp(approval))) {
                 <div class="mt-1 text-xs text-dim">
                   @if (approval.intent) {
-                    <p class="m-0 truncate" [title]="approval.intent">{{ approval.intent }}</p>
+                    <p data-testid="approvals-panel-intent" class="m-0 truncate" [title]="approval.intent">
+                      Intent: {{ approval.intent }}
+                    </p>
                   }
-                  @if (timestamp(approval)) {
+                  @if (showReviewContext() && timestamp(approval)) {
                     <time [attr.datetime]="approval.createdAt">{{
                       approval.createdAt | date: 'dd/MM/yyyy, HH:mm'
                     }}</time>

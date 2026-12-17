@@ -61,7 +61,7 @@ class DataStub {
 function detail(
   stages: Array<Partial<StageView> & { name: string; phase: string }>,
   timingEvents: Array<{ time: string; event: string; fields: Record<string, string> }> = [],
-  workflowOpen = false,
+  workflowOpen = true,
 ): IntentDetail {
   const rawStages: Record<string, Array<{ name: string; status: string }>> = {};
   for (const item of stages) {

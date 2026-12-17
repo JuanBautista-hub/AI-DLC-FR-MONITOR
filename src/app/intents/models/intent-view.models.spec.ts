@@ -159,6 +159,24 @@ describe('intent-view models', () => {
       expect(active?.live).toBeTrue();
     });
 
+    it('no presenta como activa ni en vivo la última etapa de un workflow cerrado', () => {
+      const detail = adaptIntentDetail({
+        ...raw,
+        workflowOpen: false,
+        stages: { construction: [{ name: 'domain-design', status: 'completed' }] },
+      });
+      expect(detail.activeStage).toBe('');
+      expect(detail.stages[0].active).toBeFalse();
+      expect(detail.stages[0].live).toBeFalse();
+      expect(detail.live.stage).toBe('domain-design');
+    });
+
+    it('mantiene la etapa en vivo cuando el workflow está abierto', () => {
+      const detail = adaptIntentDetail({ ...raw, workflowOpen: true });
+      expect(detail.activeStage).toBe('domain-design');
+      expect(detail.stages.find((stage) => stage.name === 'domain-design')?.live).toBeTrue();
+    });
+
     it('usa la etapa actual cuando el audit no informa etapa', () => {
       const detail = adaptIntentDetail({ ...raw, live: { mismatch: false } });
       expect(detail.activeStage).toBe('code-generation');

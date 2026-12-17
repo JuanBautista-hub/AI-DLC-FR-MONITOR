@@ -3,18 +3,693 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TerminalViewComponent } from './terminal-view.component';
+import { DRAFT_STORAGE_KEY } from './terminal-file.models';
 import { SelectedDocumentService } from '../../document/services/selected-document.service';
+import { ActivityDataService } from '../../activity/services/activity-data.service';
+import { AiActionsService } from '../../ai/ai-actions.service';
+import { NEVER, of } from 'rxjs';
 
 describe('TerminalViewComponent', () => {
   let http: HttpTestingController;
   beforeEach(async () => {
+    localStorage.removeItem(DRAFT_STORAGE_KEY);
     await TestBed.configureTestingModule({
       imports: [TerminalViewComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: ActivityDataService,
+          useValue: { getActivity: () => of({ events: [], dropped: 0 }), subscribeEvents: () => NEVER },
+        },
+      ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
   });
-  afterEach(() => http.verify());
+  afterEach(() => {
+    localStorage.removeItem(DRAFT_STORAGE_KEY);
+    http.verify();
+  });
+
+  it('conserva zoom, pantalla completa y acciones de IA sobre el archivo', async () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'local',
+      project: 'p',
+      gitEditedFiles: [{ path: 'a.md', editedAt: 1 }],
+    });
+    http.expectOne('/api/agent/file').flush({ path: 'a.md', content: '# Prueba', version: '1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const ai = spyOn(TestBed.inject(AiActionsService), 'request');
+    page.querySelector<HTMLButtonElement>('[aria-label="Acercar"]')!.click();
+    fixture.detectChanges();
+    expect(page.querySelector('[aria-label="Restablecer zoom (actual: 110%)"]')).not.toBeNull();
+    page.querySelector<HTMLButtonElement>('[data-testid="file-analyze"]')!.click();
+    expect(ai).toHaveBeenCalledWith({ kind: 'summarize', path: 'a.md', blockText: '# Prueba' });
+    const viewer = page.querySelector<HTMLElement>('.file-viewer')!;
+    spyOn(viewer, 'requestFullscreen').and.returnValue(Promise.reject(new Error('no disponible')));
+    spyOnProperty(document, 'fullscreenEnabled', 'get').and.returnValue(true);
+    page.querySelector<HTMLButtonElement>('[data-testid="viewer-fullscreen"]')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(viewer.classList.contains('is-expanded')).toBeTrue();
+    page.querySelector<HTMLButtonElement>('[data-testid="viewer-fullscreen"]')!.click();
+    fixture.detectChanges();
+    expect(viewer.classList.contains('is-expanded')).toBeFalse();
+    fixture.destroy();
+  });
+
+  it('copia la ruta completa de trabajo y conserva los controles del archivo', async () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    const project = 'C:\\proyectos\\ruta extensa\\proyecto';
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'local',
+      project,
+      gitEditedFiles: [{ path: 'a.md', editedAt: 1 }],
+    });
+    http.expectOne('/api/agent/file').flush({ path: 'a.md', content: '# Prueba', version: '1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const write = spyOn(navigator.clipboard, 'writeText').and.returnValue(Promise.resolve());
+    page.querySelector<HTMLButtonElement>('[aria-label="Copiar ruta"]')!.click();
+    await fixture.whenStable();
+    expect(write).toHaveBeenCalledWith(project);
+    for (const id of ['file-edit', 'file-reload', 'file-copy', 'file-analyze', 'file-ask', 'viewer-fullscreen']) {
+      expect(page.querySelector(`[data-testid="${id}"]`))
+        .withContext(id)
+        .not.toBeNull();
+    }
+    expect(page.querySelector('[aria-label="Zoom del visor"]')).not.toBeNull();
+    fixture.destroy();
+  });
+
+  it('presenta una franja compacta de una fila con controles de icono accesibles', () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http
+      .expectOne('/api/overview?edited=1')
+      .flush({ token: 'local', project: 'C:\\proyectos\\ejemplo', editedFiles: [] });
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const row = page.querySelector<HTMLElement>('[data-testid="terminal-toolbar"]')!;
+    expect(row).not.toBeNull();
+    expect(row.querySelector('app-terminal-agents')).not.toBeNull();
+    expect(row.querySelector('[data-testid="terminal-divider"]')).not.toBeNull();
+    expect(row.querySelector('[data-testid="terminal-path"]')).toBeNull();
+    const pathRow = page.querySelector<HTMLElement>('[data-testid="terminal-path-row"]')!;
+    expect(pathRow.querySelector('[data-testid="terminal-path"]')?.getAttribute('title')).toBe(
+      'C:\\proyectos\\ejemplo',
+    );
+    expect(pathRow.querySelector('[aria-label="Copiar ruta"]')?.textContent?.trim()).toBe('');
+    expect(row.querySelector('[aria-label="Terminal"]')?.classList.contains('ml-auto')).toBeTrue();
+    expect(row.querySelector('[data-testid="windows-terminal-toggle"]')?.textContent?.trim()).toBe('');
+    expect(row.textContent).not.toContain('Sesión externa');
+    expect(row.textContent).not.toContain('Windows Terminal');
+    fixture.destroy();
+  });
+
+  it('alinea espacio de trabajo y controles en la fila superior con nombre accesible', () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({ token: 'local', project: 'p', editedFiles: [] });
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const row = page.querySelector('[data-testid="terminal-top-row"]')!;
+    expect(row).not.toBeNull();
+    expect(row.querySelector('[aria-label="Cambiar espacio de trabajo"]')).not.toBeNull();
+    expect(row.querySelector('[aria-label="Cambiar espacio de trabajo"]')?.textContent?.trim()).toBe('');
+    expect(row.querySelector('[data-testid="terminal-toolbar"]')).not.toBeNull();
+    expect(page.querySelector('#terminal-heading')?.classList.contains('sr-only')).toBeTrue();
+    expect(page.textContent).not.toContain('Terminal externa y exploración de archivos asistida por IA');
+    fixture.destroy();
+  });
+
+  it('permite desplegar el selector accesible de terminal', () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({ token: 'local', project: 'p', editedFiles: [] });
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const toggle = page.querySelector<HTMLButtonElement>('[data-testid="windows-terminal-toggle"]')!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(getComputedStyle(page.querySelector<HTMLElement>('#windows-terminal-options')!).display).toBe('none');
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(getComputedStyle(page.querySelector<HTMLElement>('#windows-terminal-options')!).display).not.toBe('none');
+    expect(page.querySelector('[data-testid="windows-terminal-window"]')).not.toBeNull();
+    expect(page.querySelector('[data-testid="windows-terminal-tab"]')).not.toBeNull();
+    fixture.destroy();
+  });
+
+  it('pide confirmación antes de salir de la vista con un borrador', () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({ token: 'local', project: 'p', editedFiles: [] });
+    const editor = fixture.componentInstance['editor'];
+    editor.load({ path: 'a.md', content: 'original', version: '1' });
+    const confirm = spyOn(window, 'confirm').and.returnValue(false);
+    expect(fixture.componentInstance.canDeactivate()).toBeTrue();
+    expect(confirm).not.toHaveBeenCalled();
+    editor.text = 'borrador';
+    expect(fixture.componentInstance.canDeactivate()).toBeFalse();
+    expect(editor.text).toBe('borrador');
+    confirm.and.returnValue(true);
+    expect(fixture.componentInstance.canDeactivate()).toBeTrue();
+    editor.busy = true;
+    expect(fixture.componentInstance.canDeactivate()).toBeFalse();
+    fixture.destroy();
+  });
+
+  it('mantiene pestañas únicas al abrir archivos y permite cerrar una sin cerrar las demás', async () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'local',
+      project: 'p',
+      gitEditedFiles: [
+        { path: 'a.md', editedAt: 2 },
+        { path: 'b.md', editedAt: 1 },
+      ],
+    });
+    http.expectOne('/api/agent/file').flush({ path: 'a.md', content: 'a', version: '1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    page.querySelector<HTMLButtonElement>('[data-testid="agent-file"][title="b.md"]')!.click();
+    http.expectOne('/api/agent/file').flush({ path: 'b.md', content: 'b', version: '1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.querySelectorAll('[data-testid="file-tab"]').length).toBe(2);
+    page.querySelector<HTMLButtonElement>('[data-testid="file-tab"][title="a.md"]')!.click();
+    http.expectOne('/api/agent/file').flush({ path: 'a.md', content: 'a', version: '1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.querySelectorAll('[data-testid="file-tab"]').length).toBe(2);
+    page.querySelector<HTMLButtonElement>('[data-testid="file-tab-close"][aria-label="Cerrar b.md"]')!.click();
+    fixture.detectChanges();
+    expect(page.querySelectorAll('[data-testid="file-tab"]').length).toBe(1);
+    expect(page.querySelector('[data-testid="file-tab"]')?.getAttribute('title')).toBe('a.md');
+    fixture.destroy();
+  });
+
+  it('conserva la pestaña y el borrador al cancelar o fallar el guardado antes de cerrar', async () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'local',
+      project: 'p',
+      gitEditedFiles: [{ path: 'a.md', editedAt: 1 }],
+    });
+    http.expectOne('/api/agent/file').flush({ path: 'a.md', content: 'original', version: '1' });
+    await fixture.whenStable();
+    fixture.componentInstance['editor'].text = 'borrador';
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    page.querySelector<HTMLButtonElement>('[data-testid="file-tab-close"]')!.click();
+    http.expectOne('/api/agent/file').flush({ path: 'a.md', content: 'original', version: '1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    page.querySelector<HTMLButtonElement>('[data-testid="file-cancel"]')!.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance['editor'].text).toBe('borrador');
+    page.querySelector<HTMLButtonElement>('[data-testid="file-tab-close"]')!.click();
+    http.expectOne('/api/agent/file').flush({ path: 'a.md', content: 'original', version: '1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    page.querySelector<HTMLButtonElement>('[data-testid="file-save-next"]')!.click();
+    http.expectOne('/api/agent/file').flush({ detail: 'Error de disco' }, { status: 500, statusText: 'Error' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.componentInstance['editor'].text).toBe('borrador');
+    expect(page.querySelector('[data-testid="file-tab"]')).not.toBeNull();
+    expect(page.textContent).toContain('Error de disco');
+    page.querySelector<HTMLButtonElement>('[data-testid="file-save-next"]')!.click();
+    const save = http.expectOne('/api/agent/file');
+    expect(save.request.body.content).toBe('borrador');
+    save.flush({ path: 'a.md', content: 'borrador', version: '2' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.querySelector('[data-testid="file-tab"]')).toBeNull();
+    expect(fixture.componentInstance['editor'].current).toBeNull();
+    fixture.destroy();
+  });
+
+  it('permite descartar al cerrar y protege ante una versión externa distinta', async () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'local',
+      project: 'p',
+      gitEditedFiles: [{ path: 'a.md', editedAt: 1 }],
+    });
+    http.expectOne('/api/agent/file').flush({ path: 'a.md', content: 'original', version: '1' });
+    await fixture.whenStable();
+    fixture.componentInstance['editor'].text = 'borrador';
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const close = () => page.querySelector<HTMLButtonElement>('[data-testid="file-tab-close"]')!.click();
+    close();
+    http.expectOne('/api/agent/file').flush({ path: 'a.md', content: 'externo', version: '2' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.querySelector('[data-testid="file-save-next"]')).toBeNull();
+    expect(page.querySelector('[data-testid="file-reload-conflict"]')).not.toBeNull();
+    page.querySelector<HTMLButtonElement>('[data-testid="file-cancel"]')!.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance['editor'].text).toBe('borrador');
+    close();
+    http.expectOne('/api/agent/file').flush({ path: 'a.md', content: 'externo', version: '2' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    page.querySelector<HTMLButtonElement>('[data-testid="file-reload-conflict"]')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.querySelector('[data-testid="file-tab"]')).toBeNull();
+    expect(fixture.componentInstance['editor'].current).toBeNull();
+    fixture.destroy();
+  });
+
+  it('advierte al recargar cuando existe un borrador y no advierte si está limpio', () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({ token: 'local', project: 'p', editedFiles: [] });
+    const editor = fixture.componentInstance['editor'];
+    editor.load({ path: 'notas.md', content: 'original', version: '1' });
+    const clean = new Event('beforeunload', { cancelable: true });
+    fixture.componentInstance['warnBeforeUnload'](clean);
+    expect(clean.defaultPrevented).toBeFalse();
+    editor.text = 'borrador';
+    const dirty = new Event('beforeunload', { cancelable: true });
+    fixture.componentInstance['warnBeforeUnload'](dirty);
+    expect(dirty.defaultPrevented).toBeTrue();
+    fixture.destroy();
+  });
+
+  it('conserva el proyecto y el borrador si se rechaza el cambio de proyecto', () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({ token: 'local', project: 'anterior', editedFiles: [] });
+    const editor = fixture.componentInstance['editor'];
+    editor.load({ path: 'notas.md', content: 'original', version: '1' });
+    editor.text = 'borrador';
+    spyOn(window, 'confirm').and.returnValue(false);
+    fixture.componentInstance['refreshOverview']();
+    http.expectOne('/api/overview?edited=1').flush({ token: 'nuevo', project: 'nuevo', editedFiles: [] });
+    expect(window.confirm).toHaveBeenCalled();
+    expect(fixture.componentInstance['project']).toBe('anterior');
+    expect(editor.text).toBe('borrador');
+    expect(JSON.parse(localStorage.getItem(DRAFT_STORAGE_KEY)!)).toEqual(
+      jasmine.objectContaining({ project: 'anterior', path: 'notas.md', content: 'borrador', version: '1' }),
+    );
+    fixture.destroy();
+  });
+
+  it('limpia atómicamente el archivo al cambiar de proyecto aunque coincida el contexto de edición', async () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'local',
+      project: 'anterior',
+      editContext: 'mismo',
+      editedFiles: [{ path: 'a.md', editedAt: 2 }],
+    });
+    http.expectOne('/api/agent/file').flush({ path: 'a.md', content: 'contenido anterior', version: '1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    expect(component['editor'].text).toBe('contenido anterior');
+    component['refreshOverview']();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'nuevo',
+      project: 'nuevo',
+      editContext: 'mismo',
+      editedFiles: [],
+    });
+    fixture.detectChanges();
+    expect(component['editor'].current).toBeNull();
+    expect(component['editor'].text).toBe('');
+    expect(component['tabs'].paths).toEqual([]);
+    http.expectNone('/api/agent/file');
+    expect(fixture.nativeElement.textContent).toContain('Selecciona un archivo de la lista');
+    fixture.destroy();
+  });
+
+  it('no conserva contenido del proyecto anterior cuando el nuevo proyecto repite contexto y ruta', async () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'local',
+      project: 'anterior',
+      editContext: 'mismo',
+      editedFiles: [{ path: 'a.md', editedAt: 2 }],
+    });
+    http.expectOne('/api/agent/file').flush({ path: 'a.md', content: 'contenido anterior', version: '1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component['refreshOverview']();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'nuevo',
+      project: 'nuevo',
+      editContext: 'mismo',
+      editedFiles: [{ path: 'a.md', editedAt: 1 }],
+    });
+    fixture.detectChanges();
+    expect(component['editor'].current).toBeNull();
+    expect(component['editor'].text).toBe('');
+    const read = http.expectOne('/api/agent/file');
+    expect(read.request.body).toEqual(jasmine.objectContaining({ project: 'nuevo', path: 'a.md', action: 'read' }));
+    read.flush({ path: 'a.md', content: 'contenido nuevo', version: '5' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(component['editor'].text).toBe('contenido nuevo');
+    expect(component['tabs'].paths).toEqual(['a.md']);
+    expect(fixture.nativeElement.textContent).not.toContain('contenido anterior');
+    fixture.destroy();
+  });
+
+  it('restaura un borrador local al volver al proyecto anterior, lo conserva al recargar y lo limpia al guardar', async () => {
+    localStorage.setItem(
+      DRAFT_STORAGE_KEY,
+      JSON.stringify({
+        project: 'anterior',
+        path: 'notas.md',
+        content: 'borrador durable',
+        baseContent: 'original',
+        version: '1',
+      }),
+    );
+    const first = TestBed.createComponent(TerminalViewComponent);
+    first.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'local',
+      project: 'anterior',
+      editedFiles: [{ path: 'notas.md', editedAt: 2 }],
+    });
+    first.detectChanges();
+    const firstComponent = first.componentInstance;
+    expect(firstComponent['editor'].current?.path).toBe('notas.md');
+    expect(firstComponent['editor'].text).toBe('borrador durable');
+    expect(firstComponent['editor'].dirty).toBeTrue();
+    expect(firstComponent['tabs'].paths).toEqual(['notas.md']);
+    expect(localStorage.getItem(DRAFT_STORAGE_KEY)).not.toBeNull();
+    expect(first.nativeElement.querySelector('[data-testid="draft-recovery"]')).not.toBeNull();
+    http.expectNone('/api/agent/file');
+    first.destroy();
+
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'local',
+      project: 'anterior',
+      editedFiles: [{ path: 'notas.md', editedAt: 2 }],
+    });
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    expect(component['editor'].text).toBe('borrador durable');
+    expect(component['editor'].dirty).toBeTrue();
+    expect(component['tabs'].paths).toEqual(['notas.md']);
+    expect(localStorage.getItem(DRAFT_STORAGE_KEY)).not.toBeNull();
+    http.expectNone('/api/agent/file');
+    component['editor'].editing = true;
+    fixture.detectChanges();
+    component['save']();
+    const write = http.expectOne('/api/agent/file');
+    expect(write.request.body).toEqual(
+      jasmine.objectContaining({
+        action: 'write',
+        project: 'anterior',
+        path: 'notas.md',
+        content: 'borrador durable',
+        version: '1',
+      }),
+    );
+    write.flush({ path: 'notas.md', content: 'borrador durable', version: '2' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(component['editor'].dirty).toBeFalse();
+    expect(localStorage.getItem(DRAFT_STORAGE_KEY)).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="draft-recovery"]')).toBeNull();
+    fixture.destroy();
+  });
+
+  it('limpia la copia local al descartar explícitamente un borrador restaurado', () => {
+    localStorage.setItem(
+      DRAFT_STORAGE_KEY,
+      JSON.stringify({
+        project: 'anterior',
+        path: 'notas.md',
+        content: 'borrador durable',
+        baseContent: 'original',
+        version: '1',
+      }),
+    );
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'local',
+      project: 'anterior',
+      editedFiles: [{ path: 'notas.md', editedAt: 2 }],
+    });
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    expect(component['editor'].text).toBe('borrador durable');
+    expect(localStorage.getItem(DRAFT_STORAGE_KEY)).not.toBeNull();
+    component['editor'].editing = true;
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    page.querySelector<HTMLButtonElement>('[data-testid="file-discard"]')!.click();
+    fixture.detectChanges();
+    expect(component['editor'].dirty).toBeFalse();
+    expect(component['editor'].text).toBe('original');
+    expect(localStorage.getItem(DRAFT_STORAGE_KEY)).toBeNull();
+    expect(page.querySelector('[data-testid="draft-recovery"]')).toBeNull();
+    fixture.destroy();
+  });
+
+  it('permite copiar o descartar una copia local de otro proyecto y avisa si falla el portapapeles', async () => {
+    localStorage.setItem(
+      DRAFT_STORAGE_KEY,
+      JSON.stringify({
+        project: 'anterior',
+        path: 'notas.md',
+        content: 'borrador durable',
+        baseContent: 'original',
+        version: '1',
+      }),
+    );
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({ token: 'nuevo', project: 'nuevo', editedFiles: [] });
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('[data-testid="draft-recovery"]')?.textContent).toContain('notas.md');
+    const write = spyOn(navigator.clipboard, 'writeText').and.returnValue(
+      Promise.reject(new Error('permiso denegado')),
+    );
+    page.querySelector<HTMLButtonElement>('[data-testid="copy-stored-draft"]')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain('permiso denegado');
+    write.and.returnValue(Promise.resolve());
+    page.querySelector<HTMLButtonElement>('[data-testid="copy-stored-draft"]')!.click();
+    await fixture.whenStable();
+    expect(write).toHaveBeenCalledWith('borrador durable');
+    page.querySelector<HTMLButtonElement>('[data-testid="discard-stored-draft"]')!.click();
+    fixture.detectChanges();
+    expect(page.querySelector('[data-testid="draft-recovery"]')).toBeNull();
+    expect(localStorage.getItem(DRAFT_STORAGE_KEY)).toBeNull();
+    fixture.destroy();
+  });
+
+  it('avisa si no puede persistir la copia local al rechazar un cambio de proyecto', () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({ token: 'local', project: 'anterior', editedFiles: [] });
+    const editor = fixture.componentInstance['editor'];
+    editor.load({ path: 'notas.md', content: 'original', version: '1' });
+    editor.text = 'borrador durable';
+    spyOn(window, 'confirm').and.returnValue(false);
+    spyOn(Storage.prototype, 'setItem').and.throwError('sin espacio');
+    fixture.componentInstance['refreshOverview']();
+    http.expectOne('/api/overview?edited=1').flush({ token: 'nuevo', project: 'nuevo', editedFiles: [] });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('No se pudo guardar una copia local');
+    expect(editor.text).toBe('borrador durable');
+    fixture.destroy();
+  });
+
+  it('cierra pestañas y limpia archivo y copia local al confirmar un cambio externo de proyecto', async () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'local',
+      project: 'anterior',
+      editContext: 'mismo',
+      editedFiles: [{ path: 'a.md', editedAt: 1 }],
+    });
+    http.expectOne('/api/agent/file').flush({ path: 'a.md', content: 'original', version: '1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component['editor'].text = 'borrador';
+    localStorage.setItem(
+      DRAFT_STORAGE_KEY,
+      JSON.stringify({
+        project: 'anterior',
+        path: 'a.md',
+        content: 'borrador',
+        baseContent: 'original',
+        version: '1',
+      }),
+    );
+    spyOn(window, 'confirm').and.returnValue(true);
+    component['refreshOverview']();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'nuevo',
+      project: 'nuevo',
+      editContext: 'mismo',
+      editedFiles: [],
+    });
+    fixture.detectChanges();
+    expect(component['project']).toBe('nuevo');
+    expect(component['editor'].current).toBeNull();
+    expect(component['editor'].text).toBe('');
+    expect(component['tabs'].paths).toEqual([]);
+    expect(localStorage.getItem(DRAFT_STORAGE_KEY)).toBeNull();
+    http.expectNone('/api/agent/file');
+    fixture.destroy();
+  });
+
+  it('descarta una lectura iniciada antes de un cambio de proyecto y no repuebla el archivo bajo el proyecto nuevo', async () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'local',
+      project: 'anterior',
+      editContext: 'anterior',
+      editedFiles: [{ path: 'a.md', editedAt: 2 }],
+    });
+    const staleRead = http.expectOne('/api/agent/file');
+    expect(staleRead.request.body).toEqual(jasmine.objectContaining({ project: 'anterior', path: 'a.md' }));
+    fixture.componentInstance['refreshOverview']();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'nuevo',
+      project: 'nuevo',
+      editContext: 'nuevo',
+      editedFiles: [],
+    });
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    expect(component['project']).toBe('nuevo');
+    expect(component['editor'].current).toBeNull();
+    expect(component['tabs'].paths).toEqual([]);
+    staleRead.flush({ path: 'a.md', content: 'contenido del proyecto anterior', version: '1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(component['project']).toBe('nuevo');
+    expect(component['editor'].current).toBeNull();
+    expect(component['editor'].text).toBe('');
+    expect(component['tabs'].paths).toEqual([]);
+    expect(fixture.nativeElement.textContent).not.toContain('contenido del proyecto anterior');
+    fixture.destroy();
+  });
+
+  it('descarta una respuesta de guardado iniciada antes de un cambio de proyecto', async () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'local',
+      project: 'anterior',
+      editContext: 'anterior',
+      editedFiles: [{ path: 'a.md', editedAt: 2 }],
+    });
+    http.expectOne('/api/agent/file').flush({ path: 'a.md', content: 'original', version: '1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component['editor'].text = 'borrador local';
+    component['save']();
+    const staleWrite = http.expectOne('/api/agent/file');
+    expect(staleWrite.request.body).toEqual(
+      jasmine.objectContaining({ action: 'write', project: 'anterior', path: 'a.md', content: 'borrador local' }),
+    );
+    spyOn(window, 'confirm').and.returnValue(true);
+    component['refreshOverview']();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'nuevo',
+      project: 'nuevo',
+      editContext: 'anterior',
+      editedFiles: [],
+    });
+    fixture.detectChanges();
+    expect(component['project']).toBe('nuevo');
+    expect(component['editor'].current).toBeNull();
+    expect(component['tabs'].paths).toEqual([]);
+    staleWrite.flush({ path: 'a.md', content: 'borrador local', version: '2' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(component['project']).toBe('nuevo');
+    expect(component['editor'].current).toBeNull();
+    expect(component['editor'].text).toBe('');
+    expect(component['tabs'].paths).toEqual([]);
+    expect(localStorage.getItem(DRAFT_STORAGE_KEY)).toBeNull();
+    fixture.destroy();
+  });
+
+  it('permite copiar el borrador después de un cambio externo de proyecto', async () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({ token: 'local', project: 'anterior', editedFiles: [] });
+    const editor = fixture.componentInstance['editor'];
+    editor.load({ path: 'notas.md', content: 'original', version: '1' });
+    editor.text = 'borrador recuperable';
+    spyOn(window, 'confirm').and.returnValue(false);
+    const copy = spyOn(navigator.clipboard, 'writeText').and.returnValue(Promise.resolve());
+    fixture.componentInstance['refreshOverview']();
+    http.expectOne('/api/overview?edited=1').flush({ token: 'nuevo', project: 'nuevo', editedFiles: [] });
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('[data-testid="copy-draft"]').click();
+    await fixture.whenStable();
+    expect(copy).toHaveBeenCalledWith('borrador recuperable');
+    expect(editor.text).toBe('borrador recuperable');
+    fixture.destroy();
+  });
+
+  it('mantiene desplazable el visor de un documento largo junto a la actividad de agentes', async () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    const path = 'documento.md';
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'local',
+      project: 'p',
+      gitEditedFiles: [{ path, editedAt: 1 }],
+    });
+    http
+      .expectOne('/api/agent/file')
+      .flush({ path, content: Array(200).fill('Una línea de texto.').join('\n\n'), version: '1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const scroll = page.querySelector<HTMLElement>('[aria-label="Lectura Markdown"]')!;
+    expect(getComputedStyle(scroll).overflowY).toBe('auto');
+    expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight);
+    if (matchMedia('(min-width: 64rem) and (min-height: 35rem)').matches) {
+      const workspace = page.querySelector<HTMLElement>('.terminal-file-workspace')!;
+      expect(workspace.clientHeight).toBeGreaterThanOrEqual(384);
+      const before = workspace.getBoundingClientRect().top;
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      expect(workspace.getBoundingClientRect().top).toBeLessThan(before);
+      window.scrollTo(0, 0);
+    }
+  });
 
   it('navega a una referencia relativa, permite volver y mantiene el documento si falla un enlace', async () => {
     const fixture = TestBed.createComponent(TerminalViewComponent);

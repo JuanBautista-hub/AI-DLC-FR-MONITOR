@@ -5,6 +5,10 @@
   "instructions": [".aidlc/onboarding.md", "aidlc/.aidlc-engine/active-memory/**/*.md"],
   "mcp": {
     "servers": {
+      "penpot": {
+        "type": "remote",
+        "url": "https://design.penpot.app/mcp/stream"
+      },
       "playwright": {
         "type": "local",
         "command": ["npx", "-y", "@playwright/mcp@latest", "--headless", "--isolated"]

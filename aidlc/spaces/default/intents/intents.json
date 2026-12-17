@@ -84,7 +84,23 @@
     "slug": "contexto-asistente",
     "dirName": "261216-contexto-asistente",
     "scope": "express",
-    "status": "in-flight",
+    "status": "complete",
     "request": "e2d1fff2"
+  },
+  {
+    "uuid": "01a28075-8fc1-7030-96f7-0a50810a42de",
+    "slug": "rediseno-vista-terminal",
+    "dirName": "261216-rediseno-vista-terminal",
+    "scope": "poc",
+    "status": "complete",
+    "request": "19fe9e05"
+  },
+  {
+    "uuid": "01a28581-e32c-7143-a28a-ed81c548f1c1",
+    "slug": "recordatorios-pre-constr",
+    "dirName": "261217-recordatorios-pre-constr",
+    "scope": "refactor",
+    "status": "in-flight",
+    "request": "4036a047"
   }
 ]

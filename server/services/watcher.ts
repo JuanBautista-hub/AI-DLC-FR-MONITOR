@@ -110,6 +110,7 @@ function watchSpace() {
       if (ignored(filename)) return;
       schedule();
       scheduleActivity();
+      scheduleApprovals();
     });
     spaceWatcher.on('error', () => {
       spaceWatcher = closeWatcher(spaceWatcher);

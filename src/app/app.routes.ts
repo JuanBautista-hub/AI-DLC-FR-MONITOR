@@ -40,6 +40,7 @@ export const routes: Routes = [
   },
   {
     path: 'terminal',
+    canDeactivate: [(component: { canDeactivate(): boolean }) => component.canDeactivate()],
     loadComponent: () =>
       import('./terminal/terminal-view/terminal-view.component').then((m) => m.TerminalViewComponent),
   },

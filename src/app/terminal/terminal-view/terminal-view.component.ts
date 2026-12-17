@@ -13,7 +13,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { finalize, firstValueFrom } from 'rxjs';
 import { AiActionsService } from '../../ai/ai-actions.service';
 import { ApprovalsPanelComponent } from '../../approvals/approvals-panel/approvals-panel.component';
@@ -21,160 +21,156 @@ import { ApprovalsStateService } from '../../approvals/services/approvals-state.
 import { renderMarkdown, slugifyHeading } from '../../document/models/document-view.models';
 import { markdownReferenceFromClick, resolveMarkdownReference } from '../../document/models/markdown-file-reference';
 import { SelectedDocumentService } from '../../document/services/selected-document.service';
-import { FileEditor, type AgentFile, type FileSnapshot } from './terminal-file.models';
+import {
+  createStoredDraft,
+  DRAFT_STORAGE_KEY,
+  FileEditor,
+  FileTabs,
+  parseStoredDraft,
+  type AgentFile,
+  type FileSnapshot,
+  type StoredDraft,
+} from './terminal-file.models';
 import { fileTypeLabel, mediaKind } from '../../document/models/source-file-type';
 import { SourceViewerComponent } from '../../document/source-viewer/source-viewer.component';
 import { MediaViewerComponent } from '../../document/media-viewer/media-viewer.component';
 import { DocumentContentComponent } from '../../document/document-content/document-content.component';
+import { TerminalAgentsComponent } from './terminal-agents.component';
+import { ConfirmationDialogComponent } from '../../shared/confirmation-dialog/confirmation-dialog.component';
 
 @Component({
   selector: 'app-terminal-view',
   standalone: true,
-  imports: [RouterLink, SourceViewerComponent, MediaViewerComponent, DocumentContentComponent, ApprovalsPanelComponent],
+  imports: [
+    ConfirmationDialogComponent,
+    SourceViewerComponent,
+    MediaViewerComponent,
+    DocumentContentComponent,
+    ApprovalsPanelComponent,
+    TerminalAgentsComponent,
+  ],
   host: { class: 'block' },
-  styles: `
-    .file-viewer:fullscreen,
-    .file-viewer.is-expanded {
-      width: 100%;
-      height: 100%;
-      background: var(--color-panel);
-      color: var(--color-ink);
-    }
-    .file-viewer.is-expanded {
-      position: fixed;
-      inset: 0;
-      z-index: 1000;
-    }
-    .file-viewer:fullscreen .terminal-viewer-scroll,
-    .file-viewer.is-expanded .terminal-viewer-scroll {
-      max-height: none;
-    }
-    .viewer-tools {
-      gap: 0.5rem;
-    }
-    .viewer-tools .btn {
-      min-height: 2rem;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      white-space: nowrap;
-    }
-    .viewer-tools .btn:focus-visible {
-      outline: 2px solid var(--color-brand);
-      outline-offset: 2px;
-    }
-    .viewer-tools .btn[aria-pressed='true'] {
-      color: var(--color-brand);
-      background: var(--color-brand-soft);
-    }
-    .viewer-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.25rem;
-    }
-    .viewer-tools .zoom-icon {
-      width: 2rem;
-      justify-content: center;
-    }
-    .viewer-zoom {
-      margin-inline-start: auto;
-    }
-    @media (max-width: 40rem) {
-      .viewer-zoom {
-        margin-inline-start: 0;
-      }
-    }
-    .terminal-page .btn {
-      min-height: 1.75rem;
-      padding: 0.25rem 0.5rem;
-      font-size: 0.75rem;
-    }
-    .file-row {
-      border-inline-start: 2px solid transparent;
-    }
-    .file-row[aria-current='true'] {
-      border-inline-start-color: var(--color-brand);
-    }
-    @media (min-width: 64rem) and (min-height: 35rem) {
-      .terminal-page {
-        height: calc(100dvh - 3.75rem);
-      }
-      .terminal-file-list,
-      .terminal-viewer-scroll {
-        max-height: none;
-      }
-    }
-  `,
   template: `
-    <section class="terminal-page flex w-full min-w-0 flex-col px-3 py-4 sm:px-6" aria-labelledby="terminal-heading">
-      <a
-        routerLink="/project"
-        class="inline-flex self-start items-center gap-2 text-sm font-semibold text-brand hover:underline"
-      >
-        <i class="fa-regular fa-folder" aria-hidden="true"></i> Espacio de trabajo
-      </a>
-      <h1 id="terminal-heading" class="mt-1 text-xl font-bold">Terminal y archivos</h1>
-      <p class="mt-0.5 mb-4 text-xs text-dim">Terminal externa y exploración de archivos asistida por IA</p>
-
-      <div
-        class="grid min-w-0 gap-3 rounded-lg border border-border bg-panel p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
-        role="group"
-        aria-label="Windows Terminal"
-        [attr.aria-busy]="externalPending()"
-      >
-        <div class="min-w-0">
-          <div class="flex flex-wrap items-center gap-2">
-            <h2 class="text-sm font-semibold">
-              <i class="fa-solid fa-terminal" aria-hidden="true"></i> Windows Terminal
-            </h2>
-            <span class="rounded-full bg-panel-2 px-2 py-0.5 text-[0.6875rem] font-semibold text-dim"
-              >Sesión externa</span
+    <section class="terminal-page flex w-full min-w-0 flex-col px-3 pt-1.5 pb-4" aria-labelledby="terminal-heading">
+      <h1 id="terminal-heading" class="sr-only">Terminal y archivos</h1>
+      <div class="min-w-0" data-testid="terminal-top-row">
+        <div class="min-w-0 rounded-lg border border-border bg-panel">
+          <div class="flex min-h-[38px] min-w-0 flex-wrap items-center gap-2 px-2" data-testid="terminal-toolbar">
+            <button
+              type="button"
+              class="btn"
+              aria-label="Cambiar espacio de trabajo"
+              title="Cambiar espacio de trabajo"
+              [disabled]="editor.busy"
+              (click)="showWorkspaceConfirmation.set(true)"
             >
-          </div>
-          <p class="mt-1 text-xs text-dim">Abre el perfil predeterminado para usar el agente que prefieras.</p>
-          @if (project) {
-            <p class="mt-2 mb-1 text-xs font-semibold">Ruta de trabajo</p>
+              <i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i>
+            </button>
+            <app-terminal-agents />
+            <span class="h-6 w-px shrink-0 bg-border" data-testid="terminal-divider" aria-hidden="true"></span>
             <div
-              class="inline-flex max-w-full min-w-0 items-center gap-2 rounded-md border border-border bg-panel-2 pl-2"
+              class="ml-auto flex min-w-0 items-center gap-2"
+              role="group"
+              aria-label="Terminal"
+              [attr.aria-busy]="externalPending()"
             >
-              <code class="min-w-0 truncate text-xs" [title]="project">{{ project }}</code>
-              <button type="button" class="btn shrink-0" (click)="copyProjectPath()">
-                <i class="fa-regular fa-copy" aria-hidden="true"></i> Copiar ruta
+              <h2 class="shrink-0 text-sm font-semibold">
+                <i class="fa-solid fa-terminal" aria-hidden="true"></i> Terminal
+              </h2>
+              <div class="relative shrink-0">
+                <button
+                  type="button"
+                  class="btn"
+                  data-testid="windows-terminal-toggle"
+                  aria-label="Abrir terminal"
+                  title="Abrir terminal"
+                  aria-controls="windows-terminal-options"
+                  [attr.aria-expanded]="showTerminalOptions()"
+                  (click)="showTerminalOptions.set(!showTerminalOptions())"
+                >
+                  <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
+                </button>
+                <div
+                  id="windows-terminal-options"
+                  class="absolute right-0 z-20 mt-2 flex w-max flex-col gap-2 rounded-lg border border-border bg-panel p-2 shadow-lg"
+                  [hidden]="!showTerminalOptions()"
+                >
+                  <button
+                    type="button"
+                    class="btn primary"
+                    data-testid="windows-terminal-window"
+                    [disabled]="!token || externalPending()"
+                    (click)="openWindowsTerminal('window')"
+                  >
+                    Nueva ventana
+                  </button>
+                  <button
+                    type="button"
+                    class="btn"
+                    data-testid="windows-terminal-tab"
+                    [disabled]="!token || externalPending()"
+                    (click)="openWindowsTerminal('tab')"
+                  >
+                    Nueva pestaña
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          @if (showWorkspaceConfirmation()) {
+            <app-confirmation-dialog
+              title="Cambiar espacio de trabajo"
+              [message]="
+                editor.dirty
+                  ? 'Hay cambios sin guardar. Si continúas se descartarán.'
+                  : '¿Quieres cambiar de espacio de trabajo?'
+              "
+              confirmLabel="Cambiar"
+              (cancelled)="showWorkspaceConfirmation.set(false)"
+              (confirmed)="changeWorkspace()"
+            />
+          }
+          @if (projectCopyStatus()) {
+            <p class="px-3 pb-2 text-xs text-dim" role="status">{{ projectCopyStatus() }}</p>
+          }
+          @if (storedDraft(); as draft) {
+            <div
+              class="flex flex-wrap items-center gap-2 px-3 pb-2 text-xs text-dim"
+              role="status"
+              data-testid="draft-recovery"
+            >
+              <span>Borrador sin guardar conservado localmente ({{ draft.path }}).</span>
+              <button type="button" class="btn" data-testid="copy-stored-draft" (click)="copyStoredDraft()">
+                Copiar borrador
+              </button>
+              <button type="button" class="btn" data-testid="discard-stored-draft" (click)="discardStoredDraft()">
+                Descartar copia local
               </button>
             </div>
-            <p class="mt-1 text-xs text-dim" role="status">
-              {{ projectCopyStatus() || 'La sesión se abrirá en esta carpeta.' }}
-            </p>
+          }
+          @if (externalError(); as message) {
+            <p role="alert" class="px-3 pb-2 text-sm text-red" data-testid="windows-terminal-error">{{ message }}</p>
           }
         </div>
-        <div class="flex flex-wrap gap-2 sm:flex-col sm:items-stretch">
+      </div>
+      @if (project) {
+        <div class="flex min-w-0 items-center gap-1 px-4 pt-1 text-xs text-dim" data-testid="terminal-path-row">
+          <span class="shrink-0">Ruta de trabajo:</span>
+          <code class="min-w-0 truncate" data-testid="terminal-path" [title]="project">{{ project }}</code>
           <button
             type="button"
-            class="btn primary"
-            data-testid="windows-terminal-window"
-            [disabled]="!token || externalPending()"
-            (click)="openWindowsTerminal('window')"
+            class="btn terminal-path-copy shrink-0"
+            aria-label="Copiar ruta"
+            title="Copiar ruta"
+            (click)="copyProjectPath()"
           >
-            Nueva ventana
-          </button>
-          <button
-            type="button"
-            class="btn"
-            data-testid="windows-terminal-tab"
-            [disabled]="!token || externalPending()"
-            (click)="openWindowsTerminal('tab')"
-          >
-            Nueva pestaña
+            <i class="fa-regular fa-copy" aria-hidden="true"></i>
           </button>
         </div>
-        @if (externalError(); as message) {
-          <p role="alert" class="text-sm text-red sm:col-span-2" data-testid="windows-terminal-error">{{ message }}</p>
-        }
-      </div>
+      }
 
       <div
-        class="mt-4 grid min-h-0 flex-1 items-stretch overflow-hidden rounded-lg border border-border bg-panel md:grid-cols-[clamp(12rem,25%,22rem)_minmax(0,1fr)]"
+        class="terminal-file-workspace mx-3 grid min-h-0 flex-1 items-stretch overflow-hidden rounded-lg border border-border bg-panel md:grid-cols-[clamp(12rem,25%,22rem)_minmax(0,1fr)]"
       >
         <div
           class="flex min-h-0 min-w-0 flex-col border-b border-border md:border-r md:border-b-0"
@@ -265,6 +261,11 @@ import { DocumentContentComponent } from '../../document/document-content/docume
             </div>
             @if (overviewError) {
               <p class="p-3 text-sm text-red" role="alert">{{ overviewError }}</p>
+              @if (editor.dirty) {
+                <button type="button" class="btn m-2" data-testid="copy-draft" (click)="copyDraft()">
+                  Copiar borrador
+                </button>
+              }
             }
             <ul
               class="terminal-file-list m-0 min-h-0 max-h-[50vh] flex-1 list-none overflow-auto p-0"
@@ -368,6 +369,34 @@ import { DocumentContentComponent } from '../../document/document-content/docume
               }}</span>
             </button>
           </header>
+          @if (tabs.paths.length) {
+            <nav class="flex flex-wrap gap-1 border-b border-border p-1" aria-label="Archivos abiertos">
+              @for (path of tabs.paths; track path) {
+                <span class="inline-flex items-center">
+                  <button
+                    type="button"
+                    class="btn"
+                    data-testid="file-tab"
+                    [title]="path"
+                    [attr.aria-current]="editor.current?.path === path ? 'page' : null"
+                    (click)="open(path)"
+                  >
+                    {{ filename(path) }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn"
+                    data-testid="file-tab-close"
+                    [attr.aria-label]="'Cerrar ' + path"
+                    [disabled]="editor.busy || !!editor.choices.length"
+                    (click)="closeTab(path)"
+                  >
+                    ×
+                  </button>
+                </span>
+              }
+            </nav>
+          }
           <fieldset class="m-0 flex min-h-0 min-w-0 flex-1 flex-col border-0 p-0" [disabled]="editor.busy">
             @if (editor.current; as file) {
               <div class="viewer-tools flex min-w-0 flex-wrap items-center border-b border-border p-2">
@@ -438,7 +467,7 @@ import { DocumentContentComponent } from '../../document/document-content/docume
                       >
                         <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Guardar
                       </button>
-                      <button type="button" class="btn" data-testid="file-discard" (click)="editor.load(file)">
+                      <button type="button" class="btn" data-testid="file-discard" (click)="discardFile(file)">
                         <i class="fa-solid fa-xmark" aria-hidden="true"></i> Descartar
                       </button>
                     }
@@ -521,7 +550,7 @@ import { DocumentContentComponent } from '../../document/document-content/docume
                       Descartar
                     </button>
                   }
-                  <button type="button" class="btn" data-testid="file-cancel" (click)="editor.cancel()">
+                  <button type="button" class="btn" data-testid="file-cancel" (click)="cancelTransition()">
                     Cancelar
                   </button>
                 }
@@ -607,6 +636,8 @@ import { DocumentContentComponent } from '../../document/document-content/docume
 })
 export class TerminalViewComponent implements OnInit, OnDestroy {
   private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
+  private workspaceExitConfirmed = false;
   private readonly destroyRef = inject(DestroyRef);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly injector = inject(Injector);
@@ -615,6 +646,7 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
   protected readonly ai = inject(AiActionsService);
   protected readonly approvals = inject(ApprovalsStateService);
   protected readonly showReviewFiles = signal(false);
+  protected readonly showWorkspaceConfirmation = signal(false);
   protected readonly expandedViewer = signal(false);
   protected readonly nativeFullscreen = signal(false);
   protected get reviewDocumentPath(): string {
@@ -651,12 +683,16 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
     if (!this.nativeFullscreen()) this.expandedViewer.set(false);
   }
   protected readonly editor = new FileEditor();
+  protected readonly tabs = new FileTabs();
+  private pendingClose = '';
   protected readonly externalPending = signal(false);
+  protected readonly showTerminalOptions = signal(false);
   protected readonly externalError = signal('');
   protected readonly fileQuery = signal('');
   protected readonly showFileTypes = signal(false);
   protected readonly fileTypeFilter = signal('');
   protected readonly projectCopyStatus = signal('');
+  protected readonly storedDraft = signal<StoredDraft | null>(null);
   protected readonly fileType = fileTypeLabel;
   protected readonly media = mediaKind;
   protected readonly sourcePath = signal('');
@@ -677,6 +713,7 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
   private prefix = '';
   private events?: EventSource;
   private overviewRequest = 0;
+  private contextEpoch = 0;
   private editRevision = 0;
   private latestEdit?: { project: string; context: string; files: AgentFile[] };
   private gitFiles: AgentFile[] = [];
@@ -765,6 +802,34 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
     this.events?.close();
   }
 
+  canDeactivate(): boolean {
+    if (this.editor.busy) return false;
+    if (this.workspaceExitConfirmed) {
+      this.clearStoredDraftForProject(this.project);
+      return true;
+    }
+    if (!this.editor.dirty) return true;
+    if (!window.confirm('Hay cambios sin guardar. ¿Descartarlos y salir?')) return false;
+    this.clearStoredDraftForProject(this.project);
+    return true;
+  }
+
+  protected async changeWorkspace(): Promise<void> {
+    if (this.editor.busy) return;
+    this.workspaceExitConfirmed = true;
+    this.showWorkspaceConfirmation.set(false);
+    try {
+      await this.router.navigateByUrl('/project');
+    } finally {
+      this.workspaceExitConfirmed = false;
+    }
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  protected warnBeforeUnload(event: Event): void {
+    if (this.editor.dirty) event.preventDefault();
+  }
+
   @HostListener('window:focus')
   protected refreshOnFocus() {
     if (!this.overviewLoading) this.refreshOverview();
@@ -789,11 +854,31 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
         next: (r) => {
           if (request !== this.overviewRequest) return;
           this.overviewLoading = false;
+          const firstLoad = !this.project;
+          const projectChanged = !firstLoad && this.project !== r.project;
+          const previousToken = this.token;
+          if (projectChanged && this.editor.dirty) {
+            if (!window.confirm('El proyecto ha cambiado. ¿Descartar los cambios sin guardar?')) {
+              const saved = this.persistDraft();
+              this.overviewError = saved
+                ? 'El proyecto ha cambiado. El borrador se conservó localmente; puedes copiarlo o volver al proyecto anterior para recuperarlo.'
+                : 'El proyecto ha cambiado. No se pudo guardar una copia local; copia el borrador antes de recargar.';
+              this.changeDetector.markForCheck();
+              return;
+            }
+            this.clearStoredDraftForProject(this.project);
+          }
           this.token = r.token || '';
-          if (this.project !== r.project) this.referenceHistory.set([]);
+          if (projectChanged) {
+            this.clearEditorState();
+            this.projectCopyStatus.set('');
+          }
           this.project = r.project;
           this.prefix = r.documentRoot === '.' ? '' : r.documentRoot || '';
           this.gitFiles = r.gitEditedFiles || [];
+          if (firstLoad || projectChanged || this.token !== previousToken) this.contextEpoch++;
+          if (firstLoad || projectChanged) this.restoreStoredDraft(r.project);
+          else this.syncStoredDraft();
           const latest = this.latestEdit;
           if (revision !== this.editRevision && latest?.project === r.project) {
             this.applyEditedFiles(latest.context, latest.files, true);
@@ -806,6 +891,107 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
           this.changeDetector.markForCheck();
         },
       });
+  }
+
+  private clearEditorState(): void {
+    this.editor.current = null;
+    this.editor.text = '';
+    this.editor.editing = false;
+    this.editor.cancel();
+    this.pendingClose = '';
+    this.tabs.paths = [];
+    this.tabs.active = '';
+    this.editContext = '';
+    this.sourcePath.set('');
+    this.referenceHistory.set([]);
+    this.markdownCache = undefined;
+    this.lineCache = undefined;
+  }
+
+  private readStoredDraft(): StoredDraft | null {
+    try {
+      return parseStoredDraft(localStorage.getItem(DRAFT_STORAGE_KEY));
+    } catch {
+      return null;
+    }
+  }
+
+  private syncStoredDraft(): void {
+    this.storedDraft.set(this.readStoredDraft());
+  }
+
+  private persistDraft(): boolean {
+    const file = this.editor.current;
+    const draft = file ? createStoredDraft(this.project, file, this.editor.text) : null;
+    if (!draft) return false;
+    try {
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+      this.storedDraft.set(draft);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private restoreStoredDraft(project: string): void {
+    const draft = this.readStoredDraft();
+    this.storedDraft.set(draft);
+    if (!draft || draft.project !== project || this.editor.current || this.editor.dirty) return;
+    this.editor.load({ path: draft.path, version: draft.version, content: draft.baseContent });
+    this.editor.text = draft.content;
+    this.tabs.open(draft.path);
+    this.projectCopyStatus.set(`Se recuperó el borrador local de ${draft.path}.`);
+  }
+
+  private isCurrentContext(epoch: number): boolean {
+    return epoch === this.contextEpoch;
+  }
+
+  private runEditorInContext(operation: (epoch: number) => Promise<void>): void {
+    const epoch = this.contextEpoch;
+    this.runEditor(async () => {
+      try {
+        await operation(epoch);
+      } catch (error) {
+        if (this.isCurrentContext(epoch)) throw error;
+      }
+    });
+  }
+
+  private clearStoredDraft(): void {
+    try {
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+    } catch {
+      // El almacenamiento local puede estar deshabilitado; el borrador sigue en memoria.
+    }
+    this.storedDraft.set(null);
+  }
+
+  private clearStoredDraftForProject(project: string): void {
+    const stored = this.readStoredDraft();
+    if (stored && stored.project === project) this.clearStoredDraft();
+    else this.storedDraft.set(stored);
+  }
+
+  private clearStoredDraftForCurrent(path?: string): void {
+    const stored = this.storedDraft();
+    if (!stored || stored.project !== this.project || (path && stored.path !== path)) return;
+    this.clearStoredDraft();
+  }
+
+  protected copyStoredDraft(): void {
+    const draft = this.storedDraft();
+    if (!draft) return;
+    this.runEditor(() => navigator.clipboard.writeText(draft.content));
+  }
+
+  protected discardStoredDraft(): void {
+    this.clearStoredDraft();
+  }
+
+  protected discardFile(file: FileSnapshot): void {
+    this.editor.load(file);
+    this.clearStoredDraftForCurrent(file.path);
   }
 
   private applyEditedFiles(context: string, files: AgentFile[], snapshot: boolean): void {
@@ -864,18 +1050,26 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
   protected open(path: string) {
     const e = this.editor;
     if (!this.project || !this.token || e.choices.length) return;
-    this.runEditor(async () => {
+    this.runEditorInContext(async (epoch) => {
       if (e.dirty && e.current) {
         try {
-          e.check(path, (await this.request(e.current.path)).version);
+          const version = (await this.request(e.current.path)).version;
+          if (!this.isCurrentContext(epoch)) return;
+          e.check(path, version);
         } catch (error) {
-          if ((error as { status: number }).status !== 404) throw error;
+          if (!this.isCurrentContext(epoch)) return;
+          if ((error as { status: number }).status !== 404) {
+            this.pendingClose = '';
+            throw error;
+          }
           e.check(path, '');
           e.error = 'El archivo ya no existe. Puedes guardar el borrador como copia.';
         }
       } else {
         const changed = e.current?.path !== path;
-        e.load(await this.loadFile(path));
+        const file = await this.loadFile(path);
+        if (!this.isCurrentContext(epoch)) return;
+        this.loadEditor(file);
         if (changed) this.referenceHistory.set([]);
       }
     });
@@ -890,7 +1084,7 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
   protected followReference(event: MouseEvent, documentPath: string): void {
     const target = markdownReferenceFromClick(event);
     if (!target || this.editor.busy || !this.project || !this.token) return;
-    this.runEditor(async () => {
+    this.runEditorInContext(async (epoch) => {
       const destination = resolveMarkdownReference(documentPath, target, {
         projectRoot: this.project,
         documentRoot: this.prefix,
@@ -901,12 +1095,11 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
         this.scrollAfterRender(destination.anchor);
         return;
       }
-      const project = this.project;
       const file = await this.loadFile(destination.path);
-      if (project !== this.project) return;
+      if (!this.isCurrentContext(epoch)) return;
       this.referenceHistory.update((history) => [...history.slice(-49), origin]);
       this.sourcePath.set('');
-      this.editor.load(file);
+      this.loadEditor(file);
       this.scrollAfterRender(destination.anchor);
     });
   }
@@ -914,13 +1107,12 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
   protected backToReference(): void {
     const origin = this.referenceHistory().at(-1);
     if (!origin || this.editor.editing || this.editor.dirty) return;
-    this.runEditor(async () => {
-      const project = this.project;
+    this.runEditorInContext(async (epoch) => {
       const file = await this.loadFile(origin.path);
-      if (project !== this.project) return;
+      if (!this.isCurrentContext(epoch)) return;
       this.referenceHistory.update((history) => history.slice(0, -1));
       this.sourcePath.set('');
-      this.editor.load(file);
+      this.loadEditor(file);
       this.scrollAfterRender('', origin.scroll);
     });
   }
@@ -955,21 +1147,38 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
 
   protected reload() {
     const e = this.editor;
-    this.runEditor(async () => e.load(await this.loadFile(e.next || e.current!.path)));
+    this.runEditorInContext(async (epoch) => {
+      if (e.current) this.clearStoredDraftForCurrent(e.current.path);
+      if (this.pendingClose) {
+        await this.finishClose(this.pendingClose, epoch);
+      } else {
+        const file = await this.loadFile(e.next || e.current!.path);
+        if (!this.isCurrentContext(epoch)) return;
+        this.loadEditor(file);
+      }
+    });
   }
 
   protected save() {
     const e = this.editor;
-    this.runEditor(async () => {
+    this.runEditorInContext(async (epoch) => {
       const file = e.current!,
         next = e.next;
       try {
-        e.load(await this.request(file.path, { content: e.text, version: file.version }));
+        const saved = await this.request(file.path, { content: e.text, version: file.version });
+        if (!this.isCurrentContext(epoch)) return;
+        this.loadEditor(saved);
       } catch (error) {
+        if (!this.isCurrentContext(epoch)) return;
         if ([404, 409].includes((error as { status: number }).status)) e.check(next, '');
         throw error;
       }
-      if (next && next !== file.path) e.load(await this.loadFile(next));
+      if (this.pendingClose) await this.finishClose(this.pendingClose, epoch);
+      else if (next && next !== file.path) {
+        const nextFile = await this.loadFile(next);
+        if (!this.isCurrentContext(epoch)) return;
+        this.loadEditor(nextFile);
+      }
     });
   }
 
@@ -1003,21 +1212,73 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
     const e = this.editor;
     const copy = window.prompt('Ruta de la copia dentro del proyecto')?.trim();
     if (!copy) return;
-    this.runEditor(async () => {
+    this.runEditorInContext(async (epoch) => {
       const path = e.current!.path;
       let version: string | null = null;
       try {
         version = (await this.request(copy)).version;
+        if (!this.isCurrentContext(epoch)) return;
       } catch (err) {
+        if (!this.isCurrentContext(epoch)) return;
         if ((err as { status: number }).status !== 404) throw err;
       }
       if (version && !window.confirm(`¿Sobrescribir ${copy}?`)) return;
-      e.load(await this.request(path, { content: e.text, version, copy }));
+      if (!this.isCurrentContext(epoch)) return;
+      const saved = await this.request(path, { content: e.text, version, copy });
+      if (!this.isCurrentContext(epoch)) return;
+      this.loadEditor(saved);
+      this.pendingClose = '';
     });
   }
 
   protected copyFilePath(path: string) {
     this.runEditor(() => navigator.clipboard.writeText(path));
+  }
+
+  protected copyDraft(): void {
+    this.runEditor(() => navigator.clipboard.writeText(this.editor.text));
+  }
+
+  private loadEditor(file: FileSnapshot): void {
+    this.editor.load(file);
+    this.tabs.open(file.path);
+    this.clearStoredDraftForCurrent(file.path);
+  }
+
+  protected cancelTransition(): void {
+    this.pendingClose = '';
+    this.editor.cancel();
+  }
+
+  protected closeTab(path: string): void {
+    if (this.editor.busy || this.editor.choices.length) return;
+    if (path !== this.editor.current?.path) {
+      this.tabs.close(path);
+      return;
+    }
+    if (this.editor.dirty) {
+      this.pendingClose = path;
+      this.open(path);
+      return;
+    }
+    this.runEditorInContext((epoch) => this.finishClose(path, epoch));
+  }
+
+  private async finishClose(path: string, epoch = this.contextEpoch): Promise<void> {
+    if (!this.isCurrentContext(epoch)) return;
+    const remaining = this.tabs.paths.filter((item) => item !== path);
+    const next = remaining[Math.min(this.tabs.paths.indexOf(path), remaining.length - 1)];
+    const file = next ? await this.loadFile(next) : null;
+    if (!this.isCurrentContext(epoch)) return;
+    this.tabs.close(path);
+    this.pendingClose = '';
+    if (file) this.loadEditor(file);
+    else {
+      this.editor.current = null;
+      this.editor.text = '';
+      this.editor.editing = false;
+      this.editor.cancel();
+    }
   }
 
   private runEditor(operation: () => Promise<void>) {

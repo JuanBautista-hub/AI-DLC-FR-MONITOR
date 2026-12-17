@@ -347,7 +347,7 @@ export function adaptIntentDetail(raw: RawIntentDetail | null | undefined): Inte
   }
 
   const live = adaptLive(raw.live);
-  const activeStage = live.stage || toStringValue(raw.current);
+  const activeStage = raw.workflowOpen === false ? '' : live.stage || toStringValue(raw.current);
   const rawStages = raw.stages ?? {};
   const phaseNames = Object.keys(rawStages).sort(comparePhases);
   const phases: PhaseView[] = [];
@@ -355,7 +355,9 @@ export function adaptIntentDetail(raw: RawIntentDetail | null | undefined): Inte
 
   for (const phase of phaseNames) {
     const source = rawStages[phase] ?? [];
-    const phaseStages = source.map((stage) => adaptStage(stage, phase, activeStage, live.stage));
+    const phaseStages = source.map((stage) =>
+      adaptStage(stage, phase, activeStage, raw.workflowOpen === false ? '' : live.stage),
+    );
     phases.push({
       phase,
       stages: phaseStages,

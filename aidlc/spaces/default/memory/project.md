@@ -80,3 +80,4 @@
 
 <!-- Project-specific corrections from human feedback. -->
 <!-- Format: NEVER/ALWAYS [behavior] (learned [date]) -->
+- no inventar respuestas ni atribuir etiquetas [Q#] a opciones no seleccionadas en los artefactos (learned 2026-12-17) <!-- cid:261217-recordatorios-pre-constr:intent-capture:ccc1303d9af13565aebc64be3e84dc17a5a993f090d715d64094cedf2604ade1 -->

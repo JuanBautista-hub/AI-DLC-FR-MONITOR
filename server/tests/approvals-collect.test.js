@@ -79,6 +79,40 @@ test('listPending recoge preguntas abiertas del ledger', (t) => {
   assert.ok(items.some((i) => i.id === 'aidlc-q-q1'));
 });
 
+test('descarta una puerta aprobada sin ocultar otra pregunta o una puerta posterior', (t) => {
+  const originalRoot = config.root;
+  const originalProject = config.projectRoot;
+  const root = workspace();
+  config.root = root;
+  config.projectRoot = root;
+  t.after(() => {
+    config.root = originalRoot;
+    config.projectRoot = originalProject;
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  const intent = path.join(root, 'spaces', 'default', 'intents', '261201-demo');
+  const rel = ['spaces', 'default', 'intents', '261201-demo', 'audit'].join('/');
+  const hash = crypto.createHash('sha256').update(rel, 'utf8').digest('hex').slice(0, 16);
+  fs.writeFileSync(
+    path.join(root, '.aidlc-sessions', 'plan-approval', `open-questions-${hash}.json`),
+    JSON.stringify({
+      questions: [
+        { id: 'old', stage: 'intent-capture', type: 'gate', askedAt: '2026-12-01T09:00:00Z' },
+        { id: 'new', stage: 'intent-capture', type: 'gate', askedAt: '2026-12-01T11:00:00Z' },
+        { id: 'question', stage: 'intent-capture', type: 'question', askedAt: '2026-12-01T09:00:00Z' },
+      ],
+    }),
+  );
+  fs.writeFileSync(
+    path.join(intent, 'audit', 'audit.md'),
+    '## Gate Approved\n**Timestamp**: 2026-12-01T10:00:00Z\n**Event**: GATE_APPROVED\n**Stage**: intent-capture\n',
+  );
+  const ids = approvals.listPending().map((item) => item.id);
+  assert.ok(!ids.includes('aidlc-q-old'));
+  assert.ok(ids.includes('aidlc-q-new'));
+  assert.ok(ids.includes('aidlc-q-question'));
+});
+
 test('una aprobación global conserva documentos de diseño de todas sus unidades', (t) => {
   const originalRoot = config.root;
   const originalProject = config.projectRoot;

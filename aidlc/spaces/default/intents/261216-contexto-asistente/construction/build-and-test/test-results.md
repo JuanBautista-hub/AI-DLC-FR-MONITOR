@@ -1,5 +1,14 @@
 # Resultados de compilación y pruebas
 
+## Ejecución del 16 de diciembre de 2026
+
+- `npm run build:server`, `npm run build:app`, `npm run build:css` y `npm run lint`: correctos. Angular informó NG8102 en `document-content.component.ts`.
+- `npm run test:server:coverage`: 114 pruebas aprobadas, cobertura de líneas 89,80 %, salida 0.
+- `npx ng test --watch=false --code-coverage --progress=false`: 482 aprobadas y 2 fallidas de 484; cobertura de líneas 89,14 %, salida 1. Fallan dos pruebas de `pipeline-view.component.spec.ts` relacionadas con la selección de etapas.
+- `npx cucumber-js`: 153 escenarios aprobados y 2 fallidos de 155; 2274 pasos aprobados, 2 fallidos y 1 omitido. Fallan la comprobación de estilos de componentes y el escenario de navegación que ejecuta las mismas pruebas de Pipeline.
+- `npm run format:check:all`: salida 1; Prettier informa problemas de formato en 160 archivos.
+- Las suites Angular y Cucumber se ejecutaron simultáneamente; ambas reprodujeron los fallos de Pipeline. No se han modificado archivos fuente para corregirlos.
+
 | Comprobación | Resultado |
 |---|---|
 | `npm run build:server`, `npm run build:app`, `npm run build:css` | Correctas; Angular emitió NG8102 en `document-content.component.ts`. |

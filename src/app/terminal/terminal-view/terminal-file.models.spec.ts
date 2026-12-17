@@ -1,4 +1,33 @@
-import { allowedTransitionActions, recordAgentEdit, type AgentFile, FileEditor } from './terminal-file.models';
+import {
+  allowedTransitionActions,
+  createStoredDraft,
+  parseStoredDraft,
+  recordAgentEdit,
+  type AgentFile,
+  FileEditor,
+  FileTabs,
+} from './terminal-file.models';
+
+describe('pestañas de archivos', () => {
+  it('abre rutas únicas, selecciona y conserva las demás al cerrar', () => {
+    const tabs = new FileTabs();
+    tabs.open('a.md');
+    tabs.open('b.md');
+    tabs.open('a.md');
+    expect(tabs.paths).toEqual(['a.md', 'b.md']);
+    expect(tabs.active).toBe('a.md');
+    tabs.close('a.md');
+    expect(tabs.paths).toEqual(['b.md']);
+    expect(tabs.active).toBe('b.md');
+  });
+  it('ignora rutas vacías o inexistentes', () => {
+    const tabs = new FileTabs();
+    tabs.open('');
+    tabs.close('ausente');
+    expect(tabs.paths).toEqual([]);
+    expect(tabs.active).toBe('');
+  });
+});
 
 describe('editor de la terminal', () => {
   const original = { path: 'a.md', version: '1', content: 'base' };
@@ -64,5 +93,22 @@ describe('archivo de terminal', () => {
 
   it('ignora rutas vacías', () => {
     expect(recordAgentEdit([], '', 1)).toEqual([]);
+  });
+
+  it('serializa y valida una copia local de borrador', () => {
+    const file = { path: 'notas.md', content: 'original', version: '1' };
+    expect(createStoredDraft('', file, 'cambio')).toBeNull();
+    expect(createStoredDraft('p', file, 'original')).toBeNull();
+    const draft = createStoredDraft('p', file, 'cambio');
+    expect(draft).toEqual({
+      project: 'p',
+      path: 'notas.md',
+      content: 'cambio',
+      baseContent: 'original',
+      version: '1',
+    });
+    expect(parseStoredDraft(JSON.stringify(draft))).toEqual(draft);
+    expect(parseStoredDraft('no-json')).toBeNull();
+    expect(parseStoredDraft('{}')).toBeNull();
   });
 });

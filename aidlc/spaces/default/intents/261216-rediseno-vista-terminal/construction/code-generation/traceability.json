@@ -1,0 +1,73 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": [
+    "FR1",
+    "FR2",
+    "FR3",
+    "FR4",
+    "FR5",
+    "FR6",
+    "FR7",
+    "FR8",
+    "FR9",
+    "NFR1",
+    "NFR2"
+  ],
+  "coverage": [
+    {
+      "id": "FR1",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/acceptance/activity-history.spec.ts"
+    },
+    {
+      "id": "FR2",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-agents.component.spec.ts"
+    },
+    {
+      "id": "FR3",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/acceptance/path-terminal-controls.spec.ts"
+    },
+    {
+      "id": "FR4",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-view.component.spec.ts"
+    },
+    {
+      "id": "FR5",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-view.component.spec.ts"
+    },
+    {
+      "id": "FR6",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/acceptance/draft-reload-project-change.spec.ts"
+    },
+    {
+      "id": "FR7",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-view.component.spec.ts"
+    },
+    {
+      "id": "FR8",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/acceptance/viewer-actions-formats.spec.ts"
+    },
+    {
+      "id": "FR9",
+      "status": "OK",
+      "target": "aidlc/spaces/default/intents/261216-rediseno-vista-terminal/construction/code-generation/referencia-visual.md"
+    },
+    {
+      "id": "NFR1",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/acceptance/workspace-change-dialog.spec.ts"
+    },
+    {
+      "id": "NFR2",
+      "status": "OK",
+      "target": "features/steps/rediseno-terminal.steps.ts"
+    }
+  ]
+}

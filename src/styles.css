@@ -18,6 +18,133 @@ app-root {
   min-height: 100%;
 }
 
+app-approvals-panel {
+  display: block;
+  min-width: 0;
+}
+app-approvals-panel .review-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+app-approvals-panel .review-card.active {
+  border-color: var(--color-brand);
+}
+app-approvals-panel .review-document {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+  text-align: start;
+}
+app-approvals-panel .review-document[aria-current='true'] {
+  color: var(--color-brand);
+  background: var(--color-brand-soft);
+}
+app-approvals-panel .review-document i {
+  flex: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  app-terminal-agents .agent-icon {
+    animation: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  app-terminal-agents .agent-icon {
+    animation: terminal-agent-appear 0.3s ease-out;
+  }
+  @keyframes terminal-agent-appear {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+app-terminal-view .file-viewer:fullscreen,
+app-terminal-view .file-viewer.is-expanded {
+  width: 100%;
+  height: 100%;
+  background: var(--color-panel);
+  color: var(--color-ink);
+}
+app-terminal-view .file-viewer.is-expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+app-terminal-view .file-viewer:fullscreen .terminal-viewer-scroll,
+app-terminal-view .file-viewer.is-expanded .terminal-viewer-scroll {
+  max-height: none;
+}
+app-terminal-view .viewer-tools {
+  gap: 0.5rem;
+}
+app-terminal-view .viewer-tools .btn {
+  min-height: 2rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+app-terminal-view .viewer-tools .btn:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+app-terminal-view .viewer-tools .btn[aria-pressed='true'] {
+  color: var(--color-brand);
+  background: var(--color-brand-soft);
+}
+app-terminal-view .viewer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+app-terminal-view .viewer-tools .zoom-icon {
+  width: 2rem;
+  justify-content: center;
+}
+app-terminal-view .viewer-zoom {
+  margin-inline-start: auto;
+}
+@media (max-width: 40rem) {
+  app-terminal-view .viewer-zoom {
+    margin-inline-start: 0;
+  }
+}
+app-terminal-view .terminal-page .btn {
+  min-height: 1.75rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+}
+app-terminal-view .terminal-page .terminal-path-copy {
+  min-height: 23px;
+  padding-block: 0;
+}
+app-terminal-view .file-row {
+  border-inline-start: 2px solid transparent;
+}
+app-terminal-view .file-row[aria-current='true'] {
+  border-inline-start-color: var(--color-brand);
+}
+@media (min-width: 64rem) and (min-height: 35rem) {
+  app-terminal-view .terminal-page {
+    min-height: calc(100dvh - 3.75rem);
+  }
+  app-terminal-view .terminal-file-workspace {
+    flex: 1 0 65dvh;
+    min-height: 24rem;
+  }
+  app-terminal-view .terminal-file-list,
+  app-terminal-view .terminal-viewer-scroll {
+    max-height: none;
+  }
+}
+
 .workspace-filters {
   display: grid;
   gap: 0.5rem;

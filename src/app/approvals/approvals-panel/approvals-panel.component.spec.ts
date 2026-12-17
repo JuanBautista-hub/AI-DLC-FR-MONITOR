@@ -66,6 +66,7 @@ describe('ApprovalsPanelComponent', () => {
     expect(items.length).toBe(1);
     expect(find('approvals-panel-title')?.textContent).toContain('Aprobación a1');
     expect(find('approvals-panel-stage')?.textContent).toContain('code-generation');
+    expect(find('approvals-panel-intent')?.textContent).toContain('261204-adopcion-aidlc');
     expect(find('approvals-panel-view-document')?.textContent).toContain('plan.md');
   });
 

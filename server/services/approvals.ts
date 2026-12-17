@@ -211,6 +211,7 @@ function collectOpenQuestions(scope) {
     const decisionById = new Map();
     const gateById = new Map();
     const lastAnswerByStage = {};
+    const gateDecisions = [];
     for (const l of logs) {
       const f = l.fields || {};
       const qid = f['Question Id'];
@@ -219,11 +220,23 @@ function collectOpenQuestions(scope) {
         else if (l.event === 'DECISION_RECORDED' || l.event === 'QUESTION_ASKED') decisionById.set(qid, l);
       }
       if (l.event === 'QUESTION_ANSWERED' && f.Stage) lastAnswerByStage[f.Stage] = l.time;
+      if ((l.event === 'GATE_APPROVED' || l.event === 'GATE_REJECTED') && f.Stage) gateDecisions.push(l);
     }
     for (const q of qs) {
       if (!q || !q.id) continue;
       const asked = lastTime(q.shownIn, q.askedAt);
       if (lastAnswerByStage[q.stage] && asked && lastAnswerByStage[q.stage] > asked) continue; // obsoleta
+      if (
+        q.type === 'gate' &&
+        asked &&
+        gateDecisions.some(
+          (decision) =>
+            decision.fields.Stage === q.stage &&
+            (decision.fields.Unit || '') === (q.unit || '') &&
+            decision.time >= asked,
+        )
+      )
+        continue;
       const gate = gateById.get(q.id);
       const dec = decisionById.get(q.id) || {};
       const df = dec.fields || {};
