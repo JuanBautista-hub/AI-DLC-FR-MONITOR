@@ -1,0 +1,14 @@
+{
+  "stage": "code-generation",
+  "unit": "u2-pre-construction-banner",
+  "version": 1,
+  "writes": [
+    { "path": "features/pre-construction.feature" },
+    { "path": "features/steps/pre-construction.steps.ts" },
+    { "path": "src/app/pre-construction/pre-construction-banner/pre-construction-banner.component.ts" },
+    { "path": "src/app/pre-construction/pre-construction-banner/pre-construction-banner.component.spec.ts" },
+    { "path": "src/app/pre-construction/services/pre-construction-reminders.service.ts" },
+    { "path": "src/app/pre-construction/services/pre-construction-reminders.service.spec.ts" },
+    { "path": "src/app/app-shell/app-shell.component.spec.ts" }
+  ]
+}

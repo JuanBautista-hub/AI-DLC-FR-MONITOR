@@ -1,0 +1,92 @@
+{
+  "stage": "code-generation",
+  "unit": "u2-pre-construction-banner",
+  "upstream_ids": [
+    "FR2.1",
+    "FR2.2",
+    "FR2.3",
+    "FR2.4",
+    "FR2.5",
+    "FR3.1",
+    "FR3.2",
+    "FR3.3",
+    "FR4.4",
+    "NFR1",
+    "NFR2",
+    "NFR5",
+    "NFR6",
+    "FR3.4"
+  ],
+  "coverage": [
+    {
+      "id": "FR2.1",
+      "status": "OK",
+      "target": "src/app/pre-construction/services/pre-construction-reminders.service.ts"
+    },
+    {
+      "id": "FR2.2",
+      "status": "OK",
+      "target": "src/app/pre-construction/pre-construction-banner/pre-construction-banner.component.ts"
+    },
+    {
+      "id": "FR2.3",
+      "status": "OK",
+      "target": "src/app/pre-construction/pre-construction-banner/pre-construction-banner.component.ts"
+    },
+    {
+      "id": "FR2.4",
+      "status": "OK",
+      "target": "src/app/pre-construction/pre-construction-banner/pre-construction-banner.component.ts"
+    },
+    {
+      "id": "FR2.5",
+      "status": "OK",
+      "target": "src/app/pre-construction/pre-construction-banner/pre-construction-banner.component.ts"
+    },
+    {
+      "id": "FR3.1",
+      "status": "OK",
+      "target": "src/app/pre-construction/services/pre-construction-reminders.service.ts"
+    },
+    {
+      "id": "FR3.2",
+      "status": "OK",
+      "target": "src/app/pre-construction/services/pre-construction-reminders.service.ts"
+    },
+    {
+      "id": "FR3.3",
+      "status": "OK",
+      "target": "src/app/pre-construction/services/pre-construction-reminders.service.ts"
+    },
+    {
+      "id": "FR4.4",
+      "status": "OK",
+      "target": "src/app/pre-construction/services/pre-construction-reminders.service.ts"
+    },
+    {
+      "id": "NFR1",
+      "status": "OK",
+      "target": "src/app/pre-construction/pre-construction-banner/pre-construction-banner.component.ts"
+    },
+    {
+      "id": "NFR2",
+      "status": "OK",
+      "target": "src/app/pre-construction/pre-construction-banner/pre-construction-banner.component.ts"
+    },
+    {
+      "id": "NFR5",
+      "status": "OK",
+      "target": "src/app/pre-construction/pre-construction-banner/pre-construction-banner.component.ts"
+    },
+    {
+      "id": "NFR6",
+      "status": "OK",
+      "target": "src/app/pre-construction/services/pre-construction-reminders.service.spec.ts"
+    },
+    {
+      "id": "FR3.4",
+      "status": "OK",
+      "target": "src/app/pre-construction/services/pre-construction-reminders.service.ts"
+    }
+  ]
+}

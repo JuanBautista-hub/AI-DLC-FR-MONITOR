@@ -63,6 +63,7 @@ Contexto del visor existente: es una aplicación local Angular 20 + servidor Nod
 - No se generan automáticamente el ERD ni los mockups: solo se copia el prompt para que el usuario lo pida a la IA. [scope-document]
 - Las únicas herramientas de mockups permitidas son `penpot`, `figma`, `html-prototype` y `excalidraw`. [scope-document]
 - El backend es Express/TypeScript compilado a CommonJS y la persistencia local del visor es SQLite (`node:sqlite`) con respaldo JSON en `data/`; el árbol `aidlc/` sigue siendo la fuente de verdad del estado. [architecture] [code-structure]
+- Antes de modificar código, presentar a la persona el plan de componentes y cambios de estado para su validación. [desc]
 
 ## Supuestos
 

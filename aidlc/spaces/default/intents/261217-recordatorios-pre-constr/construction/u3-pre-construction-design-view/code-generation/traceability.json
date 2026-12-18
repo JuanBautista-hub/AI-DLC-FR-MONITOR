@@ -1,0 +1,28 @@
+{
+  "stage": "code-generation",
+  "unit": "u3-pre-construction-design-view",
+  "upstream_ids": [
+    "FR4.1",
+    "FR4.2",
+    "FR4.3",
+    "FR4.4",
+    "FR4.5",
+    "NFR1",
+    "NFR2",
+    "NFR3",
+    "NFR5",
+    "NFR6"
+  ],
+  "coverage": [
+    { "id": "FR4.1", "status": "OK", "target": "src/app/pre-construction/mermaid-renderer/mermaid-renderer.component.ts" },
+    { "id": "FR4.2", "status": "OK", "target": "src/app/pre-construction/design-view/design-view.component.ts" },
+    { "id": "FR4.3", "status": "OK", "target": "src/app/pre-construction/design-view/design-view.component.ts" },
+    { "id": "FR4.4", "status": "OK", "target": "src/app/pre-construction/design-view/design-view.component.ts" },
+    { "id": "FR4.5", "status": "OK", "target": "src/app/pre-construction/design-view/design-view.component.ts" },
+    { "id": "NFR1", "status": "OK", "target": "src/app/pre-construction/design-view/design-view.component.ts" },
+    { "id": "NFR2", "status": "OK", "target": "src/app/pre-construction/mermaid-renderer/mermaid-renderer.component.ts" },
+    { "id": "NFR3", "status": "OK", "target": "src/app/pre-construction/design-view/design-view.component.ts" },
+    { "id": "NFR5", "status": "OK", "target": "src/app/app.routes.ts" },
+    { "id": "NFR6", "status": "OK", "target": "src/app/pre-construction/design-view/design-view.component.spec.ts" }
+  ]
+}

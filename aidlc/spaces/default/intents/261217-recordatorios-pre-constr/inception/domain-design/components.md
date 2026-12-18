@@ -232,3 +232,7 @@ graph TD
 - Repartir la lógica en los módulos existentes de workspace/aidlc sin componentes nuevos: rechazado porque mezcla una responsabilidad nueva con la lectura del estado AI-DLC y el visor de documentos existentes.
 - Un único componente Angular para banner y vista de Diseño: rechazado porque el banner vive en el shell (global) y la vista es una ruta perezosa con su propio ciclo de vida; juntarlos acopla dos superficies con cambios independientes.
 - Reutilizar `DocumentViewerComponent` sin servicio de estado propio: rechazado porque el render de Mermaid como SVG con zoom/pan y los estados vacíos por sección requieren lógica propia.
+
+## Regla de entrega
+
+La instrucción de presentar y validar con la persona el plan de componentes y cambios de estado antes de modificar código es un control de proceso, no un componente de ejecución. Se satisface revisando y aprobando los artefactos de Domain Design y Functional Design antes de iniciar Code Generation; no añade un componente runtime ni modifica los límites funcionales del catálogo.

@@ -4,6 +4,9 @@ import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@ang
 import { AiViewComponent } from '../ai/ai-view/ai-view.component';
 import { ApprovalsStateService } from '../approvals/services/approvals-state.service';
 import { AiActionsService } from '../ai/ai-actions.service';
+import { ViewerStateService } from '../intents/services/viewer-state.service';
+import { PreConstructionBannerComponent } from '../pre-construction/pre-construction-banner/pre-construction-banner.component';
+import { PreConstructionRemindersService } from '../pre-construction/services/pre-construction-reminders.service';
 
 interface ShellTab {
   readonly key: string;
@@ -19,7 +22,7 @@ interface ShellTab {
 @Component({
   selector: 'app-shell',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, AiViewComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, AiViewComponent, PreConstructionBannerComponent],
   template: `
     <header
       class="viewer-header h-auto min-h-[3.75rem] flex-wrap px-3 py-2 bg-[color-mix(in_srgb,var(--color-panel)_96%,transparent)]"
@@ -79,6 +82,8 @@ interface ShellTab {
         </button>
       </nav>
     </header>
+
+    <app-pre-construction-banner />
 
     <main class="flex-1 min-h-0">
       <router-outlet />
@@ -166,6 +171,8 @@ interface ShellTab {
 export class AppShellComponent implements OnInit {
   protected readonly approvals = inject(ApprovalsStateService);
   protected readonly aiActions = inject(AiActionsService);
+  private readonly viewerState = inject(ViewerStateService);
+  private readonly preConstruction = inject(PreConstructionRemindersService);
   private readonly injector = inject(Injector);
   private readonly launcher = viewChild<ElementRef<HTMLButtonElement>>('launcher');
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
@@ -175,6 +182,10 @@ export class AppShellComponent implements OnInit {
   protected assistantExpanded = false;
 
   constructor() {
+    effect(() => {
+      const id = this.viewerState.selectedId();
+      if (id) this.preConstruction.load(id);
+    });
     effect(() => {
       const action = this.aiActions.pendingIntent();
       if (!action || action.id === this.openedActionId) return;
@@ -232,6 +243,7 @@ export class AppShellComponent implements OnInit {
     { key: 'intents', label: 'Intents', icon: 'fa-diagram-project', enabled: true },
     { key: 'workspace', label: 'Workspace', icon: 'fa-book-open', enabled: true },
     { key: 'approvals', label: 'Aprobaciones', icon: 'fa-square-check', enabled: true },
+    { key: 'design', label: 'Diseño', icon: 'fa-database', enabled: true },
     { key: 'activity', label: 'Actividad', icon: 'fa-wave-square', enabled: true },
     { key: 'project', label: 'Proyecto', icon: 'fa-folder-open', enabled: true },
     { key: 'terminal', label: 'Terminal', icon: 'fa-terminal', enabled: true },

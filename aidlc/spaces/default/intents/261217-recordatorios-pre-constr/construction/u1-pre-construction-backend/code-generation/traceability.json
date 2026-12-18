@@ -1,0 +1,134 @@
+{
+  "stage": "code-generation",
+  "unit": "u1-pre-construction-backend",
+  "upstream_ids": [
+    "FR1.1",
+    "FR1.2",
+    "FR1.3",
+    "FR1.4",
+    "FR1.5",
+    "FR4.4",
+    "NFR3",
+    "NFR4",
+    "NFR5",
+    "NFR6",
+    "BR1.1",
+    "BR1.2",
+    "BR1.3",
+    "BR1.4",
+    "BR1.5",
+    "BR1.6",
+    "BR1.7",
+    "BR1.8",
+    "BR1.9",
+    "BR1.10",
+    "BR1.11"
+  ],
+  "coverage": [
+    {
+      "id": "FR1.1",
+      "status": "OK",
+      "target": "server/services/pre-construction-reminders.ts"
+    },
+    {
+      "id": "FR1.2",
+      "status": "OK",
+      "target": "server/services/pre-construction-reminders.ts"
+    },
+    {
+      "id": "FR1.3",
+      "status": "OK",
+      "target": "server/services/pre-construction-reminders.ts"
+    },
+    {
+      "id": "FR1.4",
+      "status": "OK",
+      "target": "server/routes/pre-construction-routes.ts"
+    },
+    {
+      "id": "FR1.5",
+      "status": "OK",
+      "target": "server/services/pre-construction-reminders.ts"
+    },
+    {
+      "id": "FR4.4",
+      "status": "OK",
+      "target": "server/services/pre-construction-reminders.ts"
+    },
+    {
+      "id": "NFR3",
+      "status": "OK",
+      "target": "server/routes/pre-construction-routes.ts"
+    },
+    {
+      "id": "NFR4",
+      "status": "OK",
+      "target": "server/tests/pre-construction-routes.test.js"
+    },
+    {
+      "id": "NFR5",
+      "status": "OK",
+      "target": "server/routes/pre-construction-routes.ts"
+    },
+    {
+      "id": "NFR6",
+      "status": "OK",
+      "target": "server/tests/pre-construction-routes.test.js"
+    },
+    {
+      "id": "BR1.1",
+      "status": "OK",
+      "target": "server/services/pre-construction-reminders.ts"
+    },
+    {
+      "id": "BR1.2",
+      "status": "OK",
+      "target": "server/services/pre-construction-reminders.ts"
+    },
+    {
+      "id": "BR1.3",
+      "status": "OK",
+      "target": "server/services/pre-construction-reminders.ts"
+    },
+    {
+      "id": "BR1.4",
+      "status": "OK",
+      "target": "server/services/pre-construction-reminders.ts"
+    },
+    {
+      "id": "BR1.5",
+      "status": "OK",
+      "target": "server/services/pre-construction-reminders.ts"
+    },
+    {
+      "id": "BR1.6",
+      "status": "OK",
+      "target": "server/services/pre-construction-reminders.ts"
+    },
+    {
+      "id": "BR1.7",
+      "status": "OK",
+      "target": "server/services/pre-construction-reminders.ts"
+    },
+    {
+      "id": "BR1.8",
+      "status": "OK",
+      "target": "server/services/pre-construction-design.ts"
+    },
+    {
+      "id": "BR1.9",
+      "status": "OK",
+      "target": "server/routes/pre-construction-routes.ts"
+    },
+    {
+      "id": "BR1.10",
+      "status": "OK",
+      "target": "server/routes/pre-construction-routes.ts"
+    },
+    {
+      "id": "BR1.11",
+      "status": "OK",
+      "target": "server/services/pre-construction-reminders.ts"
+    }
+  ]
+}

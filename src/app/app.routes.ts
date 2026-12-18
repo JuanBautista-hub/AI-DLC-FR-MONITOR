@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 
-/** Rutas de la aplicación Angular: Intents (walking skeleton), Pipeline, Documento, Actividad y Aprobaciones. */
+/** Rutas de la aplicación Angular: Intents (walking skeleton), Pipeline, Documento, Actividad, Aprobaciones y Diseño. */
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'intents' },
   {
@@ -32,6 +32,11 @@ export const routes: Routes = [
     path: 'approvals',
     loadComponent: () =>
       import('./approvals/approvals-view/approvals-view.component').then((module) => module.ApprovalsViewComponent),
+  },
+  {
+    path: 'design',
+    loadComponent: () =>
+      import('./pre-construction/design-view/design-view.component').then((module) => module.DesignViewComponent),
   },
   {
     path: 'project',

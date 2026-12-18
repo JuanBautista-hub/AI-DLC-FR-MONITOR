@@ -4,7 +4,14 @@ export {};
 const { config } = require('../infra/config');
 const { fs, path, statSafe, readBuffer } = require('../lib/fs-utils');
 const { send, sendFailure, sameOrigin } = require('../lib/http');
-import { handleAi, handleTerminal, handleApprovals, handleWorkspace, mcp } from './route-adapters';
+import {
+  handleAi,
+  handleTerminal,
+  handleApprovals,
+  handleWorkspace,
+  handlePreConstruction,
+  mcp,
+} from './route-adapters';
 import { handleArtifactHistory } from './artifact-history-routes';
 import { handleTerminalFile } from './terminal-file-routes';
 import { handleWindowsTerminal } from './windows-terminal-routes';
@@ -127,6 +134,7 @@ async function handle(req, res) {
       return servePublic(res, p.slice(1));
     }
 
+    if (await handlePreConstruction(req, res, url)) return;
     if (await handleTerminalFile(req, res, p)) return;
     if (await handleArtifactHistory(req, res, url)) return;
     if (await handleWorkspace(req, res, url)) return;

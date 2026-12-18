@@ -1,0 +1,25 @@
+{
+  "stage": "code-generation",
+  "unit": "u1-pre-construction-skeleton",
+  "version": 1,
+  "writes": [
+    { "path": "server/infra/config.ts" },
+    { "path": "server/routes/route-adapters.ts" },
+    { "path": "server/routes/routes.ts" },
+    { "path": "server/routes/pre-construction-routes.ts" },
+    { "path": "server/services/pre-construction-reminders.ts" },
+    { "path": "server/services/pre-construction-design.ts" },
+    { "path": "server/tests/pre-construction-reminders.test.js" },
+    { "path": "server/tests/pre-construction-design.test.js" },
+    { "path": "server/tests/pre-construction-routes.test.js" },
+    { "path": "src/app/app-shell/app-shell.component.ts" },
+    { "path": "src/app/pre-construction/models/pre-construction.models.ts" },
+    { "path": "src/app/pre-construction/models/pre-construction.models.spec.ts" },
+    { "path": "src/app/pre-construction/services/pre-construction-reminders.service.ts" },
+    { "path": "src/app/pre-construction/services/pre-construction-reminders.service.spec.ts" },
+    { "path": "src/app/pre-construction/pre-construction-banner/pre-construction-banner.component.ts" },
+    { "path": "src/app/pre-construction/pre-construction-banner/pre-construction-banner.component.spec.ts" },
+    { "path": "features/pre-construction.feature" },
+    { "path": "features/steps/pre-construction.steps.ts" }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "stage": "functional-design",
+  "unit": "u3-pre-construction-design-view",
+  "upstream_ids": [
+    "FR4.1",
+    "FR4.2",
+    "FR4.3",
+    "FR4.4",
+    "FR4.5"
+  ],
+  "coverage": [
+    { "id": "FR4.1", "status": "OK", "target": "functional-spec.md" },
+    { "id": "FR4.2", "status": "OK", "target": "functional-spec.md" },
+    { "id": "FR4.3", "status": "OK", "target": "functional-spec.md" },
+    { "id": "FR4.4", "status": "OK", "target": "functional-spec.md" },
+    { "id": "FR4.5", "status": "OK", "target": "functional-spec.md" }
+  ]
+}

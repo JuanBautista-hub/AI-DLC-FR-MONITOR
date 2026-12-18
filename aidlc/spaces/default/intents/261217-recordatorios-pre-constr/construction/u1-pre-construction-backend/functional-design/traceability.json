@@ -1,0 +1,56 @@
+{
+  "stage": "functional-design",
+  "unit": "u1-pre-construction-backend",
+  "upstream_ids": [
+    "FR1.1",
+    "FR1.2",
+    "FR1.3",
+    "FR1.4",
+    "FR1.5",
+    "FR4.4"
+  ],
+  "coverage": [
+    {
+      "id": "FR1.1",
+      "status": "OK",
+      "target": "BR1.1"
+    },
+    {
+      "id": "FR1.2",
+      "status": "OK",
+      "target": "BR1.1; BR1.2"
+    },
+    {
+      "id": "FR1.3",
+      "status": "OK",
+      "target": "BR1.1"
+    },
+    {
+      "id": "FR1.4",
+      "status": "OK",
+      "target": "BR1.2; BR1.10"
+    },
+    {
+      "id": "FR1.5",
+      "status": "OK",
+      "target": "BR1.3; BR1.8"
+    },
+    {
+      "id": "FR4.4",
+      "status": "OK",
+      "target": "BR1.4; BR1.5; BR1.6; BR1.7"
+    }
+  ],
+  "reverse": [
+    {
+      "id": "BR1.9",
+      "status": "N/A",
+      "target": "Security constraint from NFR3 and contracts C1/C2; this traceability set enumerates functional FR IDs."
+    },
+    {
+      "id": "BR1.11",
+      "status": "N/A",
+      "target": "Supporting prompt detail for C1 Prompts; FR3.4 is assigned to U2 in the approved story map and is not a separate U1 acceptance criterion."
+    }
+  ]
+}

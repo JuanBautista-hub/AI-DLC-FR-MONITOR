@@ -71,3 +71,15 @@
 - X. Other (please specify)
 
 [Answer]: A
+
+## Q7. [Arquitecto] ¿Cómo protegemos el SSE nuevo con el token del visor?
+
+En Q6 elegiste que el stream use la misma comprobación de mismo origen y token que la API. El `EventSource` nativo del navegador no permite enviar la cabecera `x-viewer-token`, así que hay que elegir cómo conservar esa protección sin dejar el contrato indefinido.
+
+- A. Cambiar el cliente a streaming con `fetch`, enviar `x-viewer-token` y mismo origen, y gestionar reconexión y `Last-Event-ID` en el cliente.
+- B. Mantener `EventSource` y pasar el token como parámetro de URL junto con `intent`, validando ambos en el servidor.
+- C. Mantener `EventSource` y proteger el stream solo con la comprobación de mismo origen, como el SSE existente del visor.
+- D. Todavía no está definido.
+- X. Other (please specify)
+
+[Answer]: A. Streaming fetch (Recommended)

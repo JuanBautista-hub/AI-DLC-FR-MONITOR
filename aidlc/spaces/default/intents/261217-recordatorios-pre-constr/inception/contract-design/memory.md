@@ -13,3 +13,5 @@
 
 ## Open questions
 <!-- example: 2026-05-29T10:14:32Z — confirm the retention window with compliance before the next stage hardens the schema -->
+- 2026-12-18T04:23:10Z — Q6 solicita token de sesión en SSE, pero `EventSource` nativo no admite cabeceras personalizadas. Se añadió Q7 para decidir entre streaming `fetch` con cabecera, token en URL o mismo origen solamente antes de fijar el contrato.
+- 2026-12-18T04:23:10Z — La respuesta a Q7 elige streaming `fetch` con `x-viewer-token` y comprobación de mismo origen; el cliente será responsable de reconectar y enviar `Last-Event-ID`.

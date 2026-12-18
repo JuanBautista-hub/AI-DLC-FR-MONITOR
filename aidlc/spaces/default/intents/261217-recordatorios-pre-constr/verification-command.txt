@@ -1,0 +1,1 @@
+npm run lint && npx cucumber-js && npx ng test --watch=false --code-coverage && npm run verify:coverage && npm run test:server:coverage && npm run build:app

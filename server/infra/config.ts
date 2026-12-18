@@ -94,6 +94,9 @@ const config = {
   // Historial de aprobaciones: tramo por defecto y tope por petición (NFR4.2).
   approvalHistoryLimit: 100,
   approvalHistoryMaxLimit: 200,
+  // Recordatorios opcionales de Pre-Construction (U1).
+  preConstructionRemindersKey: 'preconstruction.reminders',
+  preConstructionArtifactsDir: 'inception/pre-construction',
   rawTypes: {
     '.png': 'image/png',
     '.jpg': 'image/jpeg',

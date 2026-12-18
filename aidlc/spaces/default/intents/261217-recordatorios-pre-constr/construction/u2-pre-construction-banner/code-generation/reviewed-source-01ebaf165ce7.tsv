@@ -1,0 +1,8 @@
+manifest	4330df6808589c38a75a3dde48b05641ba226c02a01a9a9d56efb3f0c80c7fba	-
+	features/pre-construction.feature	100644	28ff6725826440ea64305203b9ee1d9d942237391ad57bec6ccafd778c25ab83
+	features/steps/pre-construction.steps.ts	100644	2b706146d8f41b5143751463e5907f826590cf375f37b03a4ac55cce183441c1
+	src/app/app-shell/app-shell.component.spec.ts	100644	407a29beeac4f6af2481c9b3fb4118c57e8a7162e265aa9b37d70f906ae1a405
+	src/app/pre-construction/pre-construction-banner/pre-construction-banner.component.spec.ts	100644	766875745a0befa92cacd46d6bf3b1fac8196b2990ab040dc0294f0d15ef9711
+	src/app/pre-construction/pre-construction-banner/pre-construction-banner.component.ts	100644	277d490d817c2f56131be3b3a4728dda7404e405a2d34b3fbd457a17d75e1549
+	src/app/pre-construction/services/pre-construction-reminders.service.spec.ts	100644	8444f8e0e8f4df4e01cbdf8a4675b74d828dfd1c6f194ebaf3948daff8eabe4a
+	src/app/pre-construction/services/pre-construction-reminders.service.ts	100644	79cf546e5e0082302e927f7ed01dd9df85b766c94634c0b94569cd19ce84f3ab

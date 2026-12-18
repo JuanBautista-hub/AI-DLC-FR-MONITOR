@@ -1,0 +1,17 @@
+{
+  "stage": "code-generation",
+  "unit": "u3-pre-construction-design-view",
+  "version": 1,
+  "writes": [
+    { "path": "features/design-view.feature" },
+    { "path": "features/steps/design-view.steps.ts" },
+    { "path": "src/app/pre-construction/models/pre-construction.models.ts" },
+    { "path": "src/app/pre-construction/mermaid-renderer/mermaid-renderer.component.ts" },
+    { "path": "src/app/pre-construction/mermaid-renderer/mermaid-renderer.component.spec.ts" },
+    { "path": "src/app/pre-construction/design-view/design-view.component.ts" },
+    { "path": "src/app/pre-construction/design-view/design-view.component.spec.ts" },
+    { "path": "src/app/app.routes.ts" },
+    { "path": "src/app/app-shell/app-shell.component.ts" },
+    { "path": "src/app/app-shell/app-shell.component.spec.ts" }
+  ]
+}

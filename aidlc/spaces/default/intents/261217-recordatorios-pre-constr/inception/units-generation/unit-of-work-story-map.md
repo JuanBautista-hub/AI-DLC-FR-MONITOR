@@ -1,30 +1,30 @@
-# Unit of Work Story Map — Recordatorios opcionales de Pre-Construction
+# Mapa de unidades — Recordatorios opcionales de Pre-Construction
 
-> Fuentes: `requirements.md` (FR1.1–FR4.5), `unit-of-work.md` y `units-generation-questions.md`.
+> Fuentes: `requirements.md`, `unit-of-work.md` y `units-generation-questions.md`. No se produjo `stories.md`; el mapa usa los requisitos funcionales y no funcionales.
 
 ## Mapa requisito → unidad
 
 | ID | Unit ID | Directory |
 |---|---|---|
-| FR1.1 | U1 | u1-pre-construction-skeleton |
-| FR1.2 | U1 | u1-pre-construction-skeleton |
-| FR1.3 | U1 | u1-pre-construction-skeleton |
-| FR1.4 | U1 | u1-pre-construction-skeleton |
-| FR1.5 | U1 | u1-pre-construction-skeleton |
-| FR2.1 | U1; U2 | u1-pre-construction-skeleton; u2-pre-construction-banner |
-| FR2.2 | U1; U2 | u1-pre-construction-skeleton; u2-pre-construction-banner |
-| FR2.3 | U1; U2 | u1-pre-construction-skeleton; u2-pre-construction-banner |
-| FR2.4 | U1; U2 | u1-pre-construction-skeleton; u2-pre-construction-banner |
-| FR2.5 | U1; U2 | u1-pre-construction-skeleton; u2-pre-construction-banner |
-| FR3.1 | U1; U2 | u1-pre-construction-skeleton; u2-pre-construction-banner |
-| FR3.2 | U1; U2 | u1-pre-construction-skeleton; u2-pre-construction-banner |
-| FR3.3 | U1; U2 | u1-pre-construction-skeleton; u2-pre-construction-banner |
-| FR3.4 | U1 | u1-pre-construction-skeleton |
+| FR1.1 | U1 | u1-pre-construction-backend |
+| FR1.2 | U1 | u1-pre-construction-backend |
+| FR1.3 | U1 | u1-pre-construction-backend |
+| FR1.4 | U1 | u1-pre-construction-backend |
+| FR1.5 | U1 | u1-pre-construction-backend |
+| FR2.1 | U2 | u2-pre-construction-banner |
+| FR2.2 | U2 | u2-pre-construction-banner |
+| FR2.3 | U2 | u2-pre-construction-banner |
+| FR2.4 | U2 | u2-pre-construction-banner |
+| FR2.5 | U2 | u2-pre-construction-banner |
+| FR3.1 | U2 | u2-pre-construction-banner |
+| FR3.2 | U2 | u2-pre-construction-banner |
+| FR3.3 | U2 | u2-pre-construction-banner |
+| FR3.4 | U2 | u2-pre-construction-banner |
 | FR4.1 | U3 | u3-pre-construction-design-view |
 | FR4.2 | U3 | u3-pre-construction-design-view |
 | FR4.3 | U3 | u3-pre-construction-design-view |
-| FR4.4 | U1; U2; U3 | u1-pre-construction-skeleton; u2-pre-construction-banner; u3-pre-construction-design-view |
-| FR4.5 | U1; U2; U3 | u1-pre-construction-skeleton; u2-pre-construction-banner; u3-pre-construction-design-view |
+| FR4.4 | U1; U2; U3 | u1-pre-construction-backend; u2-pre-construction-banner; u3-pre-construction-design-view |
+| FR4.5 | U3 | u3-pre-construction-design-view |
 
 ## Preocupaciones transversales (NFR)
 
@@ -32,18 +32,19 @@
 |---|---|---|
 | NFR1 | U2; U3 | u2-pre-construction-banner; u3-pre-construction-design-view |
 | NFR2 | U2; U3 | u2-pre-construction-banner; u3-pre-construction-design-view |
-| NFR3 | U1; U3 | u1-pre-construction-skeleton; u3-pre-construction-design-view |
-| NFR4 | U1 | u1-pre-construction-skeleton |
-| NFR5 | U1; U2; U3 | u1-pre-construction-skeleton; u2-pre-construction-banner; u3-pre-construction-design-view |
-| NFR6 | U1; U2; U3 | u1-pre-construction-skeleton; u2-pre-construction-banner; u3-pre-construction-design-view |
+| NFR3 | U1; U3 | u1-pre-construction-backend; u3-pre-construction-design-view |
+| NFR4 | U1 | u1-pre-construction-backend |
+| NFR5 | U1; U2; U3 | u1-pre-construction-backend; u2-pre-construction-banner; u3-pre-construction-design-view |
+| NFR6 | U1; U2; U3 | u1-pre-construction-backend; u2-pre-construction-banner; u3-pre-construction-design-view |
 
-## Orden de implementación dentro de cada unidad
+## Implementación dentro de cada unidad
 
-- **U1 (`u1-pre-construction-skeleton`):** configuración con defaults y validación → persistencia local en disco → máquina de estados y aplicabilidad mínima por intent → ruta HTTP mínima y stream SSE nuevo básico → servicio Angular mínimo y banner mínimo que lo consume (slice demostrable de punta a punta).
-- **U2 (`u2-pre-construction-banner`):** servicio ACL completo con consumo HTTP + SSE nuevo → prompts por herramienta y acciones completas → agrupación de ambos recordatorios y confirmaciones → registro en el shell y accesibilidad.
-- **U3 (`u3-pre-construction-design-view`):** renderer Mermaid con zoom/pan y fallback → vista de Diseño con estados vacíos/«No aplica» y enlace externo → acción de aprobar → ruta perezosa `/design` y pestaña en el shell.
+- **U1 (`u1-pre-construction-backend`):** defaults y validación → persistencia local → máquina de estados/aplicabilidad → lectura segura de artefactos → API HTTP y SSE dedicado.
+- **U2 (`u2-pre-construction-banner`):** servicio ACL con HTTP/SSE → prompts y acciones → banner agrupado → integración en el shell y accesibilidad.
+- **U3 (`u3-pre-construction-design-view`):** renderer Mermaid y fallback → vista de Diseño con estados vacíos/errores/«No aplica» → enlace externo seguro y acción de aprobar → ruta perezosa y pestaña.
 
 ## Verificación de cobertura
 
-- Los 19 IDs enumerados (FR1.1–FR4.5) están asignados a una o más unidades.
-- Cada una de las 3 unidades (U1, U2, U3) tiene al menos una fila asignada.
+- Los 19 identificadores funcionales FR1.1–FR4.5 están asignados a una o más unidades.
+- Las seis preocupaciones NFR están asignadas.
+- Cada unidad tiene al menos una fila asignada; FR4.4 atraviesa estado del dominio, presentación y aplicación por intent.
