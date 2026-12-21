@@ -80,7 +80,7 @@ function inline(text: string, localLinks = false): string {
     .replace(/\u0001(\d+)\u0001/g, (match, index: string) => links[Number(index)] ?? match);
 }
 
-const RE_FENCE = /^\s*```(\S*)/;
+const RE_FENCE = /^\s*```\s*([^\s`]*)/;
 const RE_HEAD = /^(#{1,6})\s+(.*)$/;
 const RE_LIST = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
 const RE_HR = /^\s*([-*_])\1\1+\s*$/;
@@ -107,7 +107,7 @@ function startsBlock(line: string, next?: string): boolean {
 }
 
 export type RenderedMarkdownBlockKind =
-  'code' | 'heading' | 'thematic-break' | 'blockquote' | 'table' | 'list' | 'paragraph';
+  'code' | 'mermaid' | 'heading' | 'thematic-break' | 'blockquote' | 'table' | 'list' | 'paragraph';
 
 /** Fragmento de HTML generado por el renderer y su rango de líneas de origen. */
 export interface RenderedMarkdownBlock {
@@ -115,6 +115,8 @@ export interface RenderedMarkdownBlock {
   startLine: number;
   endLine: number;
   kind: RenderedMarkdownBlockKind;
+  /** Código fuente del bloque cuando `kind` es `mermaid`. */
+  source?: string;
 }
 
 /**
@@ -122,7 +124,7 @@ export interface RenderedMarkdownBlock {
  * durante el mismo recorrido que genera el HTML. El contenido del documento
  * nunca aporta los wrappers ni su metadata.
  */
-export function renderMarkdownBlocks(text: string, localLinks = false): RenderedMarkdownBlock[] {
+export function renderMarkdownBlocks(text: string, localLinks = false, mermaid = false): RenderedMarkdownBlock[] {
   const lines = String(text || '')
     .replace(/\r\n/g, '\n')
     .split('\n');
@@ -130,9 +132,16 @@ export function renderMarkdownBlocks(text: string, localLinks = false): Rendered
   const headingIds = new Map<string, number>();
   let index = 0;
   const format = (value: string) => inline(value, localLinks);
-  const emit = (html: string, kind: RenderedMarkdownBlockKind, startIndex: number): void => {
+  const emit = (html: string, kind: RenderedMarkdownBlockKind, startIndex: number, source?: string): void => {
     const endExclusive = Math.min(lines.length, index);
-    out.push({ html, kind, startLine: startIndex + 1, endLine: Math.max(startIndex + 1, endExclusive) });
+    const block: RenderedMarkdownBlock = {
+      html,
+      kind,
+      startLine: startIndex + 1,
+      endLine: Math.max(startIndex + 1, endExclusive),
+    };
+    if (source !== undefined) block.source = source;
+    out.push(block);
   };
 
   while (index < lines.length) {
@@ -145,6 +154,7 @@ export function renderMarkdownBlocks(text: string, localLinks = false): Rendered
 
     const fence = line.match(RE_FENCE);
     if (fence) {
+      const language = (fence[1] || '').toLowerCase();
       const buffer: string[] = [];
       index += 1;
       while (index < lines.length && !/^\s*```/.test(lines[index])) {
@@ -152,7 +162,12 @@ export function renderMarkdownBlocks(text: string, localLinks = false): Rendered
         index += 1;
       }
       index += 1;
-      emit(`<pre class="code"><code>${escapeHtml(buffer.join('\n'))}</code></pre>`, 'code', blockStart);
+      const source = buffer.join('\n');
+      if (mermaid && language === 'mermaid' && source.trim()) {
+        emit('', 'mermaid', blockStart, source.trim());
+      } else {
+        emit(`<pre class="code"><code>${escapeHtml(source)}</code></pre>`, 'code', blockStart);
+      }
       continue;
     }
 

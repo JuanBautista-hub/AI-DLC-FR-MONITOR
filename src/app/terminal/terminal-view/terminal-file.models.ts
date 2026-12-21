@@ -11,11 +11,20 @@ export interface AgentFile {
   readonly editedAt: number;
 }
 
+export interface IntentFileLocation {
+  readonly intent: string;
+  readonly phase: string;
+  readonly stage: string;
+  readonly unit: string;
+  readonly bolt: string;
+}
+
 export interface FileSnapshot {
   path: string;
   version: string;
   content: string;
   blob?: Blob;
+  location?: IntentFileLocation | null;
 }
 
 export function fileList(selected: string, files: readonly AgentFile[]) {

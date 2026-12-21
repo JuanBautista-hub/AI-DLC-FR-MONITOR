@@ -18,7 +18,11 @@ import { finalize, firstValueFrom } from 'rxjs';
 import { AiActionsService } from '../../ai/ai-actions.service';
 import { ApprovalsPanelComponent } from '../../approvals/approvals-panel/approvals-panel.component';
 import { ApprovalsStateService } from '../../approvals/services/approvals-state.service';
-import { renderMarkdown, slugifyHeading } from '../../document/models/document-view.models';
+import {
+  renderMarkdownBlocks,
+  slugifyHeading,
+  type RenderedMarkdownBlock,
+} from '../../document/models/document-view.models';
 import { markdownReferenceFromClick, resolveMarkdownReference } from '../../document/models/markdown-file-reference';
 import { SelectedDocumentService } from '../../document/services/selected-document.service';
 import {
@@ -29,6 +33,7 @@ import {
   parseStoredDraft,
   type AgentFile,
   type FileSnapshot,
+  type IntentFileLocation,
   type StoredDraft,
 } from './terminal-file.models';
 import { fileTypeLabel, mediaKind } from '../../document/models/source-file-type';
@@ -37,6 +42,7 @@ import { MediaViewerComponent } from '../../document/media-viewer/media-viewer.c
 import { DocumentContentComponent } from '../../document/document-content/document-content.component';
 import { TerminalAgentsComponent } from './terminal-agents.component';
 import { ConfirmationDialogComponent } from '../../shared/confirmation-dialog/confirmation-dialog.component';
+import { MermaidRendererComponent } from '../../pre-construction/mermaid-renderer/mermaid-renderer.component';
 
 @Component({
   selector: 'app-terminal-view',
@@ -48,6 +54,7 @@ import { ConfirmationDialogComponent } from '../../shared/confirmation-dialog/co
     DocumentContentComponent,
     ApprovalsPanelComponent,
     TerminalAgentsComponent,
+    MermaidRendererComponent,
   ],
   host: { class: 'block' },
   template: `
@@ -92,7 +99,7 @@ import { ConfirmationDialogComponent } from '../../shared/confirmation-dialog/co
                 </button>
                 <div
                   id="windows-terminal-options"
-                  class="absolute right-0 z-20 mt-2 flex w-max flex-col gap-2 rounded-lg border border-border bg-panel p-2 shadow-lg"
+                  class="absolute top-full right-0 z-50 mt-2 flex w-max flex-col gap-2 rounded-lg border border-border bg-panel p-2 shadow-lg"
                   [hidden]="!showTerminalOptions()"
                 >
                   <button
@@ -212,122 +219,208 @@ import { ConfirmationDialogComponent } from '../../shared/confirmation-dialog/co
             <h2 id="edited-files-heading" class="border-b border-border px-3 py-2 text-xs font-semibold">
               Archivos editados
             </h2>
-            <div class="flex min-w-0 gap-1 border-b border-border p-2">
-              <label for="edited-file-search" class="sr-only">Buscar archivos por nombre, ruta o tipo</label>
-              <input
-                id="edited-file-search"
-                type="search"
-                class="w-full min-w-0 rounded-md border border-border bg-panel px-2 py-1 text-xs"
-                placeholder="Buscar archivos…"
-                [value]="fileQuery()"
-                (input)="fileQuery.set($any($event.target).value)"
-              />
-              <button
-                type="button"
-                class="btn shrink-0"
-                aria-label="Filtrar por tipo"
-                title="Filtrar por tipo"
-                [attr.aria-controls]="showFileTypes() ? 'edited-file-type' : null"
-                [attr.aria-expanded]="showFileTypes()"
-                (click)="showFileTypes.set(!showFileTypes())"
+            <div class="border-b border-border p-2">
+              <label for="edited-file-intent" class="mb-1 block text-xs font-semibold">Intent</label>
+              <select
+                id="edited-file-intent"
+                class="w-full rounded-md border border-border bg-panel px-2 py-1 text-xs"
+                [value]="intentFilter()"
+                (change)="changeIntent($any($event.target).value)"
               >
-                <i class="fa-solid fa-filter" aria-hidden="true"></i>
-              </button>
+                <option value="" [selected]="!intentFilter()">Todos los archivos</option>
+                @for (intent of availableIntents; track intent.dirName) {
+                  <option [value]="intent.dirName" [selected]="intentFilter() === intent.dirName">
+                    {{ intent.title || intent.dirName }}{{ intent.active ? ' (activo)' : '' }}
+                  </option>
+                }
+              </select>
             </div>
-            @if (showFileTypes()) {
-              <div class="border-b border-border p-2">
-                <label for="edited-file-type" class="sr-only">Tipo de archivo</label>
-                <select
-                  id="edited-file-type"
-                  class="w-full rounded-md border border-border bg-panel px-2 py-1 text-xs"
-                  [value]="fileTypeFilter()"
-                  (change)="fileTypeFilter.set($any($event.target).value)"
+            @if (intentFilter()) {
+              <div role="group" aria-label="Vista de archivos" class="flex flex-wrap gap-1 border-b border-border p-2">
+                <button
+                  type="button"
+                  class="btn"
+                  [attr.aria-pressed]="fileListMode() === 'modified'"
+                  (click)="setFileListMode('modified')"
                 >
-                  <option value="">Todos los tipos</option>
-                  @for (type of availableFileTypes; track type) {
-                    <option [value]="type">{{ type }}</option>
-                  }
-                </select>
+                  Modificados
+                </button>
+                <button
+                  type="button"
+                  class="btn"
+                  [attr.aria-pressed]="fileListMode() === 'tree'"
+                  (click)="setFileListMode('tree')"
+                >
+                  Árbol de archivos
+                </button>
               </div>
             }
-            <div class="flex flex-wrap items-center justify-between gap-1 border-b border-border px-2 py-1.5">
-              <span class="text-xs font-semibold" aria-live="polite"
-                >{{ visibleFiles.length }} {{ visibleFiles.length === 1 ? 'archivo' : 'archivos' }}</span
+            @if (intentFilter() && fileListMode() === 'tree') {
+              <div
+                class="terminal-file-list min-h-0 max-h-[50vh] flex-1 overflow-auto p-2"
+                aria-label="Árbol de archivos del intent"
               >
-              <button type="button" class="btn" [disabled]="overviewLoading || editor.busy" (click)="refreshOverview()">
-                <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-                {{ overviewLoading ? 'Actualizando…' : 'Actualizar' }}
-              </button>
-            </div>
-            @if (overviewError) {
-              <p class="p-3 text-sm text-red" role="alert">{{ overviewError }}</p>
-              @if (editor.dirty) {
-                <button type="button" class="btn m-2" data-testid="copy-draft" (click)="copyDraft()">
-                  Copiar borrador
+                <button type="button" class="btn mb-2" [disabled]="treeLoading()" (click)="refreshOverview()">
+                  Actualizar archivos
                 </button>
-              }
-            }
-            <ul
-              class="terminal-file-list m-0 min-h-0 max-h-[50vh] flex-1 list-none overflow-auto p-0"
-              aria-label="Lista de archivos editados"
-            >
-              @if (selection && !selectionIsEdited && matchesFileQuery(selection)) {
-                <li>
-                  <button
-                    type="button"
-                    class="file-row block w-full px-2 py-1.5 text-left text-xs hover:bg-panel-2 aria-[current=true]:bg-panel-2"
-                    data-testid="terminal-selected-document"
-                    [disabled]="editor.busy"
-                    [title]="selection"
-                    [attr.aria-current]="editor.current?.path === selection ? 'true' : null"
-                    (click)="open(selection)"
+                @if (treeError()) {
+                  <p role="alert">{{ treeError() }}</p>
+                  <button type="button" class="btn" (click)="loadTree()">Reintentar</button>
+                }
+                @if (treeLoading()) {
+                  <p role="status">Cargando archivos…</p>
+                }
+                @for (entry of treeRows; track entry.path) {
+                  <div [style.padding-left.rem]="entry.depth">
+                    <button
+                      type="button"
+                      class="file-row block w-full px-2 py-1.5 text-left text-xs"
+                      [attr.data-testid]="entry.dir ? 'tree-directory' : 'tree-file'"
+                      [attr.aria-expanded]="entry.dir ? expandedDirectories().has(entry.path) : null"
+                      [title]="entry.path"
+                      [disabled]="editor.busy"
+                      (click)="entry.dir ? toggleDirectory(entry.path) : open(entry.projectPath)"
+                    >
+                      <i [class]="entry.dir ? 'fa-solid fa-folder text-brand' : fileIcon(entry.name)" aria-hidden="true"></i>
+                      {{ entry.name }}
+                      @if (!entry.dir) { <span class="text-dim">({{ fileType(entry.name) }})</span> }
+                      @if (!entry.dir && isModified(entry.projectPath)) {
+                        <span class="font-semibold text-orange">· Modificado</span>
+                      }
+                    </button>
+                  </div>
+                }
+                @if (!treeLoading() && !treeError() && treeRows.length === 0) {
+                  <p class="text-xs text-dim">No hay archivos en este intent.</p>
+                }
+              </div>
+            } @else {
+              <div class="flex min-w-0 gap-1 border-b border-border p-2">
+                <label for="edited-file-search" class="sr-only">Buscar archivos por nombre, ruta o tipo</label>
+                <input
+                  id="edited-file-search"
+                  type="search"
+                  class="w-full min-w-0 rounded-md border border-border bg-panel px-2 py-1 text-xs"
+                  placeholder="Buscar archivos…"
+                  [value]="fileQuery()"
+                  (input)="fileQuery.set($any($event.target).value)"
+                />
+                <button
+                  type="button"
+                  class="btn shrink-0"
+                  aria-label="Filtrar por tipo"
+                  title="Filtrar por tipo"
+                  [attr.aria-controls]="showFileTypes() ? 'edited-file-type' : null"
+                  [attr.aria-expanded]="showFileTypes()"
+                  (click)="showFileTypes.set(!showFileTypes())"
+                >
+                  <i class="fa-solid fa-filter" aria-hidden="true"></i>
+                </button>
+              </div>
+              @if (showFileTypes()) {
+                <div class="border-b border-border p-2">
+                  <label for="edited-file-type" class="sr-only">Tipo de archivo</label>
+                  <select
+                    id="edited-file-type"
+                    class="w-full rounded-md border border-border bg-panel px-2 py-1 text-xs"
+                    [value]="fileTypeFilter()"
+                    (change)="fileTypeFilter.set($any($event.target).value)"
                   >
-                    <span class="flex min-w-0 items-baseline justify-between gap-x-1">
-                      <span class="min-w-0 truncate font-semibold">{{ filename(selection) }}</span>
-                      <span class="shrink-0 rounded-full bg-panel-2 px-1.5 text-[0.625rem] font-semibold text-dim">{{
-                        fileType(selection)
-                      }}</span>
-                    </span>
-                    <span class="block truncate text-[0.6875rem] text-dim">Selección del visor · {{ selection }}</span>
-                  </button>
-                </li>
-              }
-              @for (file of visibleFiles; track file.path) {
-                <li>
-                  <button
-                    type="button"
-                    class="file-row block w-full px-2 py-1.5 text-left text-xs hover:bg-panel-2 aria-[current=true]:bg-panel-2"
-                    data-testid="agent-file"
-                    [disabled]="editor.busy"
-                    [title]="file.path"
-                    [attr.aria-current]="editor.current?.path === file.path ? 'true' : null"
-                    (click)="open(file.path)"
-                  >
-                    <span class="flex min-w-0 items-baseline justify-between gap-x-1">
-                      <span class="min-w-0 truncate font-semibold">
-                        <i class="fa-regular fa-file text-brand" aria-hidden="true"></i> {{ filename(file.path) }}
-                      </span>
-                      <span class="shrink-0 rounded-full bg-panel-2 px-1.5 text-[0.625rem] font-semibold text-dim">{{
-                        fileType(file.path)
-                      }}</span>
-                    </span>
-                    @if (file.path !== filename(file.path)) {
-                      <span class="block truncate pl-3 text-[0.6875rem] text-dim">{{ file.path }}</span>
+                    <option value="">Todos los tipos</option>
+                    @for (type of availableFileTypes; track type) {
+                      <option [value]="type">{{ type }}</option>
                     }
+                  </select>
+                </div>
+              }
+              <div class="flex flex-wrap items-center justify-between gap-1 border-b border-border px-2 py-1.5">
+                <span class="text-xs font-semibold" aria-live="polite"
+                  >{{ visibleFiles.length }} {{ visibleFiles.length === 1 ? 'archivo' : 'archivos' }}</span
+                >
+                <button
+                  type="button"
+                  class="btn"
+                  [disabled]="overviewLoading || editor.busy"
+                  (click)="refreshOverview()"
+                >
+                  <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+                  {{ overviewLoading ? 'Actualizando…' : 'Actualizar' }}
+                </button>
+              </div>
+              @if (overviewError) {
+                <p class="p-3 text-sm text-red" role="alert">{{ overviewError }}</p>
+                @if (editor.dirty) {
+                  <button type="button" class="btn m-2" data-testid="copy-draft" (click)="copyDraft()">
+                    Copiar borrador
                   </button>
-                </li>
-              } @empty {
-                @if (!overviewLoading && !(selection && !selectionIsEdited && matchesFileQuery(selection))) {
-                  <li class="p-2 text-sm text-dim">
-                    {{
-                      fileQuery().trim() || fileTypeFilter()
-                        ? 'No hay archivos que coincidan.'
-                        : 'No se detectaron cambios pendientes.'
-                    }}
-                  </li>
                 }
               }
-            </ul>
+              <ul
+                class="terminal-file-list m-0 min-h-0 max-h-[50vh] flex-1 list-none overflow-auto p-0"
+                aria-label="Lista de archivos editados"
+              >
+                @if (selection && !selectionIsEdited && matchesFileQuery(selection)) {
+                  <li>
+                    <button
+                      type="button"
+                      class="file-row block w-full px-2 py-1.5 text-left text-xs hover:bg-panel-2 aria-[current=true]:bg-panel-2"
+                      data-testid="terminal-selected-document"
+                      [disabled]="editor.busy"
+                      [title]="selection"
+                      [attr.aria-current]="editor.current?.path === selection ? 'true' : null"
+                      (click)="open(selection)"
+                    >
+                      <span class="flex min-w-0 items-baseline justify-between gap-x-1">
+                        <span class="min-w-0 truncate font-semibold">{{ filename(selection) }}</span>
+                        <span class="shrink-0 rounded-full bg-panel-2 px-1.5 text-[0.625rem] font-semibold text-dim">{{
+                          fileType(selection)
+                        }}</span>
+                      </span>
+                      <span class="block truncate text-[0.6875rem] text-dim"
+                        >Selección del visor · {{ selection }}</span
+                      >
+                    </button>
+                  </li>
+                }
+                @for (file of visibleFiles; track file.path) {
+                  <li>
+                    <button
+                      type="button"
+                      class="file-row block w-full px-2 py-1.5 text-left text-xs hover:bg-panel-2 aria-[current=true]:bg-panel-2"
+                      data-testid="agent-file"
+                      [disabled]="editor.busy"
+                      [title]="file.path"
+                      [attr.aria-current]="editor.current?.path === file.path ? 'true' : null"
+                      (click)="open(file.path)"
+                    >
+                      <span class="flex min-w-0 items-baseline justify-between gap-x-1">
+                        <span class="min-w-0 truncate font-semibold">
+                          <i [class]="fileIcon(file.path)" aria-hidden="true"></i> {{ filename(file.path) }}
+                        </span>
+                        <span class="shrink-0 rounded-full bg-panel-2 px-1.5 text-[0.625rem] font-semibold text-dim">{{
+                          fileType(file.path)
+                        }}</span>
+                      </span>
+                      @if (file.path !== filename(file.path)) {
+                        <span class="block truncate pl-3 text-[0.6875rem] text-dim">{{ file.path }}</span>
+                      }
+                    </button>
+                  </li>
+                } @empty {
+                  @if (!overviewLoading && !(selection && !selectionIsEdited && matchesFileQuery(selection))) {
+                    <li class="p-2 text-sm text-dim">
+                      {{
+                        fileQuery().trim() || fileTypeFilter()
+                          ? 'No hay archivos que coincidan.'
+                          : intentFilter()
+                            ? 'No hay archivos editados para este intent.'
+                            : 'No se detectaron cambios pendientes.'
+                      }}
+                    </li>
+                  }
+                }
+              </ul>
+            }
           }
         </div>
 
@@ -338,37 +431,87 @@ import { ConfirmationDialogComponent } from '../../shared/confirmation-dialog/co
           [class.is-expanded]="expandedViewer() && !nativeFullscreen()"
           (fullscreenchange)="onViewerFullscreenChange(fileViewer)"
         >
-          <header class="flex min-w-0 items-center justify-between gap-2 border-b border-border px-3 py-2">
-            <h2
-              id="file-viewer-heading"
-              class="min-w-0 truncate text-xs font-semibold"
-              [title]="editor.current?.path || ''"
-            >
-              Visor de archivos
-              @if (editor.current; as file) {
-                <span class="text-dim">· {{ filename(file.path) }}</span>
-              }
-            </h2>
-            <button
-              type="button"
-              class="btn shrink-0"
-              data-testid="viewer-fullscreen"
-              [attr.aria-pressed]="expandedViewer()"
-              [attr.title]="expandedViewer() ? 'Salir de pantalla completa (Esc)' : 'Pantalla completa'"
-              [attr.aria-label]="expandedViewer() ? 'Salir de pantalla completa' : 'Pantalla completa'"
-              (click)="toggleViewerFullscreen(fileViewer)"
-            >
-              <i
-                class="fa-solid"
-                [class.fa-expand]="!expandedViewer()"
-                [class.fa-compress]="expandedViewer()"
-                aria-hidden="true"
-              ></i>
-              <span class="ml-1 hidden sm:inline">{{
-                expandedViewer() ? 'Salir de pantalla completa' : 'Pantalla completa'
-              }}</span>
-            </button>
-          </header>
+          <div class="flex min-w-0 flex-col gap-1 border-b border-border px-3 py-2" data-testid="file-viewer-header">
+            <div class="flex min-w-0 items-center justify-between gap-2">
+              <h2
+                id="file-viewer-heading"
+                class="min-w-0 truncate text-xs font-semibold"
+                [title]="editor.current?.path || ''"
+              >
+                Visor de archivos
+                @if (editor.current; as file) {
+                  <span class="text-dim">· {{ filename(file.path) }}</span>
+                }
+              </h2>
+              <button
+                type="button"
+                class="btn shrink-0 px-2"
+                data-testid="viewer-fullscreen"
+                [attr.aria-pressed]="expandedViewer()"
+                [attr.title]="expandedViewer() ? 'Salir de pantalla completa (Esc)' : 'Pantalla completa'"
+                [attr.aria-label]="expandedViewer() ? 'Salir de pantalla completa' : 'Pantalla completa'"
+                (click)="toggleViewerFullscreen(fileViewer)"
+              >
+                <i
+                  class="fa-solid"
+                  [class.fa-expand]="!expandedViewer()"
+                  [class.fa-compress]="expandedViewer()"
+                  aria-hidden="true"
+                ></i>
+              </button>
+            </div>
+            @if (currentLocation; as location) {
+              <dl
+                class="file-location m-0 flex min-w-0 flex-wrap items-center gap-1 text-[0.6875rem] text-dim"
+                data-testid="file-location"
+                aria-label="Etapa del archivo en AI-DLC"
+              >
+                <div
+                  class="inline-flex min-w-0 max-w-full items-baseline gap-1 rounded-full bg-panel-2 px-2 py-0.5"
+                  data-testid="file-location-intent"
+                >
+                  <dt class="shrink-0 font-semibold">Intent:</dt>
+                  <dd class="m-0 min-w-0 truncate" [title]="location.intent">{{ location.intent }}</dd>
+                </div>
+                <div
+                  class="inline-flex min-w-0 max-w-full items-baseline gap-1 rounded-full bg-panel-2 px-2 py-0.5"
+                  data-testid="file-location-phase"
+                >
+                  <dt class="shrink-0 font-semibold">Fase:</dt>
+                  <dd class="m-0 min-w-0 truncate" [title]="location.phase">
+                    {{ location.phase || 'No identificada' }}
+                  </dd>
+                </div>
+                <div
+                  class="inline-flex min-w-0 max-w-full items-baseline gap-1 rounded-full bg-panel-2 px-2 py-0.5"
+                  data-testid="file-location-stage"
+                >
+                  <dt class="shrink-0 font-semibold">Etapa:</dt>
+                  <dd class="m-0 min-w-0 truncate" [title]="location.stage">
+                    {{ location.stage || 'No identificada' }}
+                  </dd>
+                </div>
+                <div
+                  class="inline-flex min-w-0 max-w-full items-baseline gap-1 rounded-full bg-panel-2 px-2 py-0.5"
+                  data-testid="file-location-unit"
+                >
+                  <dt class="shrink-0 font-semibold">Unidad:</dt>
+                  <dd class="m-0 min-w-0 truncate" [title]="location.unit">
+                    {{ location.unit || 'No aplica' }}
+                  </dd>
+                </div>
+                <div
+                  class="inline-flex min-w-0 max-w-full items-baseline gap-1 rounded-full bg-panel-2 px-2 py-0.5"
+                  data-testid="file-location-bolt"
+                >
+                  <dt class="shrink-0 font-semibold">Bolt:</dt>
+                  <dd class="m-0 min-w-0 truncate" [title]="location.bolt">
+                    {{ location.bolt || 'No identificado' }}
+                  </dd>
+                </div>
+              </dl>
+            }
+          </div>
           @if (tabs.paths.length) {
             <nav class="flex flex-wrap gap-1 border-b border-border p-1" aria-label="Archivos abiertos">
               @for (path of tabs.paths; track path) {
@@ -582,9 +725,20 @@ import { ConfirmationDialogComponent } from '../../shared/confirmation-dialog/co
                       data-testid="file-markdown"
                       class="md p-4 sm:p-6"
                       [style.zoom]="viewerZoom() / 100"
-                      [innerHTML]="markdownHtml"
                       (click)="followReference($event, file.path)"
-                    ></article>
+                    >
+                      @for (block of markdownBlocks; track $index) {
+                        @if (block.kind === 'mermaid') {
+                          <app-mermaid-renderer
+                            class="my-3 block"
+                            [source]="block.source || ''"
+                            [allowAnyDiagram]="true"
+                          />
+                        } @else {
+                          <div class="md-block" [innerHTML]="block.html"></div>
+                        }
+                      }
+                    </article>
                   </div>
                 } @else if (isTable(file.path) && sourcePath() !== file.path) {
                   <div class="terminal-viewer-scroll min-h-0 max-h-[65dvh] flex-1 overflow-auto">
@@ -691,6 +845,17 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
   protected readonly fileQuery = signal('');
   protected readonly showFileTypes = signal(false);
   protected readonly fileTypeFilter = signal('');
+  protected readonly intentFilter = signal('');
+  protected readonly fileListMode = signal<'modified' | 'tree'>('modified');
+  protected readonly expandedDirectories = signal<ReadonlySet<string>>(new Set());
+  protected readonly treeLoading = signal(false);
+  protected readonly treeError = signal('');
+  private readonly treeDirectories = signal<Record<string, readonly { name: string; dir: boolean }[]>>({});
+  private treeEpoch = 0;
+  protected availableIntents: readonly { dirName: string; title?: string; active?: boolean }[] = [];
+  private activeIntent = '';
+  private intentFilterInitialized = false;
+  private space = '';
   protected readonly projectCopyStatus = signal('');
   protected readonly storedDraft = signal<StoredDraft | null>(null);
   protected readonly fileType = fileTypeLabel;
@@ -702,7 +867,7 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
     this.viewerZoom.update((value) => Math.min(200, Math.max(70, value + delta)));
   }
   protected readonly referenceHistory = signal<readonly { path: string; scroll: number }[]>([]);
-  private markdownCache?: { text: string; html: string };
+  private markdownCache?: { text: string; blocks: RenderedMarkdownBlock[] };
   private lineCache?: { source: string; count: number };
   protected agentFiles: readonly AgentFile[] = [];
   protected project = '';
@@ -731,6 +896,23 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
     return path.split(/[\\/]/).at(-1) || path;
   }
 
+  protected fileIcon(path: string): string {
+    const type = this.fileType(path);
+    if (type === 'Markdown' || type === 'MDX') return 'fa-brands fa-markdown text-brand';
+    if (type === 'PDF') return 'fa-solid fa-file-pdf text-red';
+    if (this.media(path) === 'image') return 'fa-regular fa-file-image text-green';
+    if (['JSON', 'JSONC', 'YAML', 'TOML', 'CSV', 'TSV', 'SQL'].includes(type))
+      return 'fa-solid fa-file-lines text-orange';
+    if (['TypeScript', 'TSX', 'JavaScript', 'JSX', 'HTML', 'CSS', 'Python'].includes(type))
+      return 'fa-solid fa-file-code text-brand';
+    return 'fa-regular fa-file-lines text-dim';
+  }
+
+  protected get currentLocation(): IntentFileLocation | null {
+    const location = this.editor.current?.location;
+    return location && location.intent ? location : null;
+  }
+
   protected isMarkdown(path: string): boolean {
     return /\.(?:md|markdown)$/i.test(path);
   }
@@ -739,14 +921,107 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
     return /\.(?:csv|tsv)$/i.test(path);
   }
 
-  protected get markdownHtml(): string {
+  protected get markdownBlocks(): RenderedMarkdownBlock[] {
     const text = this.editor.text;
-    if (this.markdownCache?.text !== text) this.markdownCache = { text, html: renderMarkdown(text, true) };
-    return this.markdownCache.html;
+    if (this.markdownCache?.text !== text) {
+      this.markdownCache = { text, blocks: renderMarkdownBlocks(text, true, true) };
+    }
+    return this.markdownCache.blocks;
   }
 
   protected get visibleFiles() {
     return this.agentFiles.filter((file) => this.matchesFileQuery(file.path));
+  }
+
+  private get intentTreeRoot(): string {
+    return `spaces/${this.space}/intents/${this.intentFilter()}`;
+  }
+
+  protected get treeRows(): { name: string; dir: boolean; path: string; projectPath: string; depth: number }[] {
+    const rows: { name: string; dir: boolean; path: string; projectPath: string; depth: number }[] = [];
+    const directories = this.treeDirectories();
+    const visit = (directory: string, depth: number): void => {
+      for (const item of directories[directory] || []) {
+        const path = `${directory}/${item.name}`;
+        rows.push({ ...item, path, projectPath: this.prefix ? `${this.prefix}/${path}` : path, depth });
+        if (item.dir && this.expandedDirectories().has(path)) visit(path, depth + 1);
+      }
+    };
+    visit(this.intentTreeRoot, 0);
+    return rows;
+  }
+
+  protected isModified(path: string): boolean {
+    return this.agentFiles.some((file) => file.path.replace(/\\/g, '/') === path);
+  }
+
+  protected changeIntent(intent: string): void {
+    if (intent === this.intentFilter()) return;
+    this.intentFilter.set(intent);
+    this.resetTree();
+    this.fileQuery.set('');
+    this.fileTypeFilter.set('');
+    if (!this.editor.dirty && !this.editor.busy) {
+      this.editor.current = null;
+      this.editor.text = '';
+      this.referenceHistory.set([]);
+    }
+    this.fileListMode.set(
+      intent && !this.agentFiles.some((file) => this.matchesIntent(file.path)) ? 'tree' : 'modified',
+    );
+    if (this.fileListMode() === 'tree') this.loadTree();
+  }
+
+  protected setFileListMode(mode: 'modified' | 'tree'): void {
+    this.fileListMode.set(mode);
+    if (mode === 'tree' && !this.treeDirectories()[this.intentTreeRoot]) this.loadTree();
+  }
+
+  private resetTree(): void {
+    this.treeEpoch++;
+    this.treeDirectories.set({});
+    this.expandedDirectories.set(new Set());
+    this.treeLoading.set(false);
+    this.treeError.set('');
+  }
+
+  protected loadTree(): void {
+    if (!this.intentFilter()) return;
+    this.resetTree();
+    this.loadDirectory(this.intentTreeRoot);
+  }
+
+  protected toggleDirectory(path: string): void {
+    const expanded = new Set(this.expandedDirectories());
+    if (expanded.has(path)) expanded.delete(path);
+    else {
+      expanded.add(path);
+      if (!this.treeDirectories()[path]) this.loadDirectory(path);
+    }
+    this.expandedDirectories.set(expanded);
+  }
+
+  private loadDirectory(path: string): void {
+    const epoch = this.treeEpoch;
+    this.treeLoading.set(true);
+    this.treeError.set('');
+    this.http
+      .get<{ items: { name: string; dir: boolean }[] }>('/api/ls', { params: { path } })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          if (epoch !== this.treeEpoch) return;
+          this.treeDirectories.update((directories) => ({ ...directories, [path]: response.items || [] }));
+          this.treeLoading.set(false);
+          this.changeDetector.markForCheck();
+        },
+        error: () => {
+          if (epoch !== this.treeEpoch) return;
+          this.treeLoading.set(false);
+          this.treeError.set('No se pudieron cargar las carpetas del intent.');
+          this.changeDetector.markForCheck();
+        },
+      });
   }
 
   protected get availableFileTypes() {
@@ -760,9 +1035,18 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
     const type = this.fileType(path);
     const filter = this.fileTypeFilter();
     return (
+      this.matchesIntent(path) &&
       (!filter || filter === type) &&
       (!query || path.toLowerCase().includes(query) || type.toLowerCase().includes(query))
     );
+  }
+
+  private matchesIntent(path: string): boolean {
+    const intent = this.intentFilter();
+    if (!intent) return true;
+    const root = this.prefix ? `${this.prefix.replace(/\\/g, '/').replace(/\/$/, '')}/` : '';
+    const expected = `${root}spaces/${this.space}/intents/${intent}/`;
+    return path.replace(/\\/g, '/').startsWith(expected);
   }
 
   protected get lineCount(): number {
@@ -791,6 +1075,7 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
           this.latestEdit = event;
           this.editRevision++;
           if (this.project) this.applyEditedFiles(event.context, event.files, false);
+          if (this.fileListMode() === 'tree' && this.intentFilter()) this.loadTree();
         }
       } catch {
         // Ignorar mensajes inválidos del flujo.
@@ -848,6 +1133,8 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
         editedFiles: AgentFile[];
         gitEditedFiles?: AgentFile[];
         editContext: string;
+        space?: string;
+        intents?: { dirName: string; title?: string; active?: boolean }[];
       }>('/api/overview', { params: { edited: '1' } })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -875,6 +1162,21 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
           }
           this.project = r.project;
           this.prefix = r.documentRoot === '.' ? '' : r.documentRoot || '';
+          const space = r.space || 'default';
+          this.availableIntents = (r.intents || []).filter((intent) => !!intent.dirName);
+          const activeIntent = this.availableIntents.find((intent) => intent.active)?.dirName || '';
+          const previousFilter = this.intentFilter();
+          if (
+            !this.intentFilterInitialized ||
+            projectChanged ||
+            this.space !== space ||
+            this.activeIntent !== activeIntent
+          ) {
+            this.intentFilter.set(activeIntent);
+            this.intentFilterInitialized = true;
+          }
+          this.activeIntent = activeIntent;
+          this.space = space;
           this.gitFiles = r.gitEditedFiles || [];
           if (firstLoad || projectChanged || this.token !== previousToken) this.contextEpoch++;
           if (firstLoad || projectChanged) this.restoreStoredDraft(r.project);
@@ -883,6 +1185,17 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
           if (revision !== this.editRevision && latest?.project === r.project) {
             this.applyEditedFiles(latest.context, latest.files, true);
           } else this.applyEditedFiles(r.editContext, r.editedFiles || [], true);
+          if (previousFilter !== this.intentFilter()) {
+            this.resetTree();
+            this.fileListMode.set(
+              this.intentFilter() && !this.agentFiles.some((file) => this.matchesIntent(file.path))
+                ? 'tree'
+                : 'modified',
+            );
+            if (this.fileListMode() === 'tree') this.loadTree();
+          } else if (this.fileListMode() === 'tree' && this.intentFilter()) {
+            this.loadTree();
+          }
         },
         error: () => {
           if (request !== this.overviewRequest) return;
@@ -1004,7 +1317,8 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
     this.agentFiles = [...merged.values()].sort((a, b) => b.editedAt - a.editedAt);
     const path = this.editor.current?.path;
     if (!this.editor.editing && !this.editor.dirty) {
-      if (!path && (this.selection || this.agentFiles.length)) this.open(this.selection || this.agentFiles[0].path);
+      const first = this.selection && this.matchesIntent(this.selection) ? this.selection : this.visibleFiles[0]?.path;
+      if (!path && first) this.open(first);
       else if (path && (!snapshot ? files.some((file) => file.path === path) : true)) this.open(path);
     }
     this.changeDetector.markForCheck();

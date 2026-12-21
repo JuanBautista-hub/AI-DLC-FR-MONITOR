@@ -146,6 +146,55 @@ test('no crea copias binarias ni demasiado grandes', (t) => {
   for (const text of ['\0', 'a'.repeat(1025)]) assert.throws(() => files.write('a.ts', text, null, 'b.txt'));
 });
 
+test('identifica intent, fase, etapa, unidad y Bolt del archivo abierto', (t) => {
+  const root = fs.mkdtempSync(path.resolve('terminal-location-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const intentDir = path.join(root, 'aidlc', 'spaces', 'default', 'intents', '261217-demo');
+  const constructionPath =
+    'aidlc/spaces/default/intents/261217-demo/construction/u2-beta/code-generation/code-summary.md';
+  const inceptionPath = 'aidlc/spaces/default/intents/261217-demo/inception/domain-design/components.md';
+  const buildPath = 'aidlc/spaces/default/intents/261217-demo/construction/build-and-test/build-instructions.md';
+  for (const relative of [constructionPath, inceptionPath, buildPath]) {
+    fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true });
+    fs.writeFileSync(path.join(root, relative), '# Contenido');
+  }
+  const graph = {
+    bolt_dag: {
+      units: [{ name: 'u1-alpha' }, { name: 'u2-beta' }],
+      batches: [['u1-alpha'], ['u2-beta']],
+    },
+  };
+  fs.writeFileSync(path.join(intentDir, 'runtime-graph.json'), JSON.stringify(graph));
+  fs.writeFileSync(path.join(root, 'notas.md'), 'texto');
+  const files = terminalFiles(root, 2048);
+
+  assert.deepEqual(files.read(constructionPath).location, {
+    intent: '261217-demo',
+    phase: 'construction',
+    stage: 'code-generation',
+    unit: 'u2-beta',
+    bolt: 'Bolt 2',
+  });
+  assert.deepEqual(files.read(inceptionPath).location, {
+    intent: '261217-demo',
+    phase: 'inception',
+    stage: 'domain-design',
+    unit: '',
+    bolt: '',
+  });
+  assert.deepEqual(files.read(buildPath).location, {
+    intent: '261217-demo',
+    phase: 'construction',
+    stage: 'build-and-test',
+    unit: '',
+    bolt: '',
+  });
+  assert.equal(files.read('notas.md').location, undefined);
+
+  fs.writeFileSync(path.join(intentDir, 'runtime-graph.json'), '{');
+  assert.equal(files.read(constructionPath).location.bolt, '');
+});
+
 test('entrega PDF e imágenes de la raíz y rechaza rutas protegidas y PDF falsos', (t) => {
   const root = fs.mkdtempSync(path.join(__dirname, '.terminal-media-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

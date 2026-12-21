@@ -2,6 +2,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
+import { intentFileLocation } from './intent-location';
 
 function fail(status: number, message: string): never {
   throw Object.assign(new Error(message), { status });
@@ -67,7 +68,8 @@ export function terminalFiles(project: string, limit: number) {
       const content = bytes.toString('utf8');
       if (bytes.length > limit || bytes.includes(0) || !Buffer.from(content).equals(bytes)) return deny();
       const version = createHash('sha256').update(`${root}:${st.ino}:${st.mtimeMs}:`).update(bytes).digest('hex');
-      return { path: relative, content, version };
+      const location = intentFileLocation(relative, root);
+      return location ? { path: relative, content, version, location } : { path: relative, content, version };
     } finally {
       fs.closeSync(fd);
     }

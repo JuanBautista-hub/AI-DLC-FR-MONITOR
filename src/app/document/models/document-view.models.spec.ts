@@ -4,6 +4,7 @@ import {
   escapeHtml,
   prettyJson,
   renderMarkdown,
+  renderMarkdownBlocks,
   tableRows,
 } from './document-view.models';
 
@@ -104,6 +105,27 @@ describe('document-view.models', () => {
 
     it('devuelve vacío para contenido vacío', () => {
       expect(renderMarkdown('')).toBe('');
+    });
+
+    it('expone bloques mermaid al solicitarlos y conserva el código como fallback por defecto', () => {
+      const text = [
+        '# Guía',
+        '',
+        '```mermaid',
+        'flowchart LR',
+        '  A[Autocobro] -->|Datos| T[TicketVenta]',
+        '```',
+        '',
+        '```ts',
+        'const x = 1;',
+        '```',
+      ].join('\n');
+
+      const blocks = renderMarkdownBlocks(text, false, true);
+      expect(blocks.map((block) => block.kind)).toEqual(['heading', 'mermaid', 'code']);
+      expect(blocks[1].html).toBe('');
+      expect(blocks[1].source).toBe('flowchart LR\n  A[Autocobro] -->|Datos| T[TicketVenta]');
+      expect(renderMarkdown(text)).toContain('<pre class="code"><code>flowchart LR');
     });
   });
 

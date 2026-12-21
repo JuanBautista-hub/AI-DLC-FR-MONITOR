@@ -35,7 +35,7 @@ function getGlobalVendor(): MermaidVendor | null {
 function prepareVendor(vendor: MermaidVendor): void {
   if (initializedVendors.has(vendor)) return;
   try {
-    vendor.initialize?.({ startOnLoad: false, securityLevel: 'strict' });
+    vendor.initialize?.({ startOnLoad: false, securityLevel: 'strict', htmlLabels: false });
   } catch {
     // La inicialización es opcional; `render` sigue disponible.
   }
@@ -70,6 +70,22 @@ function round(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+const UNSAFE_CSS = /@import|expression\s*\(|javascript:|-moz-binding|behavior\s*:/i;
+
+/** Un `url(...)` solo es seguro si apunta a un recurso interno del propio SVG. */
+function isSafeLocalUrl(token: string): boolean {
+  const match = token.match(/^url\s*\(\s*(['"]?)(.*?)\1\s*\)$/i);
+  if (!match) return false;
+  return /^#[A-Za-z0-9_.:-]+$/.test(match[2].trim());
+}
+
+/** Conserva los estilos de Mermaid solo cuando no abren recursos ni vectores activos. */
+function sanitizeCss(css: string): string | null {
+  if (UNSAFE_CSS.test(css)) return null;
+  const urls = css.match(/url\s*\([^)]*\)/gi) ?? [];
+  return urls.every(isSafeLocalUrl) ? css : null;
+}
+
 /** Keep Mermaid output inert before Angular is allowed to bind it as trusted HTML. */
 export function sanitizeMermaidSvg(markup: string): string | null {
   if (typeof DOMParser === 'undefined' || typeof XMLSerializer === 'undefined') return null;
@@ -97,23 +113,27 @@ export function sanitizeMermaidSvg(markup: string): string | null {
         element.remove();
         continue;
       }
+      if (element.localName.toLowerCase() === 'style') {
+        const css = sanitizeCss(element.textContent ?? '');
+        if (css === null || !css.trim()) element.remove();
+        else element.textContent = css;
+      }
       for (const attribute of Array.from(element.attributes)) {
         const name = attribute.name.toLowerCase();
         const value = attribute.value.trim();
+        const urlTokens = value.match(/url\s*\([^)]*\)/gi) ?? [];
         if (
           name.startsWith('on') ||
-          name === 'style' ||
           name === 'src' ||
           name === 'href' ||
           name.endsWith(':href') ||
-          (name === 'filter' && /url\s*\(/i.test(value)) ||
-          ((name === 'fill' || name === 'stroke') && /url\s*\(/i.test(value))
+          (name === 'style' && (UNSAFE_CSS.test(value) || urlTokens.some((token) => !isSafeLocalUrl(token)))) ||
+          (name !== 'style' && urlTokens.some((token) => !isSafeLocalUrl(token)))
         ) {
           element.removeAttribute(attribute.name);
         }
       }
     }
-    for (const element of Array.from(root.querySelectorAll('style'))) element.remove();
     return new XMLSerializer().serializeToString(root);
   } catch {
     return null;
@@ -186,7 +206,7 @@ export function sanitizeMermaidSvg(markup: string): string | null {
           class="mermaid-viewport overflow-auto border border-border rounded-md p-2 focus-visible:outline-2 focus-visible:outline-offset-2"
           data-testid="mermaid-svg"
           role="img"
-          aria-label="Diagrama entidad-relación"
+          [attr.aria-label]="diagramLabel()"
           tabindex="0"
           (keydown)="onKeydown($event)"
           (pointerdown)="onPointerDown($event)"
@@ -218,7 +238,12 @@ export class MermaidRendererComponent implements OnChanges {
   private readonly sanitizer = inject(DomSanitizer);
 
   readonly source = input.required<string>();
+  /** La vista de diseño solo acepta `erDiagram`; la lectura Markdown admite cualquier diagrama Mermaid. */
+  readonly allowAnyDiagram = input(false);
   readonly kind = computed<'erDiagram' | 'other'>(() => (isErDiagramSource(this.source()) ? 'erDiagram' : 'other'));
+  readonly diagramLabel = computed(() =>
+    isErDiagramSource(this.source()) ? 'Diagrama entidad-relación' : 'Diagrama Mermaid',
+  );
   readonly renderState = signal<'loading' | 'svg' | 'fallback'>('loading');
   readonly svg = signal<string | null>(null);
   readonly zoom = signal(1);
@@ -235,7 +260,7 @@ export class MermaidRendererComponent implements OnChanges {
   private drag: { startX: number; startY: number; panX: number; panY: number } | null = null;
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['source']) {
+    if (changes['source'] || changes['allowAnyDiagram']) {
       const source = this.source();
       void this.renderSource(source);
     }
@@ -248,7 +273,7 @@ export class MermaidRendererComponent implements OnChanges {
     this.svg.set(null);
     this.drag = null;
     this.resetView();
-    if (!isErDiagramSource(source)) {
+    if (this.allowAnyDiagram() ? !source.trim() : !isErDiagramSource(source)) {
       if (token === this.renderToken) this.renderState.set('fallback');
       return;
     }

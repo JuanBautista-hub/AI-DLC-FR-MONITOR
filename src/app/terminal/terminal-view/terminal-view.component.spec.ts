@@ -32,6 +32,109 @@ describe('TerminalViewComponent', () => {
     http.verify();
   });
 
+  it('distingue visualmente archivos Markdown, PDF, imágenes y código', () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    const icon = (path: string) => fixture.componentInstance['fileIcon'](path);
+    expect(icon('guia.md')).toContain('fa-markdown');
+    expect(icon('reporte.pdf')).toContain('text-red');
+    expect(icon('foto.png')).toContain('fa-file-image');
+    expect(icon('codigo.ts')).toContain('fa-file-code');
+    expect(icon('datos.json')).toContain('text-orange');
+    fixture.destroy();
+  });
+
+  it('filtra por el intent activo y actualiza el visor al elegir otro intent o todos', async () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    const base = 'aidlc/spaces/default/intents/';
+    const active = `${base}uno/inception/domain-design/a.md`;
+    const other = `${base}dos/construction/code-generation/b.md`;
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'local',
+      project: 'p',
+      documentRoot: 'aidlc',
+      space: 'default',
+      intents: [
+        { dirName: 'uno', title: 'Uno', active: true },
+        { dirName: 'dos', title: 'Dos' },
+      ],
+      gitEditedFiles: [
+        { path: other, editedAt: 3 },
+        { path: active, editedAt: 2 },
+        { path: 'src/a.ts', editedAt: 1 },
+      ],
+    });
+    const request = http.expectOne('/api/agent/file');
+    expect(request.request.body.path).toBe(active);
+    request.flush({ path: active, content: '# Uno', version: '1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const select = page.querySelector<HTMLSelectElement>('#edited-file-intent')!;
+    const paths = () =>
+      Array.from(page.querySelectorAll('[data-testid="agent-file"]')).map((node) => node.getAttribute('title'));
+    expect(select.value).toBe('uno');
+    expect(paths()).toEqual([active]);
+    select.value = 'dos';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(paths()).toEqual([other]);
+    expect(page.querySelector('[data-testid="file-markdown"]')).toBeNull();
+    select.value = '';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(paths()).toEqual([other, active, 'src/a.ts']);
+    fixture.destroy();
+  });
+
+  it('muestra todos los archivos si no hay intent activo', () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'local',
+      project: 'p',
+      intents: [],
+      gitEditedFiles: [],
+    });
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('#edited-file-intent') as HTMLSelectElement).value).toBe('');
+    fixture.destroy();
+  });
+
+  it('abre el árbol cuando el intent no tiene cambios y permite explorar carpetas y abrir archivos', async () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'local',
+      project: 'p',
+      documentRoot: 'aidlc',
+      space: 'default',
+      intents: [{ dirName: 'uno', active: true }],
+      editedFiles: [],
+      gitEditedFiles: [],
+    });
+    const root = 'spaces/default/intents/uno';
+    http
+      .expectOne((request) => request.url === '/api/ls' && request.params.get('path') === root)
+      .flush({ items: [{ name: 'inception', dir: true }] });
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('[aria-label="Árbol de archivos del intent"]')).not.toBeNull();
+    page.querySelector<HTMLButtonElement>('[data-testid="tree-directory"]')!.click();
+    http
+      .expectOne((request) => request.url === '/api/ls' && request.params.get('path') === `${root}/inception`)
+      .flush({ items: [{ name: 'resumen.md', dir: false }] });
+    fixture.detectChanges();
+    page.querySelector<HTMLButtonElement>('[data-testid="tree-file"]')!.click();
+    const read = http.expectOne('/api/agent/file');
+    expect(read.request.body.path).toBe(`aidlc/${root}/inception/resumen.md`);
+    read.flush({ path: `aidlc/${root}/inception/resumen.md`, content: '# Resumen', version: '1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.querySelector('[data-testid="file-markdown"] h1')?.textContent).toBe('Resumen');
+    fixture.destroy();
+  });
+
   it('conserva zoom, pantalla completa y acciones de IA sobre el archivo', async () => {
     const fixture = TestBed.createComponent(TerminalViewComponent);
     fixture.detectChanges();
@@ -142,9 +245,30 @@ describe('TerminalViewComponent', () => {
     toggle.click();
     fixture.detectChanges();
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(getComputedStyle(page.querySelector<HTMLElement>('#windows-terminal-options')!).display).not.toBe('none');
+    const menu = page.querySelector<HTMLElement>('#windows-terminal-options')!;
+    expect(getComputedStyle(menu).display).not.toBe('none');
     expect(page.querySelector('[data-testid="windows-terminal-window"]')).not.toBeNull();
     expect(page.querySelector('[data-testid="windows-terminal-tab"]')).not.toBeNull();
+    const viewerHeader = page.querySelector<HTMLElement>('[data-testid="file-viewer-header"]')!;
+    expect(getComputedStyle(viewerHeader).position).not.toBe('sticky');
+    const menuRect = menu.getBoundingClientRect();
+    expect(
+      menu.contains(document.elementFromPoint(menuRect.left + menuRect.width / 2, menuRect.bottom - 8)),
+    ).toBeTrue();
+    fixture.destroy();
+  });
+
+  it('muestra solo el icono de pantalla completa en la esquina superior derecha del visor', () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({ token: 'local', project: 'p', editedFiles: [] });
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const button = page.querySelector<HTMLButtonElement>('[data-testid="viewer-fullscreen"]')!;
+    expect(button.textContent?.trim()).toBe('');
+    expect(button.querySelector('i')).not.toBeNull();
+    expect(button.getAttribute('aria-label')).toBe('Pantalla completa');
+    expect(button.classList.contains('shrink-0')).toBeTrue();
     fixture.destroy();
   });
 
@@ -791,6 +915,88 @@ describe('TerminalViewComponent', () => {
     buttons[0].click();
     fixture.detectChanges();
     expect(page.querySelector('[data-testid="file-markdown"] h1')?.textContent).toBe('Título');
+  });
+
+  it('identifica intent, fase, etapa, unidad y Bolt del archivo abierto en la cabecera', async () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    const path = 'aidlc/spaces/default/intents/261217-demo/construction/u2-beta/code-generation/code-summary.md';
+    const location = {
+      intent: '261217-demo',
+      phase: 'construction',
+      stage: 'code-generation',
+      unit: 'u2-beta',
+      bolt: 'Bolt 2',
+    };
+    http
+      .expectOne('/api/overview?edited=1')
+      .flush({ token: 'local', project: 'p', gitEditedFiles: [{ path, editedAt: 1 }] });
+    http.expectOne('/api/agent/file').flush({ path, content: '# Resumen', version: '1', location });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const strip = page.querySelector('[data-testid="file-location"]');
+    expect(strip).not.toBeNull();
+    expect(strip?.getAttribute('aria-label')).toBe('Etapa del archivo en AI-DLC');
+    expect(page.querySelector('[data-testid="file-location-intent"]')?.textContent).toContain('261217-demo');
+    expect(page.querySelector('[data-testid="file-location-phase"]')?.textContent).toContain('construction');
+    expect(page.querySelector('[data-testid="file-location-stage"]')?.textContent).toContain('code-generation');
+    expect(page.querySelector('[data-testid="file-location-unit"]')?.textContent).toContain('u2-beta');
+    expect(page.querySelector('[data-testid="file-location-bolt"]')?.textContent).toContain('Bolt 2');
+    fixture.destroy();
+  });
+
+  it('renderiza diagramas Mermaid embebidos en el Markdown y conserva el resto de bloques', async () => {
+    const previousMermaid = Object.getOwnPropertyDescriptor(globalThis, 'mermaid');
+    const render = jasmine
+      .createSpy('render')
+      .and.callFake(async (_id: string, source: string) => ({ svg: `<svg data-source="${source}"><g></g></svg>` }));
+    Object.defineProperty(globalThis, 'mermaid', {
+      configurable: true,
+      writable: true,
+      value: { initialize: jasmine.createSpy('initialize'), render },
+    });
+    try {
+      const fixture = TestBed.createComponent(TerminalViewComponent);
+      fixture.detectChanges();
+      const path = 'docs/flujo.md';
+      const content = [
+        '# Flujo',
+        '',
+        '```mermaid',
+        'flowchart LR',
+        '  A[Autocobro] -->|Datos de venta y solicitud de PDF| T[TicketVenta]',
+        '```',
+        '',
+        '```ts',
+        'const x = 1;',
+        '```',
+      ].join('\n');
+      http
+        .expectOne('/api/overview?edited=1')
+        .flush({ token: 'local', project: 'p', gitEditedFiles: [{ path, editedAt: 1 }] });
+      http.expectOne('/api/agent/file').flush({ path, content, version: '1' });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await Promise.resolve();
+      await Promise.resolve();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const page: HTMLElement = fixture.nativeElement;
+      const article = page.querySelector('[data-testid="file-markdown"]')!;
+      expect(article.querySelector('h1')?.textContent).toBe('Flujo');
+      expect(article.querySelector('[data-testid="mermaid-svg"] svg')).not.toBeNull();
+      expect(article.querySelector('[data-testid="mermaid-block"]')?.getAttribute('data-state')).toBe('svg');
+      expect(render).toHaveBeenCalledTimes(1);
+      expect(render.calls.mostRecent().args[1]).toContain('flowchart LR');
+      const code = article.querySelector('pre code');
+      expect(code?.textContent).toContain('const x = 1;');
+      expect(code?.textContent).not.toContain('flowchart');
+      fixture.destroy();
+    } finally {
+      if (previousMermaid) Object.defineProperty(globalThis, 'mermaid', previousMermaid);
+      else delete (globalThis as { mermaid?: unknown }).mermaid;
+    }
   });
 
   for (const [mode, label] of [

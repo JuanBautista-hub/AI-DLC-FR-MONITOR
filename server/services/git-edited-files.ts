@@ -46,7 +46,7 @@ export function gitEditedFiles(project: string, limit: number): Promise<EditedFi
               // Git puede informar eliminaciones y rutas no admitidas por el visor.
             }
           }
-          resolve(files.sort((a, b) => b.editedAt - a.editedAt).slice(0, 100));
+          resolve(files.sort((a, b) => b.editedAt - a.editedAt));
         } catch {
           resolve([]);
         }

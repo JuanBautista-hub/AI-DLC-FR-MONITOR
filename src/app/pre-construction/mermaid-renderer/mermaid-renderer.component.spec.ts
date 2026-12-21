@@ -106,6 +106,19 @@ describe('MermaidRendererComponent', () => {
     expect(target.componentInstance.renderState()).toBe('svg');
   });
 
+  it('renderiza cualquier diagrama Mermaid cuando allowAnyDiagram está activo', async () => {
+    const target = TestBed.createComponent(MermaidRendererComponent);
+    target.componentRef.setInput('source', 'flowchart LR\n  A --> B');
+    target.componentRef.setInput('allowAnyDiagram', true);
+    target.detectChanges();
+    await flush(target);
+
+    expect(renderSpy).toHaveBeenCalledTimes(1);
+    expect(renderSpy.calls.mostRecent().args[1]).toContain('flowchart LR');
+    expect(target.componentInstance.renderState()).toBe('svg');
+    expect(query(target, 'mermaid-svg')?.getAttribute('aria-label')).toBe('Diagrama Mermaid');
+  });
+
   it('muestra el código fuente como fallback cuando el bloque no es erDiagram', async () => {
     const source = 'graph TD\n  A --> B';
     const target = await createRenderer(source);
@@ -141,6 +154,26 @@ describe('MermaidRendererComponent', () => {
     expect(parsed.documentElement.hasAttribute('onload')).toBeFalse();
     expect(parsed.querySelector('[onclick], [onerror], [href]')).toBeNull();
     expect(parsed.querySelector('g#safe')).not.toBeNull();
+  });
+
+  it('conserva los estilos internos de Mermaid y descarta CSS activo o externo', () => {
+    const safe = sanitizeMermaidSvg(
+      '<svg xmlns="http://www.w3.org/2000/svg"><style>#a .node{fill:#fff;filter:url(#shadow);}</style><g style="stroke:red"/><rect filter="url(#shadow)"/></svg>',
+    );
+    expect(safe).toContain('fill:#fff');
+    expect(safe).toContain('url(#shadow)');
+    expect(safe).toContain('stroke:red');
+
+    const hostileImport = sanitizeMermaidSvg(
+      '<svg xmlns="http://www.w3.org/2000/svg"><style>@import url(https://evil.test/x.css);</style><g/></svg>',
+    );
+    expect(hostileImport).not.toContain('@import');
+    expect(hostileImport).not.toContain('evil.test');
+
+    const hostileUrl = sanitizeMermaidSvg(
+      '<svg xmlns="http://www.w3.org/2000/svg"><style>#a{background:url(https://evil.test/x.png);}</style><g style="background:url(https://evil.test/y)" marker-end="url(https://evil.test/z)"/></svg>',
+    );
+    expect(hostileUrl).not.toContain('evil.test');
   });
 
   it('usa fallback si Mermaid devuelve marcado que no es SVG válido', async () => {
