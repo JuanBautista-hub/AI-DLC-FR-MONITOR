@@ -145,7 +145,7 @@ describe('IntentsViewComponent — presupuesto de render inicial (NFR4.2 · T-RE
   function isRenderedWithData(view: ComponentFixture<IntentsViewComponent>): boolean {
     const items = view.nativeElement.querySelectorAll('[data-testid="intent-item"]');
     const stages = view.nativeElement.querySelectorAll('[data-testid="pipeline-stage"]');
-    return items.length === INTENTS_IN_OVERVIEW && stages.length === 1;
+    return items.length === INTENTS_IN_OVERVIEW && stages.length === 2;
   }
 
   let http: HttpTestingController;

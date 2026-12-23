@@ -1,12 +1,11 @@
 'use strict';
 export {};
 import { scheduleEdits, stopEditObserver } from './edit-observer';
-// Vigila solo el space activo y avisa por SSE cuando cambia (sin polling).
-// Más barato que vigilar todo aidlc/: ignora sesiones, transacciones y memoria temporal.
+// Vigila todos los spaces de aidlc/spaces/ y avisa por SSE con el space que cambió.
 const fs = require('fs');
 const { config } = require('../infra/config');
 const store = require('./store');
-const { spaceDir } = require('./aidlc');
+const { listSpaces, resolveSpace } = require('./spaces');
 const approvals = require('./approvals');
 const activity = require('./activity');
 
@@ -22,12 +21,12 @@ const IGNORE = [
   '.viewer-tmp',
 ];
 
-let rootWatcher = null;
-let spaceWatcher = null;
-let planWatcher = null;
-let timer = null;
-let approvalTimer = null;
-let activityTimer = null;
+let rootWatcher: any = null;
+let planWatcher: any = null;
+const spaceWatchers = new Map<string, any>();
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
+const approvalTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const activityTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 function ignored(filename) {
   if (!filename) return false;
@@ -36,37 +35,63 @@ function ignored(filename) {
     .some((seg) => IGNORE.some((ig) => seg.includes(ig)));
 }
 
-function schedule() {
+function schedule(space?: string) {
   scheduleEdits();
-  if (timer) clearTimeout(timer);
-  timer = setTimeout(() => {
-    timer = null;
-    store.publish({ type: 'change', time: new Date().toISOString() });
-  }, DEBOUNCE_MS);
+  const key = space || '';
+  const current = timers.get(key);
+  if (current) clearTimeout(current);
+  timers.set(
+    key,
+    setTimeout(() => {
+      timers.delete(key);
+      store.publish({
+        type: 'change',
+        time: new Date().toISOString(),
+        ...(space ? { space } : {}),
+      });
+    }, DEBOUNCE_MS),
+  );
 }
 
-function scheduleApprovals() {
-  if (approvalTimer) clearTimeout(approvalTimer);
-  approvalTimer = setTimeout(() => {
-    approvalTimer = null;
-    try {
-      approvals.sync();
-    } catch {
-      /* ignore */
-    }
-  }, DEBOUNCE_MS);
+function spaceNames(space?: string): string[] {
+  if (space) return [space];
+  return listSpaces().spaces.map((entry) => entry.name);
 }
 
-function scheduleActivity() {
-  if (activityTimer) clearTimeout(activityTimer);
-  activityTimer = setTimeout(() => {
-    activityTimer = null;
-    try {
-      activity.sync();
-    } catch {
-      /* ignore */
-    }
-  }, DEBOUNCE_MS);
+function scheduleApprovals(space?: string) {
+  for (const name of spaceNames(space)) {
+    const current = approvalTimers.get(name);
+    if (current) clearTimeout(current);
+    approvalTimers.set(
+      name,
+      setTimeout(() => {
+        approvalTimers.delete(name);
+        try {
+          approvals.sync(name);
+        } catch {
+          /* ignore */
+        }
+      }, DEBOUNCE_MS),
+    );
+  }
+}
+
+function scheduleActivity(space?: string) {
+  for (const name of spaceNames(space)) {
+    const current = activityTimers.get(name);
+    if (current) clearTimeout(current);
+    activityTimers.set(
+      name,
+      setTimeout(() => {
+        activityTimers.delete(name);
+        try {
+          activity.sync(name);
+        } catch {
+          /* ignore */
+        }
+      }, DEBOUNCE_MS),
+    );
+  }
 }
 
 function closeWatcher(w) {
@@ -80,10 +105,10 @@ function closeWatcher(w) {
 }
 
 function watchRoot() {
-  // Solo nivel raíz: detecta cambios en active-space (para reenganchar el watcher del space).
   try {
     rootWatcher = fs.watch(config.root, { recursive: false }, (_event, filename) => {
-      if (filename && String(filename).includes('active-space')) {
+      const name = filename ? String(filename) : '';
+      if (name === 'active-space' || name === 'spaces') {
         restart();
         return;
       }
@@ -98,25 +123,29 @@ function watchRoot() {
   }
 }
 
-function watchSpace() {
-  let dir;
-  try {
-    dir = spaceDir().dir;
-  } catch {
-    return;
-  }
-  try {
-    spaceWatcher = fs.watch(dir, { recursive: true }, (_event, filename) => {
-      if (ignored(filename)) return;
-      schedule();
-      scheduleActivity();
-      scheduleApprovals();
-    });
-    spaceWatcher.on('error', () => {
-      spaceWatcher = closeWatcher(spaceWatcher);
-    });
-  } catch {
-    spaceWatcher = null;
+function watchSpaces() {
+  for (const name of listSpaces().spaces.map((entry) => entry.name)) {
+    let dir: string;
+    try {
+      dir = resolveSpace(name).dir;
+    } catch {
+      continue;
+    }
+    try {
+      const watcher = fs.watch(dir, { recursive: true }, (_event, filename) => {
+        if (ignored(filename)) return;
+        schedule(name);
+        scheduleActivity(name);
+        scheduleApprovals(name);
+      });
+      watcher.on('error', () => {
+        spaceWatchers.delete(name);
+        closeWatcher(watcher);
+      });
+      spaceWatchers.set(name, watcher);
+    } catch {
+      /* un space ilegible no impide vigilar los demás */
+    }
   }
 }
 
@@ -143,38 +172,35 @@ function watchPlan() {
 
 function stop() {
   stopEditObserver();
-  if (timer) {
-    clearTimeout(timer);
-    timer = null;
-  }
-  if (approvalTimer) {
-    clearTimeout(approvalTimer);
-    approvalTimer = null;
-  }
-  if (activityTimer) {
-    clearTimeout(activityTimer);
-    activityTimer = null;
-  }
+  for (const timer of timers.values()) clearTimeout(timer);
+  timers.clear();
+  for (const timer of approvalTimers.values()) clearTimeout(timer);
+  approvalTimers.clear();
+  for (const timer of activityTimers.values()) clearTimeout(timer);
+  activityTimers.clear();
   rootWatcher = closeWatcher(rootWatcher);
-  spaceWatcher = closeWatcher(spaceWatcher);
+  for (const watcher of spaceWatchers.values()) closeWatcher(watcher);
+  spaceWatchers.clear();
   planWatcher = closeWatcher(planWatcher);
 }
 
 function start() {
   stop();
-  try {
-    activity.sync();
-  } catch {
-    /* inicializa sin toasts */
-  }
-  try {
-    approvals.sync();
-  } catch {
-    /* ignore */
+  for (const name of listSpaces().spaces.map((entry) => entry.name)) {
+    try {
+      activity.sync(name);
+    } catch {
+      /* inicializa sin toasts */
+    }
+    try {
+      approvals.sync(name);
+    } catch {
+      /* ignore */
+    }
   }
   if (!config.watchEnabled) return;
   watchRoot();
-  watchSpace();
+  watchSpaces();
   watchPlan();
 }
 

@@ -2,9 +2,9 @@
 
 ## Summary
 
-- Builds: vista/pestaña opcional «Diseño (Pre-Construction)» con renderizado Mermaid `erDiagram` (SVG con zoom/pan y fallback a código), enlace externo validado, estados vacíos/error/«No aplica», «marcar aprobado» y ruta perezosa `/design`.
-- Touches: `src/app/pre-construction/design-view/**`, `src/app/pre-construction/mermaid-renderer/**`, `src/app/pre-construction/models/pre-construction.models.ts`, `src/app/app.routes.ts`, `src/app/app-shell/app-shell.component.ts` y sus specs, `features/design-view.feature`, `features/steps/design-view.steps.ts`.
-- Tests: 1 archivo de escenarios BDD, ~10 pruebas Angular del renderer Mermaid, ~12 pruebas Angular de la vista y actualización de `app-shell.component.spec.ts`.
+- Builds: vista/pestaña opcional «Diseño (Pre-Construction)» con renderizado Mermaid `erDiagram` (SVG con zoom/pan y fallback a código), enlace externo validado, estados vacíos/error/«No aplica», «marcar aprobado» y ruta perezosa `/design`; además, aísla los hooks BDD de Pre-Construction para que no contaminen escenarios ajenos.
+- Touches: `src/app/pre-construction/design-view/**`, `src/app/pre-construction/mermaid-renderer/**`, `src/app/pre-construction/models/pre-construction.models.ts`, `src/app/app.routes.ts`, `src/app/app-shell/app-shell.component.ts` y sus specs, `features/pre-construction.feature`, `features/steps/pre-construction.steps.ts`, `features/design-view.feature`, `features/steps/design-view.steps.ts`.
+- Tests: 2 archivos de escenarios BDD con sus hooks aislados por etiqueta, ~10 pruebas Angular del renderer Mermaid, ~12 pruebas Angular de la vista y actualización de `app-shell.component.spec.ts`.
 
 ## Trazabilidad de pasos
 
@@ -16,6 +16,7 @@
 | 5–6 | FR4.1–FR4.5 (NFR1, NFR2, NFR3, NFR5) | UI Angular / ruta / shell |
 | 7 | NFR5, NFR6 (calidad y build) | configuración / build |
 | 8 | Trazabilidad y resumen de código | documentación |
+| 9 | NFR5 (suite BDD completa en verde) | pruebas BDD |
 
 ## Steps
 
@@ -27,10 +28,11 @@
 - [x] **Step 6 — Implementación de DesignView, ruta `/design` y pestaña «Diseño» (Green).** Crear `src/app/pre-construction/design-view/design-view.component.ts` (secciones «Base de datos» y «Mockups», estados cargando/vacío/error/«No aplica», extracción de bloques mermaid, enlace externo validado, acción de aprobar y errores no intrusivos con reintento); añadir la ruta perezosa `/design` en `src/app/app.routes.ts` y la pestaña «Diseño» en `src/app/app-shell/app-shell.component.ts` (sin alterar las pestañas existentes); usar solo `PreConstructionRemindersService` (contrato C3) como fuente de datos; si hace falta, añadir funciones puras de apoyo en `src/app/pre-construction/models/pre-construction.models.ts`. Re-ejecutar las pruebas Angular y los escenarios BDD hasta verde.
 - [x] **Step 7 — Configuración de entorno y build.** Verificar `npm run build:app`, `npm run build:server`, ESLint y Prettier (respetando `.prettierrc.json`) sobre los archivos nuevos/modificados, sin relajar ningún umbral de cobertura. No se añaden dependencias, configuraciones de runner ni artefactos de despliegue nuevos.
 - [x] **Step 8 — Documentación y trazabilidad.** Crear `code-summary.md`, `source-manifest.json` con todas las rutas de código y pruebas creadas/modificadas por esta unidad, y `traceability.json` con cada `FR`/`NFR` asignado y su archivo de implementación o prueba como target; registrar pruebas escritas y no ejecutadas si las hubiera y cualquier desviación del plan (los escribe el orquestador).
+- [x] **Step 9 — Aislar los hooks BDD de Pre-Construction.** Etiquetar `features/pre-construction.feature` con `@pre-construction` y `features/design-view.feature` con `@design-view`, y limitar sus hooks `Before`/`After` en `features/steps/pre-construction.steps.ts` y `features/steps/design-view.steps.ts` a esas etiquetas para que no sustituyan `fetch`, `EventSource`, `DOMParser`, `XMLSerializer` ni `mermaid` en escenarios ajenos; ejecutar `npx cucumber-js` y confirmar que los 14 escenarios de `windows-terminal` e `history-diff` dejan de recibir respuestas 200 simuladas.
 
 ## Test files (resumen)
 
-- [ ] BDD: `features/design-view.feature`, `features/steps/design-view.steps.ts`
+- [ ] BDD: `features/pre-construction.feature`, `features/steps/pre-construction.steps.ts`, `features/design-view.feature`, `features/steps/design-view.steps.ts`
 - [ ] Angular: `src/app/pre-construction/mermaid-renderer/mermaid-renderer.component.spec.ts`, `src/app/pre-construction/design-view/design-view.component.spec.ts`, `src/app/app-shell/app-shell.component.spec.ts`
 
 ## Testing Contract (resumen)

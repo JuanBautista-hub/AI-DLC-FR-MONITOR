@@ -23,64 +23,95 @@ const KIND_ICONS: Readonly<Record<string, string>> = {
   template: `
     <section
       data-testid="stage-artifacts"
-      class="flex flex-col gap-2 rounded-xl border border-border bg-panel p-3 min-h-0"
+      class="flex min-h-0 flex-col gap-2.5 rounded-xl border border-border bg-panel p-3"
       aria-label="Artefactos de la etapa"
     >
-      <header class="flex items-baseline gap-2">
-        <h3 class="text-[11px] font-semibold uppercase tracking-wide text-dim">Artefactos de la etapa</h3>
+      <div class="flex flex-wrap items-center gap-2 border-b border-border pb-2">
+        <span class="grid size-6 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand" aria-hidden="true">
+          <i class="fa-solid fa-folder-open text-[0.7rem]"></i>
+        </span>
+        <h3 class="m-0 text-[0.7rem] font-semibold uppercase tracking-wide text-dim">Artefactos de la etapa</h3>
         @if (stageName()) {
-          <span class="mono text-[11px] text-dim truncate">{{ stageName() }}</span>
+          <span class="mono truncate rounded-full bg-panel-2 px-2 py-[0.1rem] text-[0.68rem] text-dim">{{
+            stageName()
+          }}</span>
         }
-      </header>
+        @if (status() === 'success' || status() === 'partial') {
+          <span class="ml-auto rounded-full border border-border px-2 py-[0.1rem] text-[0.66rem] text-dim tabular-nums">
+            {{ artifacts().length }}
+          </span>
+        }
+      </div>
 
       @if (status() === 'loading' || status() === 'idle') {
-        <div data-testid="stage-artifacts-loading" class="flex items-center gap-2 p-2 text-dim">
-          <i class="fa-solid fa-circle-notch fa-spin"></i>
+        <div data-testid="stage-artifacts-loading" class="flex items-center gap-2.5 p-2 text-[13px] text-dim">
+          <i class="fa-solid fa-circle-notch fa-spin text-brand" aria-hidden="true"></i>
           <span>Cargando artefactos…</span>
         </div>
       } @else if (status() === 'error') {
-        <div data-testid="stage-artifacts-error" class="p-2">
-          <p class="text-red text-[13px]">{{ error() || 'No se pudieron cargar los artefactos.' }}</p>
-          <button data-testid="stage-artifacts-retry" class="btn mt-2" type="button" (click)="retry.emit()">
-            <i class="fa-solid fa-rotate-right"></i>
+        <div data-testid="stage-artifacts-error" class="rounded-lg border border-red/40 bg-red-soft p-3">
+          <p class="m-0 flex items-start gap-2 text-[13px] text-red">
+            <i class="fa-solid fa-triangle-exclamation mt-0.5 shrink-0" aria-hidden="true"></i>
+            <span>{{ error() || 'No se pudieron cargar los artefactos.' }}</span>
+          </p>
+          <button data-testid="stage-artifacts-retry" class="btn mt-2.5" type="button" (click)="retry.emit()">
+            <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
             <span>Reintentar</span>
           </button>
         </div>
       } @else if (status() === 'empty') {
-        <div data-testid="stage-artifacts-empty" class="rounded-lg border border-border bg-panel-2 p-3 text-dim">
-          <p class="text-[13px]">Esta etapa no ha producido archivos.</p>
+        <div
+          data-testid="stage-artifacts-empty"
+          class="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border bg-panel-2 p-4 text-center text-dim"
+        >
+          <i class="fa-regular fa-folder-open text-xl opacity-45" aria-hidden="true"></i>
+          <p class="m-0 text-[12px]">Esta etapa no ha producido archivos.</p>
         </div>
       } @else {
         @if (status() === 'partial') {
           <div
             data-testid="stage-artifacts-partial"
-            class="rounded-lg border border-yellow bg-yellow-soft px-3 py-2 text-[12px] text-yellow"
+            class="flex items-start gap-2 rounded-lg border border-yellow bg-yellow-soft px-3 py-2 text-[12px] text-yellow"
           >
-            <i class="fa-solid fa-circle-half-stroke"></i>
-            <span> Algunos artefactos no están disponibles.</span>
+            <i class="fa-solid fa-circle-half-stroke mt-0.5 shrink-0" aria-hidden="true"></i>
+            <span>Algunos artefactos no están disponibles.</span>
           </div>
         }
 
-        <ul class="flex flex-col gap-1 overflow-auto" role="list">
+        <ul class="m-0 flex list-none flex-col gap-1 overflow-auto p-0" role="list">
           @for (artifact of artifacts(); track artifact.id) {
             <li>
               <button
                 type="button"
                 data-testid="stage-artifact"
-                class="w-full text-left flex items-center gap-2 rounded-lg border border-border px-2.5 py-1.5 transition-colors hover:bg-panel-2"
+                class="group flex w-full items-center gap-2 rounded-lg border border-border px-2.5 py-1.5 text-left transition-colors hover:border-brand/35 hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-brand focus-visible:-outline-offset-2"
                 [class.opacity-60]="!artifact.readable"
                 [disabled]="!artifact.readable"
                 (click)="openArtifact(artifact)"
               >
-                <i [class]="'text-[12px] text-dim ' + iconFor(artifact.kind)"></i>
-                <span class="text-[12px] text-ink truncate">{{ artifact.name }}</span>
+                <span
+                  class="grid size-6 shrink-0 place-items-center rounded-md bg-panel-2 text-dim group-hover:text-brand"
+                  aria-hidden="true"
+                >
+                  <i [class]="'text-[0.72rem] ' + iconFor(artifact.kind)"></i>
+                </span>
+                <span class="min-w-0 flex-1 truncate text-[12px] text-ink">{{ artifact.name }}</span>
                 @if (!artifact.readable) {
-                  <span data-testid="artifact-unavailable" class="tag text-red border-red">No disponible</span>
+                  <span data-testid="artifact-unavailable" class="tag shrink-0 border-red text-red">
+                    <i class="fa-solid fa-triangle-exclamation text-[0.55rem]" aria-hidden="true"></i>
+                    No disponible
+                  </span>
                 }
                 @if (artifact.unit) {
-                  <span class="ml-auto mono text-[10px] text-dim truncate">{{ artifact.unit }}</span>
+                  <span class="mono hidden shrink-0 truncate text-[10px] text-dim sm:inline">{{ artifact.unit }}</span>
                 }
-                <span class="text-[10px] text-dim shrink-0">{{ sizeLabel(artifact) }}</span>
+                <span class="shrink-0 text-[10px] text-dim">{{ sizeLabel(artifact) }}</span>
+                @if (artifact.readable) {
+                  <i
+                    class="fa-solid fa-chevron-right shrink-0 text-[0.55rem] text-dim opacity-0 transition-opacity group-hover:opacity-100"
+                    aria-hidden="true"
+                  ></i>
+                }
               </button>
             </li>
           } @empty {

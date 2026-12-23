@@ -22,6 +22,12 @@ export class ActivityDataService {
   private readonly http = inject(HttpClient);
   private readonly viewer = inject(ViewerDataService);
 
+  private spaceParams(): Record<string, string> {
+    const service = this.viewer as { activeSpace?: () => string };
+    const space = typeof service.activeSpace === 'function' ? service.activeSpace() : '';
+    return space && space !== 'default' ? { space } : {};
+  }
+
   /**
    * Feed del audit servido por `GET /api/activity` (contrato C1): lista plana de
    * `ActivityEventView` con actor y hora. Solo si el backend no está disponible
@@ -29,7 +35,7 @@ export class ActivityDataService {
    * que existe desde siempre, para que la vista siga teniendo algo que mostrar.
    */
   getActivity(): Observable<ActivityFeed> {
-    return this.http.get<ActivityEventList>('/api/activity').pipe(
+    return this.http.get<ActivityEventList>('/api/activity', { params: this.spaceParams() }).pipe(
       map((raw) => adaptActivity(raw)),
       catchError((error: unknown) => {
         if (isBackendUnavailable(error)) {
@@ -46,7 +52,7 @@ export class ActivityDataService {
   }
 
   private getNotifications(): Observable<ActivityFeed> {
-    return this.http.get<RawNotifications>('/api/notifications').pipe(
+    return this.http.get<RawNotifications>('/api/notifications', { params: this.spaceParams() }).pipe(
       map((raw) => adaptNotifications(raw)),
       catchError((error: unknown) => throwError(() => toActivityError(error))),
     );

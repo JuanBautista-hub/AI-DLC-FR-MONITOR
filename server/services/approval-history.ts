@@ -387,21 +387,24 @@ function auditSignature(intentPath) {
 // El resultado se cachea por intent y se invalida en cuanto cambia el audit
 // (firma de sus shards), de modo que el coste de la página no crezca con el
 // tamaño del audit ni con el número de peticiones.
-function decisionsOfIntent(intentPath, intent) {
+function decisionsOfIntent(intentPath, intent, space = config.root) {
   const signature = auditSignature(intentPath);
-  const cached = decisionCache.get(intent);
+  const cacheKey = `${space}|${intentPath}|${intent}`;
+  const cached = decisionCache.get(cacheKey);
   if (cached && cached.signature === signature) return cached.decisions;
   const entries = parseAudit(intentPath, FULL_AUDIT_LIMIT);
   const decisions = toApprovalDecisions(entries, intent);
-  decisionCache.set(intent, { signature, decisions });
+  decisionCache.set(cacheKey, { signature, decisions });
   return decisions;
 }
 
 // Historial del espacio de trabajo: lee el audit completo de **todos** los
 // intents y devuelve el tramo pedido del conjunto de decisiones.
-function listApprovalHistory(limit = DEFAULT_HISTORY_LIMIT, offset = 0) {
-  const { dir } = spaceDir();
-  const perIntent = listIntentNames().map((intent) => decisionsOfIntent(path.join(dir, 'intents', intent), intent));
+function listApprovalHistory(limit = DEFAULT_HISTORY_LIMIT, offset = 0, space?: unknown) {
+  const { space: key, dir } = spaceDir(space);
+  const perIntent = listIntentNames(key).map((intent) =>
+    decisionsOfIntent(path.join(dir, 'intents', intent), intent, key),
+  );
   return paginateApprovalDecisions(mergeDecisions(perIntent), limit, offset);
 }
 

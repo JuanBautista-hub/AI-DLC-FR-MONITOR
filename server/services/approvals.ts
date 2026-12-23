@@ -61,8 +61,8 @@ function readJson(p) {
   }
 }
 
-function listIntentNames() {
-  const { dir } = spaceDir();
+function listIntentNames(space?: unknown) {
+  const { dir } = spaceDir(space);
   return listDir(path.join(dir, 'intents'))
     .filter((e) => e.isDirectory() && !e.name.startsWith('.'))
     .map((e) => e.name);
@@ -90,11 +90,11 @@ function docLabel(name) {
 }
 
 // Documentos/artefactos de la etapa para revisar antes de aprobar.
-function documentsFor(intent, phase, stage, unit) {
+function documentsFor(intent, phase, stage, unit, space?: unknown) {
   if (!intent || !phase || !stage) return [];
   let files = [];
   try {
-    files = stageFiles(intent, phase, stage) || [];
+    files = stageFiles(intent, phase, stage, space) || [];
   } catch {
     files = [];
   }
@@ -122,10 +122,15 @@ function intentFromShard(shard) {
   return m ? m[1] : '';
 }
 
+function spaceFromShard(shard) {
+  const m = String(shard || '').match(/[\\/]spaces[\\/]([^\\/]+)[\\/]intents[\\/]/);
+  return m ? m[1] : '';
+}
+
 // Mismo hash que usa el motor para nombrar open-questions-<hash>.json:
 // sha256(relative(projectRoot, <intent>/audit))[0:16].
-function auditRelHash(intentName) {
-  const { dir } = spaceDir();
+function auditRelHash(intentName, space?: unknown) {
+  const { dir } = spaceDir(space);
   const auditPath = path.join(dir, 'intents', intentName, 'audit');
   const rel = path.relative(config.projectRoot, auditPath).split(path.sep).join('/');
   return crypto.createHash('sha256').update(rel, 'utf8').digest('hex').slice(0, 16);
@@ -153,7 +158,8 @@ function lastTime(shownIn, fallback = '') {
   return all[all.length - 1] || fallback || '';
 }
 
-function collectPlanApprovals(scope) {
+function collectPlanApprovals(scope, space?: unknown) {
+  const { space: key, dir: spacePath } = spaceDir(space);
   const dir = planDir();
   const out = [];
   for (const e of listDir(dir)) {
@@ -162,14 +168,15 @@ function collectPlanApprovals(scope) {
     if (!j) continue;
     if (Array.isArray(j.results) && j.results.length) continue; // ya respondida
     if (j.bound === true) continue;
-    const intent =
-      intentFromShard(j.repliesFrom && j.repliesFrom.shard) || intentFromShard(j.shownFrom && j.shownFrom.shard);
+    const shard = (j.repliesFrom && j.repliesFrom.shard) || (j.shownFrom && j.shownFrom.shard) || '';
+    const shardSpace = spaceFromShard(shard);
+    if (shardSpace && shardSpace !== key) continue;
+    const intent = intentFromShard(shard);
     if (!inScope(intent, scope)) continue;
     const target = (Array.isArray(j.targets) && j.targets[0]) || {};
     const stage = target.targetId ? String(target.targetId).replace(/^stage:/, '') : '';
     const unit = target.unit || '';
     const choices = Array.isArray(j.choices) ? j.choices.map(String) : [];
-    const { dir: spacePath } = spaceDir();
     const state = parseState(readText(path.join(spacePath, 'intents', intent, 'aidlc-state.md')));
     const phase = phaseOf(state, stage);
     out.push({
@@ -183,9 +190,10 @@ function collectPlanApprovals(scope) {
       intent,
       phase,
       chat: firstChat(j.shownIn),
-      documents: documentsFor(intent, phase, stage, unit),
+      documents: documentsFor(intent, phase, stage, unit, key),
       createdAt: j.issuedAt || lastTime(j.shownIn),
       readOnly: true,
+      space: key,
     });
   }
   return out;
@@ -193,16 +201,16 @@ function collectPlanApprovals(scope) {
 
 const GATE_CHOICES = ['Approve', 'Request Changes'];
 
-function collectOpenQuestions(scope) {
+function collectOpenQuestions(scope, space?: unknown) {
+  const { space: key, dir: spacePath } = spaceDir(space);
   const dir = planDir();
   const out = [];
-  for (const intent of listIntentNames()) {
+  for (const intent of listIntentNames(key)) {
     if (!inScope(intent, scope)) continue;
-    const hash = auditRelHash(intent);
+    const hash = auditRelHash(intent, key);
     const ledger = readJson(path.join(dir, `open-questions-${hash}.json`));
     const qs = ledger && Array.isArray(ledger.questions) ? ledger.questions : [];
     if (!qs.length) continue;
-    const { dir: spacePath } = spaceDir();
     const intentPath = path.join(spacePath, 'intents', intent);
     const state = parseState(readText(path.join(intentPath, 'aidlc-state.md')));
     const logs = parseAudit(intentPath, 250);
@@ -256,7 +264,7 @@ function collectOpenQuestions(scope) {
         title = `${q.type || 'Pregunta'}${stage ? ' · ' + stage : ''}`;
       }
       const phase = phaseOf(state, stage);
-      let documents = documentsFor(intent, phase, stage, q.unit || '');
+      let documents = documentsFor(intent, phase, stage, q.unit || '', key);
       if (file && !documents.some((d) => d.path === file)) {
         const name = file.split('/').pop();
         documents = [{ name, label: docLabel(name), path: file, unit: '' }, ...documents];
@@ -276,16 +284,17 @@ function collectOpenQuestions(scope) {
         questionsFile: file,
         createdAt: q.askedAt || asked,
         readOnly: true,
+        space: key,
       });
     }
   }
   return out;
 }
 
-function collectStateAwaiting(covered, scope) {
-  const { dir } = spaceDir();
+function collectStateAwaiting(covered, scope, space?: unknown) {
+  const { space: key, dir } = spaceDir(space);
   const out = [];
-  for (const intent of listIntentNames()) {
+  for (const intent of listIntentNames(key)) {
     if (!inScope(intent, scope)) continue;
     const state = parseState(readText(path.join(dir, 'intents', intent, 'aidlc-state.md')));
     for (const [phase, arr] of Object.entries(state.stages || {}) as [string, { status: string; name: string }[]][]) {
@@ -303,9 +312,10 @@ function collectStateAwaiting(covered, scope) {
           intent,
           chat: '',
           questionsFile: '',
-          documents: documentsFor(intent, phase, s.name, ''),
+          documents: documentsFor(intent, phase, s.name, '', key),
           createdAt: '',
           readOnly: true,
+          space: key,
         });
       }
     }
@@ -316,11 +326,12 @@ function collectStateAwaiting(covered, scope) {
 // Aprobaciones pendientes del ámbito pedido. El ámbito por defecto es todo el
 // espacio de trabajo: la lista no se filtra por el intent activo (Q1 = A de los
 // NFR de esta unidad).
-function collectPending(scope = WORKSPACE_SCOPE) {
+function collectPending(scope = WORKSPACE_SCOPE, space?: unknown) {
   if (!isDir(config.root)) return [];
-  const items = [...collectPlanApprovals(scope), ...collectOpenQuestions(scope)];
+  const { space: key } = spaceDir(space);
+  const items = [...collectPlanApprovals(scope, key), ...collectOpenQuestions(scope, key)];
   const covered = new Set(items.filter((i) => i.stage).map((i) => i.intent + '|' + i.stage));
-  items.push(...collectStateAwaiting(covered, scope));
+  items.push(...collectStateAwaiting(covered, scope, key));
   const byId = new Map();
   for (const i of items) byId.set(i.id, i);
   return filterByScope([...byId.values()], scope).sort((a, b) =>
@@ -329,14 +340,15 @@ function collectPending(scope = WORKSPACE_SCOPE) {
 }
 
 // Recalcula y publica a la UI (SSE) las aprobaciones abiertas del motor.
-function sync() {
-  const items = collectPending();
-  store.syncExternal(SOURCE, items);
+function sync(space?: unknown) {
+  const { space: key } = spaceDir(space);
+  const items = collectPending(WORKSPACE_SCOPE, key);
+  store.syncExternal(SOURCE, items, key);
   return items;
 }
 
-function listPending(scope) {
-  return collectPending(scope);
+function listPending(scope?: unknown, space?: unknown) {
+  return collectPending(scope as string | undefined, space);
 }
 
 export { sync, listPending, planDir, listIntentNames, WORKSPACE_SCOPE, inScope, filterByScope };

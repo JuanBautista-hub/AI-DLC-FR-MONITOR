@@ -9,6 +9,16 @@ export type StageStatus =
 
 export type ViewStatus = 'idle' | 'loading' | 'success' | 'empty' | 'error' | 'partial';
 
+export interface SpaceView {
+  readonly name: string;
+  readonly default: boolean;
+}
+
+export interface RawSpaces {
+  readonly spaces?: unknown;
+  readonly default?: unknown;
+}
+
 export interface ProgressView {
   readonly done: number;
   readonly total: number;
@@ -60,6 +70,30 @@ export interface LiveView {
   readonly file: string;
 }
 
+export type UnitStatus = 'pending' | 'running' | 'completed' | 'unknown';
+
+export interface UnitStageView {
+  readonly name: string;
+  readonly files: number;
+  readonly done: boolean;
+  readonly active: boolean;
+}
+
+export interface UnitView {
+  readonly id: string;
+  readonly dir: string;
+  readonly name: string;
+  readonly kind: string;
+  readonly complexity: string;
+  readonly deploy: string;
+  readonly responsibilities: string;
+  readonly bolt: string;
+  readonly status: UnitStatus;
+  readonly percent: number;
+  readonly stages: readonly UnitStageView[];
+  readonly currentStage: string;
+}
+
 export interface IntentDetail {
   readonly id: string;
   readonly slug: string;
@@ -74,6 +108,7 @@ export interface IntentDetail {
   readonly timingEvents: readonly PipelineTimingEventView[];
   readonly workflowOpen: boolean;
   readonly available: boolean;
+  readonly units: readonly UnitView[];
 }
 
 export interface ViewerEvent {
@@ -134,6 +169,26 @@ export interface RawLiveInfo {
   readonly file?: string;
 }
 
+export interface RawUnitStage {
+  readonly name?: string;
+  readonly files?: number;
+  readonly done?: boolean;
+}
+
+export interface RawUnit {
+  readonly id?: string;
+  readonly dir?: string;
+  readonly name?: string;
+  readonly kind?: string;
+  readonly complexity?: string;
+  readonly deploy?: string;
+  readonly responsibilities?: string;
+  readonly bolt?: string;
+  readonly status?: string;
+  readonly percent?: number;
+  readonly stages?: ReadonlyArray<RawUnitStage | null> | null;
+}
+
 export interface RawIntentDetail {
   readonly dirName?: string;
   readonly slug?: string;
@@ -146,6 +201,7 @@ export interface RawIntentDetail {
   readonly pipelineEvents?: ReadonlyArray<RawPipelineTimingEvent | null> | null;
   readonly workflowOpen?: boolean;
   readonly unreadable?: boolean;
+  readonly units?: ReadonlyArray<RawUnit | null> | null;
 }
 
 export interface RawPipelineTimingEvent {
@@ -231,6 +287,21 @@ export function normalizeStageStatus(raw: string | undefined): StageStatus {
 
 function isUnreadable(raw: RawIntentSummary | null | undefined): boolean {
   return !raw || raw.unreadable === true || !toStringValue(raw.dirName);
+}
+
+/** Adapta `GET /api/spaces` a la lista de spaces disponibles. */
+export function adaptSpaces(raw: RawSpaces | null | undefined): SpaceView[] {
+  const list = Array.isArray(raw?.spaces) ? raw.spaces : [];
+  const names = new Set<string>();
+  const out: SpaceView[] = [];
+  for (const item of list) {
+    const value = item as { name?: unknown; default?: unknown } | null;
+    const name = toStringValue(value?.name).trim();
+    if (!name || names.has(name)) continue;
+    names.add(name);
+    out.push({ name, default: value?.default === true || name === 'default' });
+  }
+  return out;
 }
 
 /** Adapta `GET /api/overview` a la lista de intents de la vista (US1.1). */
@@ -322,6 +393,62 @@ function comparePhases(a: string, b: string): number {
   return rank(a) - rank(b);
 }
 
+const KNOWN_UNIT_STATUSES: ReadonlySet<string> = new Set(['pending', 'running', 'completed', 'unknown']);
+
+function normalizeUnitStatus(raw: string | undefined): UnitStatus {
+  if (!raw) return 'pending';
+  return KNOWN_UNIT_STATUSES.has(raw) ? (raw as UnitStatus) : 'unknown';
+}
+
+function adaptUnits(rawUnits: RawIntentDetail['units'], live: LiveView): UnitView[] {
+  if (!Array.isArray(rawUnits)) return [];
+  const liveUnit = live.unit.trim().toLowerCase();
+  return rawUnits
+    .filter((raw): raw is RawUnit => Boolean(raw))
+    .map((raw, index) => {
+      const dir = toStringValue(raw.dir) || toStringValue(raw.name);
+      const fallbackId = /^u\d+/i.exec(dir)?.[0] || `u${index + 1}`;
+      const id = (toStringValue(raw.id) || fallbackId).toUpperCase();
+      const status = normalizeUnitStatus(toStringValue(raw.status));
+      const rawStages = Array.isArray(raw.stages)
+        ? raw.stages.filter((stage): stage is RawUnitStage => Boolean(stage))
+        : [];
+      const stages = rawStages.map((stage) => ({
+        name: toStringValue(stage.name),
+        files: toNumberValue(stage.files),
+        done: stage.done === true,
+        active: false,
+      }));
+      const matchesLive = Boolean(liveUnit) && (liveUnit === dir.toLowerCase() || liveUnit === id.toLowerCase());
+      const liveStage = stages.find((stage) => stage.name === live.stage)?.name ?? '';
+      const pendingStage = stages.find((stage) => !stage.done)?.name ?? '';
+      const currentStage =
+        status === 'completed'
+          ? (stages[stages.length - 1]?.name ?? '')
+          : matchesLive && liveStage
+            ? liveStage
+            : pendingStage || (stages[stages.length - 1]?.name ?? '');
+      const activeStageName = matchesLive && liveStage ? liveStage : status === 'running' ? currentStage : '';
+      return {
+        id,
+        dir,
+        name: toStringValue(raw.name) || dir,
+        kind: toStringValue(raw.kind),
+        complexity: toStringValue(raw.complexity),
+        deploy: toStringValue(raw.deploy),
+        responsibilities: toStringValue(raw.responsibilities),
+        bolt: toStringValue(raw.bolt),
+        status,
+        percent: Math.round(toNumberValue(raw.percent)),
+        stages: stages.map((stage) => ({
+          ...stage,
+          active: Boolean(activeStageName) && stage.name === activeStageName,
+        })),
+        currentStage,
+      } satisfies UnitView;
+    });
+}
+
 /**
  * Adapta `GET /api/intent` al detalle de un intent. La etapa activa sale del
  * audit (`live.stage`) y, si este no informa, del estado declarado (`current`):
@@ -343,6 +470,7 @@ export function adaptIntentDetail(raw: RawIntentDetail | null | undefined): Inte
       timingEvents: [],
       workflowOpen: false,
       available: false,
+      units: [],
     };
   }
 
@@ -389,6 +517,7 @@ export function adaptIntentDetail(raw: RawIntentDetail | null | undefined): Inte
       : [],
     workflowOpen: raw.workflowOpen === true,
     available: raw.unreadable !== true,
+    units: adaptUnits(raw.units, live),
   };
 }
 

@@ -410,16 +410,25 @@ test('GET /events exige mismo origen y x-viewer-token antes de abrir SSE', async
   });
   assertProblem(foreign, 403, '/problems/origin-not-allowed');
   assert.equal(foreign.headers['Content-Type'].startsWith('application/problem+json'), true);
-  assert.equal(foreign.chunks.some((chunk) => chunk.includes('text/event-stream')), false);
+  assert.equal(
+    foreign.chunks.some((chunk) => chunk.includes('text/event-stream')),
+    false,
+  );
 
   const missingToken = await call(`/api/pre-construction/events?intent=${workspace.intent}`, { token: false });
   assertProblem(missingToken, 403, '/problems/forbidden');
-  assert.equal(missingToken.chunks.some((chunk) => chunk.includes('text/event-stream')), false);
+  assert.equal(
+    missingToken.chunks.some((chunk) => chunk.includes('text/event-stream')),
+    false,
+  );
   const invalidToken = await call(`/api/pre-construction/events?intent=${workspace.intent}`, {
     headers: { 'x-viewer-token': 'token-incorrecto' },
   });
   assertProblem(invalidToken, 403, '/problems/forbidden');
-  assert.equal(invalidToken.chunks.some((chunk) => chunk.includes('text/event-stream')), false);
+  assert.equal(
+    invalidToken.chunks.some((chunk) => chunk.includes('text/event-stream')),
+    false,
+  );
 
   const missing = await call('/api/pre-construction/events');
   assertProblem(missing, 400, '/problems/invalid-request');

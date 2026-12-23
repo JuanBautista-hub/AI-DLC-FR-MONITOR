@@ -1,4 +1,17 @@
-import { Component, ElementRef, Injector, OnInit, afterNextRender, effect, inject, viewChild } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  OnInit,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AiViewComponent } from '../ai/ai-view/ai-view.component';
@@ -7,10 +20,12 @@ import { AiActionsService } from '../ai/ai-actions.service';
 import { ViewerStateService } from '../intents/services/viewer-state.service';
 import { PreConstructionBannerComponent } from '../pre-construction/pre-construction-banner/pre-construction-banner.component';
 import { PreConstructionRemindersService } from '../pre-construction/services/pre-construction-reminders.service';
+import { NewIntentDialogComponent } from '../cli/new-intent-dialog/new-intent-dialog.component';
 
 interface ShellTab {
   readonly key: string;
   readonly label: string;
+  readonly hint: string;
   readonly icon: string;
   readonly enabled: boolean;
 }
@@ -22,68 +37,132 @@ interface ShellTab {
 @Component({
   selector: 'app-shell',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, AiViewComponent, PreConstructionBannerComponent],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    AiViewComponent,
+    PreConstructionBannerComponent,
+    NewIntentDialogComponent,
+  ],
   template: `
-    <header
-      class="viewer-header h-auto min-h-[3.75rem] flex-wrap px-3 py-2 bg-[color-mix(in_srgb,var(--color-panel)_96%,transparent)]"
-    >
-      <div class="brand min-w-0">
-        <span class="logo">AI</span>
-        <div class="min-w-0">
-          <div class="brand-title">AI-DLC</div>
-          <div class="brand-sub">Observabilidad del visor</div>
-        </div>
-      </div>
-      <nav
-        class="viewer-nav flex flex-wrap items-center gap-1 ms-auto max-[52rem]:w-full max-[52rem]:ms-0"
-        aria-label="Secciones"
+    <header class="viewer-header flex flex-wrap min-h-12 h-auto px-0 py-0 border-b border-border bg-bg">
+      <div
+        class="mx-auto flex min-h-12 w-full max-w-[1600px] min-w-0 flex-wrap items-center gap-x-6 gap-y-1 px-4 py-1.5 sm:px-8"
       >
-        @for (tab of tabs; track tab.key) {
-          @if (tab.enabled) {
-            <a
-              class="btn gap-2 border-transparent whitespace-nowrap [&:not(.primary):not(:hover)]:bg-transparent"
-              [routerLink]="['/', tab.key]"
-              routerLinkActive="primary"
-              ariaCurrentWhenActive="page"
-              [attr.data-testid]="'tab-' + tab.key"
+        <div class="brand min-w-0 shrink-0">
+          <span class="logo">AI</span>
+          <div class="brand-title">AI-DLC</div>
+        </div>
+        <nav class="viewer-nav flex min-w-0 flex-wrap items-center gap-x-[22px] gap-y-1.5" aria-label="Secciones">
+          @for (tab of visibleTabs(); track tab.key) {
+            @if (tab.enabled) {
+              <a
+                class="shell-nav-tab"
+                [routerLink]="['/', tab.key]"
+                routerLinkActive="is-active"
+                ariaCurrentWhenActive="page"
+                [attr.title]="tab.hint"
+                [attr.data-testid]="'tab-' + tab.key"
+              >
+                <span>{{ tab.label }}</span>
+                @if (tab.key === 'approvals' && approvals.pending().length > 0) {
+                  <span
+                    data-testid="approvals-count"
+                    class="approval-count inline-flex items-center justify-center min-w-[0.95rem] h-[0.95rem] rounded-full bg-red text-white text-[0.56rem] font-bold px-1"
+                    [attr.aria-label]="approvals.pending().length + ' aprobaciones pendientes'"
+                    >{{ approvals.pending().length }}</span
+                  >
+                }
+              </a>
+            } @else {
+              <span
+                class="shell-nav-tab is-disabled"
+                aria-disabled="true"
+                [attr.title]="tab.hint + ' (llega en otra unidad)'"
+                [attr.data-testid]="'tab-' + tab.key"
+              >
+                <span>{{ tab.label }}</span>
+              </span>
+            }
+          }
+        </nav>
+        <div class="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-x-5 gap-y-1">
+          @if (viewerState.spaces().length > 1) {
+            <label
+              class="inline-flex h-8 items-center gap-1.5 text-[0.6875rem]"
+              [attr.title]="'Espacio activo: ' + viewerState.activeSpace()"
             >
-              <i [class]="'fa-solid ' + tab.icon" aria-hidden="true"></i>
-              <span>{{ tab.label }}</span>
-              @if (tab.key === 'approvals' && approvals.pending().length > 0) {
-                <span
-                  data-testid="approvals-count"
-                  class="approval-count inline-flex items-center justify-center min-w-[1.2rem] h-[1.2rem] rounded-full bg-[#dc2626] text-white text-[0.7rem] font-bold px-1"
-                  [attr.aria-label]="approvals.pending().length + ' aprobaciones pendientes'"
-                  >{{ approvals.pending().length }}</span
-                >
-              }
-            </a>
-          } @else {
+              <span class="text-[#94a3b8]">Espacio</span>
+              <span class="sr-only">Espacio activo</span>
+              <select
+                data-testid="space-selector"
+                class="h-8 cursor-pointer border-0 bg-transparent p-0 text-[0.6875rem] font-semibold text-ink outline-0 focus-visible:outline-2 focus-visible:outline-brand"
+                aria-label="Espacio activo"
+                [value]="viewerState.activeSpace()"
+                (change)="onSpaceChange($event)"
+              >
+                @for (space of viewerState.spaces(); track space.name) {
+                  <option
+                    class="bg-panel text-ink"
+                    [value]="space.name"
+                    [selected]="space.name === viewerState.activeSpace()"
+                  >
+                    {{ space.name }}
+                  </option>
+                }
+              </select>
+              <i class="fa-solid fa-chevron-down text-[0.45rem] text-[#94a3b8]" aria-hidden="true"></i>
+            </label>
+          } @else if (viewerState.activeSpace()) {
             <span
-              class="btn gap-2 border-transparent whitespace-nowrap [&:not(.primary):not(:hover)]:bg-transparent opacity-50 cursor-not-allowed"
-              aria-disabled="true"
-              [attr.title]="tab.label + ' llega en otra unidad'"
-              [attr.data-testid]="'tab-' + tab.key"
+              data-testid="space-indicator"
+              class="inline-flex h-8 items-center gap-1.5 text-[0.6875rem]"
+              [attr.title]="'Espacio activo: ' + viewerState.activeSpace()"
             >
-              <i [class]="'fa-solid ' + tab.icon" aria-hidden="true"></i>
-              <span>{{ tab.label }}</span>
+              <span class="text-[#94a3b8]">Espacio</span>
+              <span class="font-semibold text-ink">{{ viewerState.activeSpace() }}</span>
             </span>
           }
-        }
-        <button
-          type="button"
-          class="btn ai-toggle gap-2 border-transparent whitespace-nowrap [&:not(.primary):not(:hover)]:bg-transparent aria-expanded:text-brand [&[aria-expanded=true]:not(.primary)]:bg-brand-soft!"
-          data-testid="tab-ai"
-          aria-controls="assistant-panel"
-          [attr.aria-expanded]="assistantOpen"
-          (click)="toggleAssistant($event, panel)"
-        >
-          <i class="fa-solid fa-robot" aria-hidden="true"></i> IA
-        </button>
-      </nav>
+          @if (hasProject()) {
+            <span class="inline-flex min-w-0 items-center gap-2">
+              <span
+                class="inline-flex h-8 min-w-0 items-center gap-1.5 text-[0.6875rem]"
+                data-testid="active-project"
+                [attr.title]="'Proyecto activo: ' + projectName()"
+              >
+                <span class="text-[#94a3b8]">Proyecto</span>
+                <span class="max-w-[12rem] truncate font-semibold text-ink">{{ projectName() }}</span>
+              </span>
+              <a
+                class="inline-flex h-8 w-5 shrink-0 items-center justify-center text-brand transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                data-testid="change-project"
+                routerLink="/project"
+                aria-label="Cambiar proyecto"
+                title="Cambiar proyecto"
+              >
+                <i class="fa-solid fa-arrow-right-arrow-left text-[12px]" aria-hidden="true"></i>
+              </a>
+            </span>
+          }
+          <span class="h-5 w-px shrink-0 bg-border" aria-hidden="true"></span>
+          <button
+            type="button"
+            class="shell-text-action"
+            data-testid="new-intent-open"
+            title="Preparar un comando para lanzar un intent desde la terminal del agente"
+            (click)="newIntentOpen.set(true)"
+          >
+            + Lanzar intent
+          </button>
+        </div>
+      </div>
     </header>
 
     <app-pre-construction-banner />
+    @if (newIntentOpen()) {
+      <app-new-intent-dialog (closed)="newIntentOpen.set(false)" />
+    }
 
     <main class="flex-1 min-h-0">
       <router-outlet />
@@ -171,15 +250,21 @@ interface ShellTab {
 export class AppShellComponent implements OnInit {
   protected readonly approvals = inject(ApprovalsStateService);
   protected readonly aiActions = inject(AiActionsService);
-  private readonly viewerState = inject(ViewerStateService);
+  protected readonly viewerState = inject(ViewerStateService);
   private readonly preConstruction = inject(PreConstructionRemindersService);
+  private readonly http = inject(HttpClient);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly launcher = viewChild<ElementRef<HTMLButtonElement>>('launcher');
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   private lastAssistantTrigger?: HTMLElement;
   private openedActionId = '';
   protected assistantOpen = false;
   protected assistantExpanded = false;
+  protected readonly newIntentOpen = signal(false);
+  protected readonly hasProject = signal(true);
+  protected readonly projectName = signal('');
+  private readonly onProjectChanged = (): void => this.loadProjectSelection();
 
   constructor() {
     effect(() => {
@@ -209,10 +294,35 @@ export class AppShellComponent implements OnInit {
       .subscribe((params) => {
         if (params.get('assistant') === '1') this.assistantOpen = true;
       });
+    this.destroyRef.onDestroy(() => {
+      if (typeof window !== 'undefined') window.removeEventListener('viewer-project-changed', this.onProjectChanged);
+    });
   }
 
   ngOnInit(): void {
+    this.viewerState.loadSpaces();
     this.approvals.load();
+    this.loadProjectSelection();
+    if (typeof window !== 'undefined') window.addEventListener('viewer-project-changed', this.onProjectChanged);
+  }
+
+  private loadProjectSelection(): void {
+    this.http.get<{ active?: { name?: unknown } | null }>('/api/workspaces').subscribe({
+      next: (response) => {
+        const active = response?.active ?? null;
+        this.hasProject.set(Boolean(active));
+        this.projectName.set(active && typeof active.name === 'string' ? active.name : '');
+      },
+      error: () => {
+        this.hasProject.set(false);
+        this.projectName.set('');
+      },
+    });
+  }
+
+  protected onSpaceChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement | null)?.value ?? '';
+    if (value) this.viewerState.setActiveSpace(value);
   }
 
   protected toggleAssistant(event: MouseEvent, panel: HTMLElement): void {
@@ -240,12 +350,58 @@ export class AppShellComponent implements OnInit {
     this.minimizeAssistant();
   }
   readonly tabs: readonly ShellTab[] = [
-    { key: 'intents', label: 'Intents', icon: 'fa-diagram-project', enabled: true },
-    { key: 'workspace', label: 'Workspace', icon: 'fa-book-open', enabled: true },
-    { key: 'approvals', label: 'Aprobaciones', icon: 'fa-square-check', enabled: true },
-    { key: 'design', label: 'Diseño', icon: 'fa-database', enabled: true },
-    { key: 'activity', label: 'Actividad', icon: 'fa-wave-square', enabled: true },
-    { key: 'project', label: 'Proyecto', icon: 'fa-folder-open', enabled: true },
-    { key: 'terminal', label: 'Terminal', icon: 'fa-terminal', enabled: true },
+    {
+      key: 'intents',
+      label: 'Intents',
+      hint: 'Lista de intents con sus etapas, artefactos y estado',
+      icon: 'fa-diagram-project',
+      enabled: true,
+    },
+    {
+      key: 'codekb',
+      label: 'Base de código',
+      hint: 'Explorador del conocimiento y documentación del proyecto',
+      icon: 'fa-book-open',
+      enabled: true,
+    },
+    {
+      key: 'approvals',
+      label: 'Aprobaciones',
+      hint: 'Aprobaciones pendientes e historial de decisiones',
+      icon: 'fa-square-check',
+      enabled: true,
+    },
+    {
+      key: 'design',
+      label: 'Diseño y mockups',
+      hint: 'Esquema de base de datos y mockups previos a Construction',
+      icon: 'fa-database',
+      enabled: true,
+    },
+    {
+      key: 'activity',
+      label: 'Actividad',
+      hint: 'Registro cronológico de actividad y auditoría',
+      icon: 'fa-wave-square',
+      enabled: true,
+    },
+    {
+      key: 'project',
+      label: 'Carpeta del proyecto',
+      hint: 'Cambiar la carpeta del proyecto abierto',
+      icon: 'fa-folder-open',
+      enabled: true,
+    },
+    {
+      key: 'terminal',
+      label: 'Archivos y terminal',
+      hint: 'Archivos editados, visor de documentos y terminal del agente',
+      icon: 'fa-terminal',
+      enabled: true,
+    },
   ];
+
+  protected readonly visibleTabs = computed(() =>
+    this.tabs.filter((tab) => tab.key !== 'project' || !this.hasProject()),
+  );
 }

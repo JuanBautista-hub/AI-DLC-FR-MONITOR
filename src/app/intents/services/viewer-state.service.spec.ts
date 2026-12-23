@@ -1,7 +1,13 @@
 import { TestBed } from '@angular/core/testing';
-import { Observable, Subject } from 'rxjs';
+import { Observable, Subject, of } from 'rxjs';
 
-import { adaptIntentDetail, type IntentDetail, type IntentView, type ViewerEvent } from '../models/intent-view.models';
+import {
+  adaptIntentDetail,
+  type IntentDetail,
+  type IntentView,
+  type SpaceView,
+  type ViewerEvent,
+} from '../models/intent-view.models';
 import { ToastService } from '../../shared/toast/toast.service';
 import { ViewerDataService, ViewerProblemError } from './viewer-data.service';
 import { ViewerStateService } from './viewer-state.service';
@@ -13,10 +19,27 @@ class FakeViewerDataService {
 
   intentsCalls = 0;
   detailCalls = 0;
+  eventsCalls = 0;
   lastDetailId = '';
+  active = 'default';
+  intentsSpace = '';
+  spaces: SpaceView[] = [
+    { name: 'default', default: true },
+    { name: 'alpha', default: false },
+  ];
+  readonly activeSpace = (): string => this.active;
+
+  setActiveSpace(space: string): void {
+    this.active = space;
+  }
+
+  getSpaces(): Observable<SpaceView[]> {
+    return of(this.spaces);
+  }
 
   getIntents(): Observable<IntentView[]> {
     this.intentsCalls += 1;
+    this.intentsSpace = this.active;
     return this.intentsSubject.asObservable();
   }
 
@@ -27,6 +50,7 @@ class FakeViewerDataService {
   }
 
   subscribeEvents(): Observable<ViewerEvent> {
+    this.eventsCalls += 1;
     return this.eventsSubject.asObservable();
   }
 }
@@ -259,5 +283,31 @@ describe('ViewerStateService', () => {
 
     expect(reflected).toBeTrue();
     expect(elapsedMs).toBeLessThan(SSE_BUDGET_MS);
+  });
+
+  it('carga el catálogo de spaces disponible', () => {
+    service.loadSpaces();
+    expect(service.spaces().map((space) => space.name)).toEqual(['default', 'alpha']);
+    expect(service.activeSpace()).toBe('default');
+  });
+
+  it('al cambiar de space limpia la selección, recarga intents y reconecta SSE', () => {
+    service.load();
+    data.intentsSubject.next([intent('261204-adopcion-aidlc')]);
+    service.select('261204-adopcion-aidlc');
+    data.detailSubject.next(detail('code-generation'));
+    const eventsBefore = data.eventsCalls;
+    const intentsBefore = data.intentsCalls;
+
+    service.setActiveSpace('alpha');
+
+    expect(service.activeSpace()).toBe('alpha');
+    expect(service.selectedId()).toBeNull();
+    expect(service.selected()).toBeNull();
+    expect(service.intents()).toEqual([]);
+    expect(data.active).toBe('alpha');
+    expect(data.intentsCalls).toBe(intentsBefore + 1);
+    expect(data.intentsSpace).toBe('alpha');
+    expect(data.eventsCalls).toBe(eventsBefore + 1);
   });
 });

@@ -4,8 +4,11 @@ import { readFileSync } from 'node:fs';
 import { createAiHandler } from './ai-routes';
 import { createApprovalHandler } from './approval-routes';
 import { createTerminalHandler } from './terminal-routes';
+import { createCliHandler } from './cli-routes';
 import { createWorkspaceHandler } from './workspace-routes';
+import { createSpacesHandler } from './spaces-routes';
 import { createPreConstructionHandler } from './pre-construction-routes';
+import { createCodekbHandler } from './codekb-routes';
 import { createMcpAdapter } from '../adapters/mcp';
 import * as http from '../lib/http';
 import * as configModule from '../infra/config';
@@ -21,11 +24,20 @@ import * as project from '../services/project';
 import * as files from '../services/files';
 import * as preConstructionReminders from '../services/pre-construction-reminders';
 import * as preConstructionDesign from '../services/pre-construction-design';
+import * as codekb from '../services/codekb';
+import * as spaces from '../services/spaces';
+import * as commandCatalog from '../services/command-catalog';
 
 const config = configModule.config;
 
 export const handleAi = createAiHandler(config, http, ai);
 export const handleTerminal = createTerminalHandler({ config, http, terminal: agent });
+export const handleCli = createCliHandler({
+  config,
+  http,
+  agent,
+  catalog: { list: commandCatalog.listRunners, build: commandCatalog.buildLaunchCommand },
+});
 export const handleApprovals = createApprovalHandler({
   config,
   http,
@@ -42,11 +54,13 @@ export const handleWorkspace = createWorkspaceHandler({
   project,
   files,
 });
+export const handleSpaces = createSpacesHandler({ http, spaces });
 export const handlePreConstruction = createPreConstructionHandler({
   config,
   http,
   reminders: preConstructionReminders,
   design: preConstructionDesign,
-  activeIntent: () => aidlc.activeIntentName(),
+  activeIntent: (space?: string) => aidlc.activeIntentName(space),
 });
+export const handleCodekb = createCodekbHandler({ http, codekb });
 export const mcp = createMcpAdapter({ store, aidlc, filesystem });

@@ -91,6 +91,57 @@ export class PreConstructionRemindersService implements OnDestroy {
   private viewerEventsSub: Subscription | null = null;
   private streamAbort: AbortController | null = null;
   private lastEventId = '';
+  private previousSpace = '';
+  private stopSpaceListener: (() => void) | null = null;
+
+  constructor() {
+    const service = this.viewerData as {
+      activeSpace?: () => string;
+      onSpaceChange?: (listener: (space: string) => void) => () => void;
+    };
+    this.previousSpace = typeof service.activeSpace === 'function' ? service.activeSpace() : '';
+    if (typeof service.onSpaceChange === 'function') {
+      this.stopSpaceListener = service.onSpaceChange((space) => {
+        if (!space || space === this.previousSpace) return;
+        this.previousSpace = space;
+        this.resetForSpaceChange();
+      });
+    }
+  }
+
+  private resetForSpaceChange(): void {
+    this.loadGeneration += 1;
+    this.abortPreConstructionStream();
+    this.loadSub?.unsubscribe();
+    this.intentDetailSub?.unsubscribe();
+    this.currentIntent = '';
+    this.lastEventId = '';
+    this._configuration.set(defaultConfiguration());
+    this._applicability.set({ database: 'not-applicable', uiMockups: 'not-applicable' });
+    this._prompts.set({ database: '', uiMockups: '' });
+    this._artifacts.set(defaultDesignArtifacts(''));
+    this._intent.set('');
+    this._loading.set(false);
+    this._error.set(null);
+    this._notice.set(null);
+    this._inConstruction.set(false);
+    this._connectionState.set('disconnected');
+  }
+
+  private currentSpace(): string {
+    const service = this.viewerData as { activeSpace?: () => string };
+    return typeof service.activeSpace === 'function' ? service.activeSpace() : '';
+  }
+
+  private spaceParams(extra: Record<string, string | number> = {}): Record<string, string | number> {
+    const space = this.currentSpace();
+    return space && space !== 'default' ? { ...extra, space } : extra;
+  }
+
+  private spaceBody(extra: Record<string, unknown> = {}): Record<string, unknown> {
+    const space = this.currentSpace();
+    return space && space !== 'default' ? { ...extra, space } : extra;
+  }
 
   /** Carga el estado del intent seleccionado y abre las suscripciones SSE. */
   load(intentSlug: string): void {
@@ -112,13 +163,13 @@ export class PreConstructionRemindersService implements OnDestroy {
           forkJoin({
             reminders: this.http
               .get<unknown>('/api/pre-construction/reminders', {
-                params: { intent: slug },
+                params: this.spaceParams({ intent: slug }),
                 headers: { 'x-viewer-token': token },
               })
               .pipe(timeout(REQUEST_TIMEOUT_MS)),
             artifacts: this.http
               .get<unknown>('/api/pre-construction/artifacts', {
-                params: { intent: slug },
+                params: this.spaceParams({ intent: slug }),
                 headers: { 'x-viewer-token': token },
               })
               .pipe(timeout(REQUEST_TIMEOUT_MS)),
@@ -197,11 +248,9 @@ export class PreConstructionRemindersService implements OnDestroy {
     if (!slug) return;
     await this.runAction(
       this.actionRequest((token) =>
-        this.http.post<unknown>(
-          '/api/pre-construction/reminders/continue',
-          { intent: slug },
-          { headers: { 'x-viewer-token': token } },
-        ),
+        this.http.post<unknown>('/api/pre-construction/reminders/continue', this.spaceBody({ intent: slug }), {
+          headers: { 'x-viewer-token': token },
+        }),
       ),
       slug,
       generation,
@@ -217,8 +266,8 @@ export class PreConstructionRemindersService implements OnDestroy {
       this.actionRequest((token) =>
         this.http.post<unknown>(
           `/api/pre-construction/reminders/${encodeURIComponent(reminder)}/disable`,
-          { intent: slug },
-          { params: { intent: slug }, headers: { 'x-viewer-token': token } },
+          this.spaceBody({ intent: slug }),
+          { params: this.spaceParams({ intent: slug }), headers: { 'x-viewer-token': token } },
         ),
       ),
       slug,
@@ -235,7 +284,7 @@ export class PreConstructionRemindersService implements OnDestroy {
       this.actionRequest((token) =>
         this.http.post<unknown>(
           `/api/pre-construction/reminders/${encodeURIComponent(reminder)}/approve`,
-          { intent: slug },
+          this.spaceBody({ intent: slug }),
           { headers: { 'x-viewer-token': token } },
         ),
       ),
@@ -245,6 +294,8 @@ export class PreConstructionRemindersService implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.stopSpaceListener?.();
+    this.stopSpaceListener = null;
     this.loadGeneration += 1;
     this.clearReconnectTimer();
     this.loadSub?.unsubscribe();
@@ -262,7 +313,7 @@ export class PreConstructionRemindersService implements OnDestroy {
   private ensureToken(): Observable<string> {
     if (this.token) return of(this.token);
     if (this.tokenRequest) return this.tokenRequest;
-    this.tokenRequest = this.http.get<{ token?: string | null }>('/api/overview').pipe(
+    this.tokenRequest = this.http.get<{ token?: string | null }>('/api/overview', { params: this.spaceParams() }).pipe(
       timeout(REQUEST_TIMEOUT_MS),
       map((overview) => {
         const token = overview && typeof overview.token === 'string' ? overview.token : '';
@@ -358,7 +409,10 @@ export class PreConstructionRemindersService implements OnDestroy {
       if (!this.isCurrent(slug, generation) || controller.signal.aborted) return;
       const headers = new Headers({ Accept: 'text/event-stream', 'x-viewer-token': token });
       if (this.lastEventId) headers.set('Last-Event-ID', this.lastEventId);
-      const response = await fetch(`/api/pre-construction/events?intent=${encodeURIComponent(slug)}`, {
+      const eventParams = new URLSearchParams({ intent: slug });
+      const activeSpace = this.currentSpace();
+      if (activeSpace && activeSpace !== 'default') eventParams.set('space', activeSpace);
+      const response = await fetch(`/api/pre-construction/events?${eventParams.toString()}`, {
         method: 'GET',
         headers,
         credentials: 'same-origin',

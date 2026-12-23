@@ -1,4 +1,5 @@
 # language: es
+@design-view
 Característica: Vista de Diseño (Pre-Construction)
   Como desarrollador/operador de AI-DLC
   Quiero revisar los artefactos de diseño y los recordatorios opcionales en la vista Diseño

@@ -1,5 +1,6 @@
 'use strict';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { resolveSpace, spaceFromQuery } from '../services/spaces';
 
 // Rutas HTTP JSON (contrato C1) y stream SSE nuevo (contrato C2) de los
 // recordatorios opcionales de Pre-Construction. Las rutas HTTP exigen mismo
@@ -40,7 +41,7 @@ export function createPreConstructionHandler(deps: {
   http: PreConstructionHttp;
   reminders: any;
   design?: any;
-  activeIntent?: () => string;
+  activeIntent?: (space?: string) => string;
 }) {
   const { config, reminders } = deps;
   const { send, sendProblem, sameOrigin, readBody, PROBLEMS } = deps.http;
@@ -50,12 +51,17 @@ export function createPreConstructionHandler(deps: {
   let eventSeq = 0;
   let pollTimer: ReturnType<typeof setInterval> | null = null;
 
-  function activeIntentSlug(): string {
+  function activeIntentSlug(space: string): string {
     try {
-      return typeof deps.activeIntent === 'function' ? String(deps.activeIntent() || '').trim() : '';
+      return typeof deps.activeIntent === 'function' ? String(deps.activeIntent(space) || '').trim() : '';
     } catch {
       return '';
     }
+  }
+
+  function spaceFor(url: URL, body?: any): string {
+    const bodySpace = body && typeof body.space === 'string' ? body.space : undefined;
+    return resolveSpace(spaceFromQuery(url) ?? bodySpace).space;
   }
 
   function sendProblemFor(res: ServerResponse, status: number, problem: ProblemShape, url: URL): void {
@@ -213,11 +219,16 @@ export function createPreConstructionHandler(deps: {
   function ensurePolling(): void {
     if (pollTimer || connections.size === 0) return;
     pollTimer = setInterval(() => {
-      const intents = new Set<string>();
-      for (const connection of connections) intents.add(connection.intent);
-      for (const intent of intents) {
+      const scopes = new Map<string, { intent: string; space: string }>();
+      for (const connection of connections) {
+        scopes.set(`${connection.space}|${connection.intent}`, {
+          intent: connection.intent,
+          space: connection.space,
+        });
+      }
+      for (const { intent, space } of scopes.values()) {
         try {
-          reminders.checkArtifacts(intent);
+          reminders.checkArtifacts(intent, space);
         } catch {
           /* la siguiente lectura reintenta; nunca bloquea el stream */
         }
@@ -226,13 +237,19 @@ export function createPreConstructionHandler(deps: {
     if (typeof pollTimer.unref === 'function') pollTimer.unref();
   }
 
-  function handleServiceChange(change: { reminders?: boolean; artifacts?: boolean; intent?: string }): void {
+  function handleServiceChange(change: {
+    reminders?: boolean;
+    artifacts?: boolean;
+    intent?: string;
+    space?: string;
+  }): void {
     if (!change || connections.size === 0) return;
     for (const connection of [...connections]) {
+      if (change.space && connection.space !== change.space) continue;
       if (change.intent && connection.intent !== change.intent) continue;
       if (change.reminders) {
         try {
-          const state = reminders.getState(connection.intent);
+          const state = reminders.getState(connection.intent, connection.space);
           if (state) writeSseEvent(connection, { event: 'reminders', ...state });
         } catch {
           /* un fallo de lectura no cierra el stream */
@@ -240,7 +257,7 @@ export function createPreConstructionHandler(deps: {
       }
       if (change.artifacts) {
         try {
-          const artifacts = reminders.getArtifacts(connection.intent);
+          const artifacts = reminders.getArtifacts(connection.intent, connection.space);
           if (artifacts) writeSseEvent(connection, { event: 'artifacts', artifacts });
         } catch {
           /* un fallo de lectura no cierra el stream */
@@ -253,12 +270,12 @@ export function createPreConstructionHandler(deps: {
     reminders.subscribe(handleServiceChange);
   }
 
-  function openEventStream(req: IncomingMessage, res: ServerResponse, url: URL, intent: string): void {
+  function openEventStream(req: IncomingMessage, res: ServerResponse, url: URL, intent: string, space: string): void {
     let state;
     let artifacts;
     try {
-      state = reminders.getState(intent);
-      artifacts = reminders.getArtifacts(intent);
+      state = reminders.getState(intent, space);
+      artifacts = reminders.getArtifacts(intent, space);
     } catch (error) {
       handleRouteError(res, url, error);
       return;
@@ -278,7 +295,7 @@ export function createPreConstructionHandler(deps: {
       Connection: 'keep-alive',
     });
     res.write('retry: 3000\n\n');
-    const connection: any = { res, intent, heartbeat: null, closed: false };
+    const connection: any = { res, intent, space, heartbeat: null, closed: false };
     connections.add(connection);
     writeSseEvent(connection, { event: 'reminders', ...state });
     writeSseEvent(connection, { event: 'artifacts', artifacts });
@@ -313,7 +330,14 @@ export function createPreConstructionHandler(deps: {
         sendProblemFor(res, 400, { ...PROBLEMS.invalidRequest, detail: query.error }, url);
         return true;
       }
-      openEventStream(req, res, url, query.intent as string);
+      let space: string;
+      try {
+        space = spaceFor(url);
+      } catch (error) {
+        handleRouteError(res, url, error);
+        return true;
+      }
+      openEventStream(req, res, url, query.intent as string, space);
       return true;
     }
 
@@ -341,7 +365,7 @@ export function createPreConstructionHandler(deps: {
         return true;
       }
       try {
-        const state = reminders.getState(query.intent);
+        const state = reminders.getState(query.intent, spaceFor(url));
         if (!state) {
           sendProblemFor(
             res,
@@ -367,8 +391,9 @@ export function createPreConstructionHandler(deps: {
       const parsed = await readJsonBody(req, res, url);
       if (!parsed.ok) return true;
       try {
-        const selected = (query.intent || activeIntentSlug() || '').trim();
-        const state = reminders.updateConfiguration(parsed.body, selected);
+        const space = spaceFor(url, parsed.body);
+        const selected = (query.intent || activeIntentSlug(space) || '').trim();
+        const state = reminders.updateConfiguration(parsed.body, selected, space);
         send(res, 200, state);
       } catch (error) {
         handleRouteError(res, url, error);
@@ -385,7 +410,7 @@ export function createPreConstructionHandler(deps: {
         return true;
       }
       try {
-        const state = reminders.continueToConstruction(intentBody.intent);
+        const state = reminders.continueToConstruction(intentBody.intent, spaceFor(url, parsed.body));
         if (!state) {
           sendProblemFor(
             res,
@@ -419,8 +444,9 @@ export function createPreConstructionHandler(deps: {
         return true;
       }
       try {
-        const selected = (query.intent || activeIntentSlug() || '').trim();
-        const state = reminders.disableReminder(reminderKey, selected);
+        const space = spaceFor(url);
+        const selected = (query.intent || activeIntentSlug(space) || '').trim();
+        const state = reminders.disableReminder(reminderKey, selected, space);
         if (!state) {
           sendProblemFor(
             res,
@@ -456,7 +482,7 @@ export function createPreConstructionHandler(deps: {
         return true;
       }
       try {
-        const state = reminders.approveReminder(reminderKey, intentBody.intent);
+        const state = reminders.approveReminder(reminderKey, intentBody.intent, spaceFor(url, parsed.body));
         if (!state) {
           sendProblemFor(
             res,
@@ -484,7 +510,7 @@ export function createPreConstructionHandler(deps: {
         return true;
       }
       try {
-        const artifacts = reminders.getArtifacts(query.intent);
+        const artifacts = reminders.getArtifacts(query.intent, spaceFor(url));
         if (!artifacts) {
           sendProblemFor(
             res,

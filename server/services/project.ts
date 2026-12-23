@@ -6,7 +6,11 @@ const { readText, isDir, listDir, expandPath, path } = require('../lib/fs-utils'
 const { spaceDir } = require('./aidlc');
 const watcher = require('./watcher');
 const db = require('../infra/db');
-import type { SettingsPort } from '../adapters/ports';
+import type { SettingsPort, WorkspacesPort } from '../adapters/ports';
+
+function workspaceName(projectRoot: string): string {
+  return path.basename(path.resolve(projectRoot)) || projectRoot;
+}
 
 export function createProjectService(deps: {
   config: { root: string; projectRoot: string; layers: string[] };
@@ -17,10 +21,11 @@ export function createProjectService(deps: {
     expandPath(path: string): string;
   };
   settings: SettingsPort;
-  spaceDir(): { space: string; dir: string };
+  workspaces: WorkspacesPort;
+  spaceDir(space?: unknown): { space: string; dir: string };
   restartWatcher(): void;
 }) {
-  const { config, settings: db, spaceDir } = deps;
+  const { config, settings: db, spaceDir, workspaces } = deps;
   const { readText, isDir, listDir, expandPath } = deps.filesystem;
   function readPkg(dir) {
     try {
@@ -64,7 +69,7 @@ export function createProjectService(deps: {
     };
   }
 
-  function getProjectInfo() {
+  function getProjectInfo(space?: unknown) {
     const projectRoot = config.projectRoot;
     const packages = [
       packageInfo('Backend', projectRoot),
@@ -82,13 +87,17 @@ export function createProjectService(deps: {
     const images = [...compose.matchAll(/^\s*image:\s*(\S+)/gm)].map((m) => m[1]);
     const nvmrc = (readText(path.join(projectRoot, '.nvmrc')) || '').trim();
     const docs = [];
-    const { space, dir: spacePath } = spaceDir();
+    const { space: selectedSpace, dir: spacePath } = spaceDir(space);
     const codekb = path.join(spacePath, 'codekb');
     for (const proj of listDir(codekb)) {
       if (!proj.isDirectory()) continue;
       for (const f of listDir(path.join(codekb, proj.name))) {
         if (f.isFile() && f.name.endsWith('.md'))
-          docs.push({ project: proj.name, name: f.name, path: `spaces/${space}/codekb/${proj.name}/${f.name}` });
+          docs.push({
+            project: proj.name,
+            name: f.name,
+            path: `spaces/${selectedSpace}/codekb/${proj.name}/${f.name}`,
+          });
       }
     }
     return { root: projectRoot, packages, modules, migrations, images, nvmrc, docs, layers: config.layers };
@@ -132,6 +141,28 @@ export function createProjectService(deps: {
     };
   }
 
+  // Lista los workspaces registrados en la base de datos local, marcando el activo.
+  // Si no hay un proyecto válido seleccionado no se registra ninguna ruta implícita.
+  function listWorkspaces() {
+    let rows = workspaces.listWorkspaces();
+    if (!isDir(config.root) || !isDir(config.projectRoot)) {
+      return rows.map((item) => ({ ...item, current: false }));
+    }
+    const activePath = path.resolve(config.projectRoot);
+    if (!rows.some((item) => path.resolve(item.path) === activePath)) {
+      const now = new Date().toISOString();
+      workspaces.saveWorkspace({
+        path: activePath,
+        root: path.resolve(config.root),
+        name: workspaceName(activePath),
+        createdAt: now,
+        lastOpenedAt: now,
+      });
+      rows = workspaces.listWorkspaces();
+    }
+    return rows.map((item) => ({ ...item, current: path.resolve(item.path) === activePath }));
+  }
+
   // Cambia la raíz AI-DLC y el proyecto en caliente (la carpeta debe contener aidlc/ o ser la propia aidlc).
   function applyProjectRoot(pickedPath) {
     if (typeof pickedPath !== 'string' || !pickedPath.trim()) fail('ruta requerida', 400);
@@ -153,19 +184,28 @@ export function createProjectService(deps: {
     } catch {
       /* si no se puede guardar, se sigue usando en memoria */
     }
+    const now = new Date().toISOString();
+    workspaces.saveWorkspace({
+      path: path.resolve(config.projectRoot),
+      root: path.resolve(config.root),
+      name: workspaceName(config.projectRoot),
+      createdAt: now,
+      lastOpenedAt: now,
+    });
     deps.restartWatcher();
     return { ok: true, project: config.projectRoot, root: config.root, space: spaceDir().space };
   }
 
-  return { getProjectInfo, listRoots, browseData, applyProjectRoot };
+  return { getProjectInfo, listRoots, browseData, listWorkspaces, applyProjectRoot };
 }
 
 const projectService = createProjectService({
   config,
   filesystem: { readText, isDir, listDir, expandPath },
   settings: db,
+  workspaces: db,
   spaceDir,
   restartWatcher: () => watcher.restart(),
 });
 module.exports = Object.assign({ createProjectService }, projectService);
-export const { getProjectInfo, listRoots, browseData, applyProjectRoot } = projectService;
+export const { getProjectInfo, listRoots, browseData, listWorkspaces, applyProjectRoot } = projectService;

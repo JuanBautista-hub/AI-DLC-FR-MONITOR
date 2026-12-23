@@ -184,6 +184,19 @@ describe('MermaidRendererComponent', () => {
     expect(query(target, 'mermaid-fallback')).not.toBeNull();
   });
 
+  it('trata un SVG de error de sintaxis de Mermaid como fallback al código fuente', async () => {
+    renderSpy.and.returnValue({
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" aria-roledescription="error"><text>Syntax error in text</text><text>mermaid version 12.4.1</text></svg>',
+    });
+    const source = 'erDiagram\n  A ||--o{ B : tiene';
+    const target = await createRenderer(source);
+
+    expect(target.componentInstance.renderState()).toBe('fallback');
+    expect(target.componentInstance.svg()).toBeNull();
+    expect(query(target, 'mermaid-svg')).toBeNull();
+    expect(query(target, 'mermaid-fallback')?.textContent).toContain('erDiagram');
+  });
+
   it('acerca, aleja y restablece el zoom respetando los límites', async () => {
     const target = await createRenderer('erDiagram\n  A ||--o{ B : tiene');
     const component = target.componentInstance;

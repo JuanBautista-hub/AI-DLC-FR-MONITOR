@@ -3,6 +3,7 @@ export {};
 // Dominio AI-DLC: lectura de spaces, intents, estado, unidades, auditoría y archivos de etapa.
 const { config } = require('../infra/config');
 const { readText, isDir, listDir, countFiles, collectFiles, statSafe, path } = require('../lib/fs-utils');
+const { resolveSpace, DEFAULT_SPACE } = require('./spaces');
 
 // Título corto y legible a partir del slug/dirName (quita el prefijo de fecha y guiones).
 function prettyName(s) {
@@ -13,9 +14,15 @@ function prettyName(s) {
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
 }
 
-function spaceDir() {
-  const space = (readText(path.join(config.root, 'active-space')) || 'default').trim() || 'default';
-  return { space, dir: path.join(config.root, 'spaces', space) };
+function spaceDir(space?: unknown) {
+  try {
+    return resolveSpace(space ?? DEFAULT_SPACE);
+  } catch {
+    // Los helpers internos de lectura toleran un space ausente; las rutas
+    // validan explícitamente con resolveSpace antes de invocar el dominio.
+    const fallback = typeof space === 'string' && space.trim() ? space.trim() : DEFAULT_SPACE;
+    return { space: fallback, dir: path.join(config.root, 'spaces', fallback) };
+  }
 }
 
 type Stage = { name: string; status: string; action: string; live?: boolean; liveUnit?: string };
@@ -75,19 +82,19 @@ function progressOf(state: WorkflowState) {
   return { done, total: all.length, percent: all.length ? Math.round((done / all.length) * 100) : 0 };
 }
 
-function intentDirs() {
-  return path.join(spaceDir().dir, 'intents');
+function intentDirs(space?: unknown) {
+  return path.join(spaceDir(space).dir, 'intents');
 }
 
-function safeIntent(name) {
+function safeIntent(name, space?: unknown) {
   if (!/^[\w.-]+$/.test(name || '')) return null;
-  const p = path.join(intentDirs(), name);
+  const p = path.join(intentDirs(space), name);
   return isDir(p) ? p : null;
 }
 
 // Nombre del intent activo (dirName en `active-intent`, tolerando que sea el slug).
-function activeIntentName() {
-  const dir = intentDirs();
+function activeIntentName(space?: unknown) {
+  const dir = intentDirs(space);
   const raw = (readText(path.join(dir, 'active-intent')) || '').trim();
   if (!raw) return '';
   const names = listDir(dir)
@@ -97,8 +104,8 @@ function activeIntentName() {
   return names.find((n) => n.endsWith('-' + raw)) || '';
 }
 
-function listIntents() {
-  const base = intentDirs();
+function listIntents(space?: unknown) {
+  const base = intentDirs(space);
   let meta = [];
   try {
     meta = JSON.parse(readText(path.join(base, 'intents.json')) || '[]');
@@ -117,12 +124,24 @@ function listIntents() {
       const state = parseState(readText(path.join(intentPath, 'aidlc-state.md')));
       const isActive = m.dirName === active || m.slug === active;
       let current = state.current;
+      let currentPhase = '';
+      let currentUnit = '';
       if (isActive) {
         try {
           const live = deriveLive(state, parseAudit(intentPath, 120));
           if (live.stage) current = live.stage;
+          currentPhase = live.phase || '';
+          currentUnit = live.unit || '';
         } catch {
           /* ignore */
+        }
+      }
+      if (!currentPhase && current) {
+        for (const [phase, stages] of Object.entries(state.stages || {})) {
+          if ((stages || []).some((stage) => stage.name === current)) {
+            currentPhase = phase;
+            break;
+          }
         }
       }
       return {
@@ -133,6 +152,8 @@ function listIntents() {
         active: isActive,
         title: prettyName(m.slug || m.dirName),
         current,
+        currentPhase,
+        currentUnit,
         progress: progressOf(state),
       };
     })
@@ -159,10 +180,31 @@ function parseUnitTable(text) {
   return rows;
 }
 
+function boltByUnit(intentPath) {
+  const raw = readText(path.join(intentPath, 'runtime-graph.json'));
+  if (!raw) return new Map();
+  try {
+    const graph = JSON.parse(raw);
+    const batches = graph && graph.bolt_dag && graph.bolt_dag.batches;
+    if (!Array.isArray(batches)) return new Map();
+    const map = new Map();
+    batches.forEach((batch, index) => {
+      if (!Array.isArray(batch)) return;
+      for (const unit of batch) {
+        if (typeof unit === 'string' && unit) map.set(unit, `Bolt ${index + 1}`);
+      }
+    });
+    return map;
+  } catch {
+    return new Map();
+  }
+}
+
 function modulesOf(intentPath, state) {
   const cons = path.join(intentPath, 'construction');
   const table = parseUnitTable(readText(path.join(intentPath, 'inception', 'units-generation', 'unit-of-work.md')));
   const byDir = new Map(table.map((r) => [r.dir, r]));
+  const bolts = boltByUnit(intentPath);
   const unitDirs = listDir(cons)
     .filter((e) => e.isDirectory() && /^u\d+-/i.test(e.name))
     .map((e) => e.name);
@@ -193,6 +235,7 @@ function modulesOf(intentPath, state) {
       responsibilities: info.responsibilities || '',
       deploy: info.deploy || '',
       complexity: info.complexity || '',
+      bolt: bolts.get(d) || '',
       stages,
       status,
       percent: Math.round((doneCount / config.unitStages.length) * 100),
@@ -328,8 +371,8 @@ function fileRank(name) {
 }
 
 // Archivos de una etapa; en construction incluye también los de cada unidad (uN-*/<etapa>).
-function stageFiles(intentName, phase, stage) {
-  const ip = safeIntent(intentName);
+function stageFiles(intentName, phase, stage, space?: unknown) {
+  const ip = safeIntent(intentName, space);
   if (!ip || !config.phases.has(phase) || !/^[\w.-]+$/.test(stage || '')) return null;
   const targets = [{ unit: '', dir: path.join(ip, phase, stage) }];
   if (phase === 'construction') {
@@ -359,8 +402,8 @@ function stageFiles(intentName, phase, stage) {
   return files;
 }
 
-function intentDetail(name) {
-  const p = safeIntent(name);
+function intentDetail(name, space?: unknown) {
+  const p = safeIntent(name, space);
   if (!p) return null;
   const state = parseState(readText(path.join(p, 'aidlc-state.md')));
   const allLogs = parseAudit(p, Infinity);
@@ -391,7 +434,11 @@ function intentDetail(name) {
     live,
     logs,
     pipelineEvents,
-    workflowOpen: state.info.Status === 'In Progress',
+    workflowOpen: ['in progress', 'running'].includes(
+      String(state.info?.Status || '')
+        .trim()
+        .toLowerCase(),
+    ),
     updatedAt: new Date().toISOString(),
   };
 }

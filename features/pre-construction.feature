@@ -1,4 +1,5 @@
 # language: es
+@pre-construction
 Característica: Recordatorios opcionales de Pre-Construction
   Como desarrollador/operador de AI-DLC
   Quiero que el visor recuerde los recordatorios opcionales antes de Construction sin bloquear el avance

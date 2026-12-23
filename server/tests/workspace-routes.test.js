@@ -6,13 +6,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { Readable } = require('node:stream');
 const { config } = require('../../dist/server/infra/config');
+const db = require('../../dist/server/infra/db');
+const watcher = require('../../dist/server/services/watcher');
 const { handle } = require('../../dist/server/routes/routes');
 
-function request(url, method = 'GET', body = '') {
+function request(url, method = 'GET', body = '', headers = {}) {
   const req = Readable.from(body ? [Buffer.from(body)] : []);
   req.url = url;
   req.method = method;
-  req.headers = { host: `localhost:${config.port}`, 'x-viewer-token': config.token };
+  req.headers = { host: `localhost:${config.port}`, 'x-viewer-token': config.token, ...headers };
   const res = Object.assign({
     headersSent: false,
     writeHead(status, headers) {
@@ -76,6 +78,123 @@ test('las rutas de espacio sirven overview, listado, archivos, etapa e intent', 
 
   const project = await request('/api/project');
   assert.equal(project.statusCode, 200);
+});
+
+function installMemoryWorkspaces(t) {
+  const originalList = db.listWorkspaces;
+  const originalSave = db.saveWorkspace;
+  const originalSetJSON = db.setJSON;
+  const rows = [];
+  db.listWorkspaces = () => rows.map((row) => ({ ...row }));
+  db.setJSON = () => {};
+  db.saveWorkspace = (workspace) => {
+    const now = workspace.lastOpenedAt || new Date().toISOString();
+    const index = rows.findIndex((row) => row.path === workspace.path);
+    if (index >= 0) {
+      rows[index] = { ...rows[index], root: workspace.root, name: workspace.name, lastOpenedAt: now };
+    } else {
+      rows.push({
+        path: workspace.path,
+        root: workspace.root,
+        name: workspace.name,
+        createdAt: workspace.createdAt || now,
+        lastOpenedAt: now,
+      });
+    }
+  };
+  t.after(() => {
+    db.listWorkspaces = originalList;
+    db.saveWorkspace = originalSave;
+    db.setJSON = originalSetJSON;
+  });
+  return rows;
+}
+
+test('lista workspaces desde la base de datos y activa otro proyecto', async (t) => {
+  const originalRoot = config.root;
+  const originalProject = config.projectRoot;
+  const base = fs.mkdtempSync(path.join(__dirname, '.ws-list-'));
+  const projectA = path.join(base, 'alpha');
+  const projectB = path.join(base, 'beta');
+  fs.mkdirSync(path.join(projectA, 'aidlc', 'spaces', 'default'), { recursive: true });
+  fs.mkdirSync(path.join(projectB, 'aidlc', 'spaces', 'default'), { recursive: true });
+  config.root = path.join(projectA, 'aidlc');
+  config.projectRoot = projectA;
+  const rows = installMemoryWorkspaces(t);
+  t.after(() => {
+    watcher.stop();
+    config.root = originalRoot;
+    config.projectRoot = originalProject;
+    fs.rmSync(base, { recursive: true, force: true });
+  });
+
+  const forbidden = await request('/api/workspaces', 'GET', '', { host: 'example.invalid' });
+  assert.equal(forbidden.statusCode, 403);
+  assert.match(forbidden.headers['Content-Type'], /application\/problem\+json/);
+
+  const listed = await request('/api/workspaces');
+  assert.equal(listed.statusCode, 200);
+  const body = JSON.parse(listed.body);
+  assert.equal(body.active.path, projectA);
+  assert.equal(body.active.current, true);
+  assert.equal(body.workspaces.length, 1);
+  assert.equal(body.space, 'default');
+
+  const invalidSpace = await request('/api/workspaces?space=../otro');
+  assert.equal(invalidSpace.statusCode, 400);
+
+  const denied = await request('/api/workspaces/activate', 'POST', JSON.stringify({ path: projectB }), {
+    'x-viewer-token': 'malo',
+  });
+  assert.equal(denied.statusCode, 403);
+  assert.match(denied.headers['Content-Type'], /application\/problem\+json/);
+
+  const malformed = await request('/api/workspaces/activate', 'POST', '{');
+  assert.equal(malformed.statusCode, 400);
+  assert.equal(JSON.parse(malformed.body).detail, 'JSON inválido');
+
+  const missing = await request('/api/workspaces/activate', 'POST', JSON.stringify({ path: path.join(base, 'nope') }));
+  assert.equal(missing.statusCode, 400);
+  assert.equal(JSON.parse(missing.body).status, 400);
+
+  const activated = await request('/api/workspaces/activate', 'POST', JSON.stringify({ path: projectB }));
+  assert.equal(activated.statusCode, 200);
+  const result = JSON.parse(activated.body);
+  assert.equal(result.ok, true);
+  assert.equal(result.project, projectB);
+  assert.equal(result.root, path.join(projectB, 'aidlc'));
+  assert.equal(result.active.path, projectB);
+  assert.equal(result.active.current, true);
+  assert.equal(result.workspaces.length, 2);
+  assert.equal(rows.length, 2);
+
+  const after = JSON.parse((await request('/api/workspaces')).body);
+  assert.equal(after.active.name, 'beta');
+  assert.equal(after.workspaces.find((item) => item.path === projectA).current, false);
+});
+
+test('GET /api/workspaces responde sin activo cuando no hay proyecto seleccionado', async (t) => {
+  const originalRoot = config.root;
+  const originalProject = config.projectRoot;
+  const base = fs.mkdtempSync(path.join(__dirname, '.ws-empty-'));
+  const missing = path.join(base, 'sin-proyecto');
+  config.root = path.join(missing, 'aidlc');
+  config.projectRoot = missing;
+  installMemoryWorkspaces(t);
+  t.after(() => {
+    config.root = originalRoot;
+    config.projectRoot = originalProject;
+    fs.rmSync(base, { recursive: true, force: true });
+  });
+
+  const response = await request('/api/workspaces');
+  assert.equal(response.statusCode, 200);
+  const body = JSON.parse(response.body);
+  assert.equal(body.active, null);
+  assert.equal(body.project, null);
+  assert.equal(body.root, null);
+  assert.equal(body.space, 'default');
+  assert.deepEqual(body.workspaces, []);
 });
 
 test('la ruta de raíz rechaza un token inválido', async (t) => {

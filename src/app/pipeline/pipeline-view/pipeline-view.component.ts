@@ -16,6 +16,7 @@ import { ViewerStateService } from '../../intents/services/viewer-state.service'
 import { DocumentViewerComponent } from '../../document/document-viewer/document-viewer.component';
 import { PipelineTimelineComponent } from '../pipeline-timeline/pipeline-timeline.component';
 import { StageArtifactsComponent } from '../stage-artifacts/stage-artifacts.component';
+import { UnitsBoltsComponent } from '../units-bolts/units-bolts.component';
 
 /**
  * Contenedor de la vista `/pipeline` (US2.1, US2.2). Reutiliza el estado de U1
@@ -26,28 +27,89 @@ import { StageArtifactsComponent } from '../stage-artifacts/stage-artifacts.comp
 @Component({
   selector: 'app-pipeline-view',
   standalone: true,
-  imports: [PipelineTimelineComponent, StageArtifactsComponent, DocumentViewerComponent],
+  imports: [PipelineTimelineComponent, StageArtifactsComponent, UnitsBoltsComponent, DocumentViewerComponent],
   template: `
-    <div class="h-full min-h-0 overflow-auto p-4">
-      <div
-        data-testid="pipeline-layout"
-        class="pipeline-layout grid gap-4 items-start max-[800px]:grid-cols-[minmax(0,1fr)]"
-        [class]="
-          openPath() ? 'grid-cols-[minmax(0,3fr)_minmax(0,7fr)]' : 'grid-cols-[minmax(0,1.4fr)_minmax(280px,1fr)]'
-        "
-        [class.document-open]="openPath()"
-      >
+    <div class="h-full min-h-0 overflow-auto p-3 sm:p-4">
+      @if (detail(); as current) {
+        <section
+          data-testid="intent-summary"
+          aria-label="Resumen del intent"
+          class="intent-summary relative mb-4 flex flex-wrap items-center gap-3 overflow-hidden rounded-xl border border-border bg-panel px-4 py-3 shadow-[0_10px_24px_-22px_color-mix(in_srgb,var(--color-brand)_70%,transparent)]"
+        >
+          <span class="absolute inset-y-4 left-0 w-1 rounded-r-full bg-brand" aria-hidden="true"></span>
+          <span
+            class="ml-1 grid size-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand"
+            aria-hidden="true"
+          >
+            <i class="fa-solid fa-diagram-project"></i>
+          </span>
+          <div class="min-w-0 flex-1">
+            <div class="flex min-w-0 flex-wrap items-center gap-2">
+              <h2 data-testid="intent-summary-title" class="m-0 min-w-0 truncate text-base font-semibold text-ink">
+                {{ current.title }}
+              </h2>
+              @if (current.workflowOpen) {
+                <span class="tag active shrink-0">
+                  <i class="fa-solid fa-circle-play text-[0.55rem]" aria-hidden="true"></i>
+                  En curso
+                </span>
+              } @else {
+                <span class="tag shrink-0">
+                  <i class="fa-solid fa-flag-checkered text-[0.6rem]" aria-hidden="true"></i>
+                  Cerrado
+                </span>
+              }
+              @if (current.mismatch) {
+                <span class="tag shrink-0 border-yellow text-yellow" title="El estado declarado difiere del audit">
+                  <i class="fa-solid fa-triangle-exclamation text-[0.6rem]" aria-hidden="true"></i>
+                  Reconciliado
+                </span>
+              }
+            </div>
+            <div class="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[0.7rem] text-dim">
+              <span class="mono inline-flex min-w-0 items-center gap-1.5">
+                <i class="fa-solid fa-folder-tree shrink-0 opacity-70" aria-hidden="true"></i>
+                <span class="truncate">{{ current.id }}</span>
+              </span>
+              @if (current.current) {
+                <span
+                  class="inline-flex min-w-0 items-center gap-1 rounded-full bg-yellow-soft px-2 py-[0.05rem] text-yellow"
+                >
+                  <i class="fa-solid fa-bolt shrink-0 text-[0.6rem]" aria-hidden="true"></i>
+                  <span class="mono truncate">{{ current.current }}</span>
+                </span>
+              }
+            </div>
+          </div>
+          <div class="flex min-w-[10rem] max-w-[22rem] flex-1 items-center gap-2">
+            <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-panel-2">
+              <div
+                class="h-full rounded-full bg-brand transition-[width] duration-300"
+                [style.width.%]="current.progress.percent"
+              ></div>
+            </div>
+            <span class="text-[0.7rem] font-medium text-dim tabular-nums"
+              >{{ current.progress.done }}/{{ current.progress.total }}</span
+            >
+            <span class="text-[0.7rem] font-semibold text-brand tabular-nums">{{ current.progress.percent }}%</span>
+          </div>
+        </section>
+      }
+      <div data-testid="pipeline-layout" class="pipeline-layout flex flex-col gap-4" [class.document-open]="openPath()">
         <app-pipeline-timeline
           [stages]="stages()"
           [status]="timelineStatus()"
           [activeStage]="activeStageName()"
           [metrics]="timingMetrics()"
           [error]="state.detailError()"
+          [activeContext]="activeContext()"
           (stageSelected)="chooseStage($event)"
           (retry)="state.refresh()"
         />
 
-        <div class="flex flex-col gap-4 min-h-0">
+        <app-units-bolts [units]="units()" [activeUnit]="activeUnit()" />
+
+        <div class="min-w-0">
           @if (openPath()) {
             <app-document-viewer
               [path]="openPath()"
@@ -88,6 +150,25 @@ export class PipelineViewComponent implements OnInit, OnDestroy {
   protected readonly detail = computed(() => this.state.selected());
   protected readonly stages = computed(() => this.detail()?.stages ?? []);
   protected readonly activeStageName = computed(() => this.detail()?.activeStage ?? '');
+  protected readonly units = computed(() => this.detail()?.units ?? []);
+  protected readonly activeUnit = computed(() => {
+    const liveUnit = (this.detail()?.live.unit ?? '').trim().toLowerCase();
+    if (!liveUnit) return '';
+    const match = this.units().find(
+      (unit) =>
+        unit.id.toLowerCase() === liveUnit ||
+        unit.dir.toLowerCase() === liveUnit ||
+        unit.name.toLowerCase() === liveUnit,
+    );
+    return match?.dir ?? '';
+  });
+  protected readonly activeContext = computed(() => {
+    const active = this.activeUnit();
+    const unit = this.units().find((candidate) => candidate.dir === active);
+    if (!unit) return '';
+    const parts = [unit.id, unit.bolt].filter(Boolean);
+    return `${parts.join(' · ')} · En vivo`;
+  });
   protected readonly timingMetrics = computed(() => {
     const detail = this.detail();
     if (!detail) return null;

@@ -12,6 +12,7 @@ import {
 import { AiActionsService, FrameDeltaBuffer, summaryCanRun, validateAiStreamEvent } from '../ai-actions.service';
 import type { AiAction } from '../ai-action.models';
 import type { AiSource } from '../ai-actions.service';
+import { ViewerDataService } from '../../intents/services/viewer-data.service';
 
 interface ProjectContext {
   id: string;
@@ -272,6 +273,8 @@ export class AiViewComponent {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly aiActions = inject(AiActionsService);
+  private readonly viewerData = inject(ViewerDataService);
+  private previousSpace = '';
   private blockIntent: AiAction | null = null;
   private consumedId = '';
   retryMessage = '';
@@ -296,10 +299,25 @@ export class AiViewComponent {
   private tokenLoaded = false;
   private pendingSummary: AiAction | null = null;
   private readonly summaryInstruction = 'Resume el siguiente bloque de Markdown:\n\n';
+  private activeSpace(): string {
+    const service = this.viewerData as { activeSpace?: () => string };
+    return typeof service.activeSpace === 'function' ? service.activeSpace() : 'default';
+  }
+
+  private spaceParams(extra: Record<string, string> = {}): Record<string, string> {
+    const space = this.activeSpace();
+    return space && space !== 'default' ? { ...extra, space } : extra;
+  }
+
   constructor() {
     const onProjectChanged = () => this.refreshProjectContext();
     window.addEventListener('viewer-project-changed', onProjectChanged);
     inject(DestroyRef).onDestroy(() => window.removeEventListener('viewer-project-changed', onProjectChanged));
+    effect(() => {
+      const space = this.activeSpace();
+      if (this.previousSpace && space !== this.previousSpace) this.refreshProjectContext();
+      this.previousSpace = space;
+    });
     effect(() => {
       const intent = this.aiActions.pendingIntent();
       if (!intent || intent.id === this.consumedId) return;
@@ -341,10 +359,10 @@ export class AiViewComponent {
         this.rejectPendingSummary('No se pudo cargar la configuración del proveedor.');
       },
     });
-    this.http.get<{ token: string; space: string }>('/api/overview').subscribe({
+    this.http.get<{ token: string; space: string }>('/api/overview', { params: this.spaceParams() }).subscribe({
       next: (r) => {
         this.token = r.token || '';
-        this.currentDirectory = `spaces/${r.space || 'default'}`;
+        this.currentDirectory = `spaces/${r.space || this.activeSpace() || 'default'}`;
         this.tokenLoaded = true;
         this.runPendingSummary();
         this.loadDirectory();
@@ -421,10 +439,10 @@ export class AiViewComponent {
         this.changeDetector.markForCheck();
       },
     });
-    this.http.get<{ space: string }>('/api/overview').subscribe({
+    this.http.get<{ space: string }>('/api/overview', { params: this.spaceParams() }).subscribe({
       next: ({ space }) => {
         if (this.projectRevision !== revision) return;
-        this.currentDirectory = `spaces/${space || 'default'}`;
+        this.currentDirectory = `spaces/${space || this.activeSpace() || 'default'}`;
         this.loadDirectory();
       },
       error: (error) => this.fail(error),
@@ -581,6 +599,7 @@ export class AiViewComponent {
           model: this.model,
           baseUrl: this.baseUrl,
           history: action ? [] : this.history.slice(0, -2),
+          ...(this.activeSpace() !== 'default' ? { space: this.activeSpace() } : {}),
           ...(this.projectContext && {
             projectId: this.projectContext.id,
             useProjectContext: this.projectContext.enabled && (!action || !!action.quickPrompt),

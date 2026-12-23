@@ -87,9 +87,9 @@ export class ActivityViewComponent implements OnInit, OnDestroy {
     const toast = toastFromViewerEvent(event);
     if (toast) this.toasts.show(toast.level, toast.message);
 
-    // Un cambio en disco recarga el feed real; el resto de eventos se inserta
-    // de forma incremental para que aparezca sin recargar la página.
-    if (eventTriggersRefresh(event)) {
+    // Un cambio en disco (o la instantánea al reconectar SSE tras cambiar de
+    // space) recarga el feed real; el resto se inserta de forma incremental.
+    if (event.type === 'snapshot' || eventTriggersRefresh(event)) {
       this.load(true);
       return;
     }

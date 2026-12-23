@@ -60,7 +60,7 @@ describe('PipelineTimelineComponent', () => {
     expect(retry).toHaveBeenCalled();
   });
 
-  it('agrupa las etapas por fase en orden y muestra su estado real', () => {
+  it('muestra el tablero Kanban por fase en orden con el estado real de cada etapa', () => {
     setStatus('success');
     fixture.componentRef.setInput('stages', [
       stage('code-generation', 'construction', 'running', true),
@@ -68,14 +68,30 @@ describe('PipelineTimelineComponent', () => {
     ]);
     fixture.detectChanges();
 
+    expect(find('pipeline-board')).not.toBeNull();
     const phases = fixture.nativeElement.querySelectorAll('[data-testid="pipeline-phase"]');
     expect(phases.length).toBe(2);
     expect(phases[0].textContent).toContain('Incepción');
     expect(phases[1].textContent).toContain('Construcción');
-    (phases[0].querySelector('[data-testid="pipeline-phase-toggle"]') as HTMLElement).click();
-    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="pipeline-stage"]').length).toBe(2);
     expect(find('pipeline-timeline')?.textContent).toContain('Completada');
     expect(find('pipeline-timeline')?.textContent).toContain('En curso');
+  });
+
+  it('resume las etapas omitidas y muestra la fase omitida sin tarjetas', () => {
+    setStatus('success');
+    fixture.componentRef.setInput('stages', [
+      stage('intent-capture', 'ideation', 'completed'),
+      stage('market-research', 'ideation', 'skipped'),
+      stage('deployment-execution', 'operation', 'skipped'),
+    ]);
+    fixture.detectChanges();
+
+    const columns = fixture.nativeElement.querySelectorAll('[data-testid="pipeline-phase"]');
+    expect(columns.length).toBe(2);
+    expect(columns[0].textContent).toContain('1 etapa omitida');
+    expect(columns[1].textContent).toContain('Fase omitida');
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="pipeline-stage"]').length).toBe(1);
   });
 
   it('muestra el tiempo total y la duración transcurrida junto a cada etapa', () => {
@@ -106,10 +122,10 @@ describe('PipelineTimelineComponent', () => {
 
     expect(find('pipeline-total-duration')?.textContent).toContain('5 min 0 s');
     expect(find('pipeline-stage-duration')?.textContent).toContain('3 min 0 s');
-    expect(find('pipeline-active-time-unavailable')?.textContent).toContain('Tiempo activo: no disponible');
+    expect(find('pipeline-timing-summary')?.textContent).not.toContain('Tiempo activo');
   });
 
-  it('distingue el último archivo observado de uno que está realmente en curso', () => {
+  it('no muestra el archivo registrado en la actividad dentro del resumen de tiempos', () => {
     const stages = [stage('code-generation', 'construction', 'running', true)];
     setStatus('success');
     fixture.componentRef.setInput('stages', stages);
@@ -136,9 +152,9 @@ describe('PipelineTimelineComponent', () => {
     );
     fixture.detectChanges();
 
-    expect(find('pipeline-last-file')?.textContent).toContain('Último archivo registrado');
-    expect(find('pipeline-last-file')?.textContent).toContain('output.md');
     expect(find('pipeline-current-file')).toBeNull();
+    expect(find('pipeline-no-file')).toBeNull();
+    expect(find('pipeline-timing-summary')?.textContent).not.toContain('output.md');
   });
 
   it('indica que la duración no está disponible si una etapa finalizada carece de marcas', () => {
@@ -151,21 +167,15 @@ describe('PipelineTimelineComponent', () => {
     );
     fixture.detectChanges();
 
-    find('pipeline-phase-toggle')?.click();
-    fixture.detectChanges();
-
     expect(find('pipeline-stage-duration-unavailable')?.textContent).toContain('No disponible');
   });
 
-  it('etiqueta un estado desconocido sin romper el timeline', () => {
+  it('etiqueta un estado desconocido sin romper el tablero', () => {
     setStatus('partial');
     fixture.componentRef.setInput('stages', [
       stage('code-generation', 'construction', 'running'),
       stage('mystery-stage', 'construction', 'unknown'),
     ]);
-    fixture.detectChanges();
-
-    find('pipeline-phase-toggle')?.click();
     fixture.detectChanges();
 
     expect(find('pipeline-partial')).not.toBeNull();
@@ -178,8 +188,6 @@ describe('PipelineTimelineComponent', () => {
     setStatus('success');
     fixture.componentRef.setInput('stages', [stage('code-generation', 'construction', 'running')]);
     fixture.detectChanges();
-    find('pipeline-phase-toggle')?.click();
-    fixture.detectChanges();
 
     const selected: StageView[] = [];
     fixture.componentInstance.stageSelected.subscribe((value: StageView) => selected.push(value));
@@ -189,17 +197,22 @@ describe('PipelineTimelineComponent', () => {
     expect(selected[0].name).toBe('code-generation');
   });
 
+  it('muestra el contexto en vivo de la etapa activa cuando se informa', () => {
+    setStatus('success');
+    fixture.componentRef.setInput('stages', [stage('code-generation', 'construction', 'running', true)]);
+    fixture.componentRef.setInput('activeContext', 'U1 · Bolt 1 · En vivo');
+    fixture.detectChanges();
+
+    expect(find('pipeline-timeline')?.textContent).toContain('U1 · Bolt 1 · En vivo');
+    expect(find('pipeline-timeline')?.textContent).toContain('En vivo');
+  });
+
   it('mueve el foco entre etapas con las flechas del teclado', () => {
     setStatus('success');
     fixture.componentRef.setInput('stages', [
       stage('requirements-analysis', 'inception', 'completed'),
       stage('code-generation', 'construction', 'running'),
     ]);
-    fixture.detectChanges();
-
-    for (const button of fixture.nativeElement.querySelectorAll('[data-testid="pipeline-phase-toggle"]')) {
-      (button as HTMLElement).click();
-    }
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
@@ -211,13 +224,17 @@ describe('PipelineTimelineComponent', () => {
     expect(document.activeElement).toBe(buttons[1]);
   });
 
-  it('contrae las fases inactivas y permite abrir y cerrar sus etapas', () => {
+  it('cambia a la vista Lista, contrae las fases inactivas y permite abrirlas', () => {
     setStatus('success');
     fixture.componentRef.setInput('stages', [
       stage('workspace-scaffold', 'initialization', 'completed'),
       stage('code-generation', 'construction', 'running', true),
     ]);
     fixture.detectChanges();
+    (find('pipeline-view-list') as HTMLElement).click();
+    fixture.detectChanges();
+
+    expect(find('pipeline-board')).toBeNull();
     const toggles = fixture.nativeElement.querySelectorAll('[data-testid="pipeline-phase-toggle"]');
     expect(toggles[0].getAttribute('aria-expanded')).toBe('false');
     expect(toggles[1].getAttribute('aria-expanded')).toBe('true');
@@ -228,5 +245,9 @@ describe('PipelineTimelineComponent', () => {
     (toggles[0] as HTMLElement).click();
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).not.toContain('workspace-scaffold');
+
+    (find('pipeline-view-board') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(find('pipeline-board')).not.toBeNull();
   });
 });

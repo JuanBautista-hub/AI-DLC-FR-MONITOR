@@ -347,6 +347,19 @@ function createPreConstructionReminders(options: any = {}) {
   const key = options.key || config.preConstructionRemindersKey;
   const listeners = new Set<any>();
   const lastArtifacts = new Map<string, string>();
+  const { resolveSpace: resolveSpaceDir } = require('./spaces');
+
+  function scopeOf(space?: unknown) {
+    try {
+      return resolveSpaceDir(space ?? 'default');
+    } catch {
+      return { space: String(space || 'default'), dir: '' };
+    }
+  }
+
+  function storageKey(space: string) {
+    return space === 'default' ? key : `${key}:${space}`;
+  }
 
   function notify(change) {
     for (const listener of [...listeners]) {
@@ -366,24 +379,25 @@ function createPreConstructionReminders(options: any = {}) {
     };
   }
 
-  function readConfiguration() {
+  function readConfiguration(space = 'default') {
     let raw = null;
     try {
-      raw = store.getJSON(key, null);
+      raw = store.getJSON(storageKey(space), null);
     } catch {
       raw = null;
     }
     return normalizeConfiguration(raw);
   }
 
-  function writeConfiguration(configuration) {
-    store.setJSON(key, configuration);
+  function writeConfiguration(configuration, space = 'default') {
+    store.setJSON(storageKey(space), configuration);
   }
 
-  function designArtifacts(intent) {
+  function designArtifacts(intent, space?: unknown) {
     const slug = typeof intent === 'string' ? intent.trim() : '';
     if (!slug) return null;
-    return design.listDesignArtifacts(slug);
+    const { space: selectedSpace } = scopeOf(space);
+    return design.listDesignArtifacts(slug, selectedSpace);
   }
 
   function signature(artifacts) {
@@ -395,8 +409,8 @@ function createPreConstructionReminders(options: any = {}) {
     return JSON.stringify({ database: pick(artifacts.database), uiMockups: pick(artifacts.uiMockups) });
   }
 
-  function touchArtifacts(intent, artifacts) {
-    if (intent) lastArtifacts.set(intent, signature(artifacts));
+  function touchArtifacts(intent, artifacts, space = 'default') {
+    if (intent) lastArtifacts.set(`${space}:${intent}`, signature(artifacts));
   }
 
   function buildState(intent, configuration, artifacts) {
@@ -409,52 +423,55 @@ function createPreConstructionReminders(options: any = {}) {
     };
   }
 
-  function getConfiguration() {
-    return readConfiguration();
+  function getConfiguration(space?: unknown) {
+    return readConfiguration(scopeOf(space).space);
   }
 
-  function getState(intent) {
+  function getState(intent, space?: unknown) {
     const slug = typeof intent === 'string' ? intent.trim() : '';
-    const artifacts = designArtifacts(slug);
+    const { space: key } = scopeOf(space);
+    const artifacts = designArtifacts(slug, key);
     if (!artifacts) return null;
-    touchArtifacts(slug, artifacts);
-    const current = readConfiguration();
+    touchArtifacts(slug, artifacts, key);
+    const current = readConfiguration(key);
     const transitioned = applyArtifactTransitions(current, artifacts);
     let configuration = current;
     if (transitioned.changed) {
       configuration = transitioned.configuration;
-      writeConfiguration(configuration);
-      notify({ reminders: true, intent: slug });
+      writeConfiguration(configuration, key);
+      notify({ reminders: true, intent: slug, space: key });
     }
     return buildState(slug, configuration, artifacts);
   }
 
-  function updateConfiguration(update, intent) {
+  function updateConfiguration(update, intent, space?: unknown) {
     const validation = validateConfigurationUpdate(update);
     if (!validation.ok) throw new PreConstructionError(400, validation.errors.join(' '));
-    const current = readConfiguration();
+    const { space: key } = scopeOf(space);
+    const current = readConfiguration(key);
     let next = applyConfigurationUpdate(current, validation.update);
-    writeConfiguration(next);
+    writeConfiguration(next, key);
     const slug = typeof intent === 'string' ? intent.trim() : '';
-    const artifacts = slug ? designArtifacts(slug) : null;
+    const artifacts = slug ? designArtifacts(slug, key) : null;
     if (artifacts) {
-      touchArtifacts(slug, artifacts);
+      touchArtifacts(slug, artifacts, key);
       const transitioned = applyArtifactTransitions(next, artifacts);
       if (transitioned.changed) {
         next = transitioned.configuration;
-        writeConfiguration(next);
+        writeConfiguration(next, key);
       }
     }
-    notify({ reminders: true, intent: slug });
+    notify({ reminders: true, intent: slug, space: key });
     return buildState(slug, next, artifacts || missingArtifacts(slug));
   }
 
-  function continueToConstruction(intent) {
+  function continueToConstruction(intent, space?: unknown) {
     const slug = typeof intent === 'string' ? intent.trim() : '';
-    const artifacts = designArtifacts(slug);
+    const { space: key } = scopeOf(space);
+    const artifacts = designArtifacts(slug, key);
     if (!artifacts) return null;
-    touchArtifacts(slug, artifacts);
-    let configuration = readConfiguration();
+    touchArtifacts(slug, artifacts, key);
+    let configuration = readConfiguration(key);
     const transitioned = applyArtifactTransitions(configuration, artifacts);
     let changed = transitioned.changed;
     configuration = transitioned.configuration;
@@ -465,82 +482,87 @@ function createPreConstructionReminders(options: any = {}) {
       changed = true;
     }
     if (changed) {
-      writeConfiguration(configuration);
-      notify({ reminders: true, intent: slug });
+      writeConfiguration(configuration, key);
+      notify({ reminders: true, intent: slug, space: key });
     }
     return buildState(slug, configuration, artifacts);
   }
 
-  function disableReminder(reminder, intent) {
+  function disableReminder(reminder, intent, space?: unknown) {
     if (!REMINDER_KEYS.includes(reminder)) {
       throw new PreConstructionError(400, 'El recordatorio indicado no es válido.');
     }
-    const current = readConfiguration();
+    const { space: key } = scopeOf(space);
+    const current = readConfiguration(key);
     if (!current[reminder]) return null;
     const result = disableReminderInConfiguration(current, reminder);
     let configuration = result.configuration;
     const slug = typeof intent === 'string' ? intent.trim() : '';
     if (result.changed) {
-      writeConfiguration(configuration);
-      notify({ reminders: true, intent: slug });
+      writeConfiguration(configuration, key);
+      notify({ reminders: true, intent: slug, space: key });
     }
-    const artifacts = slug ? designArtifacts(slug) : null;
-    if (artifacts) touchArtifacts(slug, artifacts);
+    const artifacts = slug ? designArtifacts(slug, key) : null;
+    if (artifacts) touchArtifacts(slug, artifacts, key);
     return buildState(slug, configuration, artifacts || missingArtifacts(slug));
   }
 
-  function approveReminder(reminder, intent) {
+  function approveReminder(reminder, intent, space?: unknown) {
     if (!REMINDER_KEYS.includes(reminder)) {
       throw new PreConstructionError(400, 'El recordatorio indicado no es válido.');
     }
     const slug = typeof intent === 'string' ? intent.trim() : '';
-    const artifacts = designArtifacts(slug);
+    const { space: key } = scopeOf(space);
+    const artifacts = designArtifacts(slug, key);
     if (!artifacts) return null;
-    touchArtifacts(slug, artifacts);
-    let configuration = readConfiguration();
+    touchArtifacts(slug, artifacts, key);
+    let configuration = readConfiguration(key);
     const transitioned = applyArtifactTransitions(configuration, artifacts);
     let changed = transitioned.changed;
     configuration = transitioned.configuration;
     const approval = applyApproval(configuration, reminder);
     if (approval.outcome === 'conflict') {
       if (changed) {
-        writeConfiguration(configuration);
-        notify({ reminders: true, intent: slug });
+        writeConfiguration(configuration, key);
+        notify({ reminders: true, intent: slug, space: key });
       }
       throw new PreConstructionError(409, 'El recordatorio no está en estado drafted o approved.');
     }
     configuration = approval.configuration;
     if (approval.outcome === 'approved') {
       changed = true;
-      writeConfiguration(configuration);
+      writeConfiguration(configuration, key);
     }
-    if (changed) notify({ reminders: true, intent: slug });
+    if (changed) notify({ reminders: true, intent: slug, space: key });
     return buildState(slug, configuration, artifacts);
   }
 
-  function getArtifacts(intent) {
+  function getArtifacts(intent, space?: unknown) {
     const slug = typeof intent === 'string' ? intent.trim() : '';
-    const artifacts = designArtifacts(slug);
+    const { space: key } = scopeOf(space);
+    const artifacts = designArtifacts(slug, key);
     if (!artifacts) return null;
-    touchArtifacts(slug, artifacts);
+    touchArtifacts(slug, artifacts, key);
     return artifacts;
   }
 
-  function checkArtifacts(intent) {
+  function checkArtifacts(intent, space?: unknown) {
     const slug = typeof intent === 'string' ? intent.trim() : '';
-    const artifacts = designArtifacts(slug);
+    const { space: key } = scopeOf(space);
+    const artifacts = designArtifacts(slug, key);
     if (!artifacts) return null;
     const currentSignature = signature(artifacts);
-    const previous = lastArtifacts.get(slug);
+    const artifactKey = `${key}:${slug}`;
+    const previous = lastArtifacts.get(artifactKey);
     const artifactsChanged = previous !== undefined && previous !== currentSignature;
-    lastArtifacts.set(slug, currentSignature);
-    const current = readConfiguration();
+    lastArtifacts.set(artifactKey, currentSignature);
+    const current = readConfiguration(key);
     const transitioned = applyArtifactTransitions(current, artifacts);
     if (transitioned.changed) {
-      writeConfiguration(transitioned.configuration);
-      notify({ reminders: true, intent: slug });
+      writeConfiguration(transitioned.configuration, key);
+      notify({ reminders: true, intent: slug, space: key });
     }
-    if (artifactsChanged) notify({ artifacts: true, intent: slug });
+    if (artifactsChanged) notify({ artifacts: true, intent: slug, space: key });
     return artifacts;
   }
 

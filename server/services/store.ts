@@ -18,10 +18,27 @@ export function createStore(persistence: {
   load(): Record<string, unknown> | null;
   save(all: Record<string, unknown>): void;
 }) {
-  const approvals = new Map();
-  const notifications = [];
-  const subscribers = new Set<import('node:http').ServerResponse>();
+  const approvals = new Map<string, any>();
+  const notifications: any[] = [];
+  const subscribers = new Set<{ res: import('node:http').ServerResponse; space?: string }>();
   let hydrated = false;
+
+  function entryKey(space: string | undefined, id: string): string {
+    return `${space || ''}::${id}`;
+  }
+
+  function findEntry(id: string, space?: string): any | null {
+    if (space !== undefined) {
+      const direct = approvals.get(entryKey(space, id));
+      if (direct) return direct;
+    }
+    const legacy = approvals.get(id);
+    if (legacy) return legacy;
+    for (const item of approvals.values()) {
+      if (item && item.id === id && (space === undefined || (item.space ?? '') === space)) return item;
+    }
+    return null;
+  }
 
   function hydrate() {
     if (hydrated) return;
@@ -29,8 +46,14 @@ export function createStore(persistence: {
     try {
       const saved = persistence.load();
       if (saved && typeof saved === 'object') {
-        for (const [id, value] of Object.entries(saved)) {
-          if (value && typeof value === 'object') approvals.set(id, { ...(value as object), _waiters: [] });
+        for (const [key, value] of Object.entries(saved)) {
+          if (!value || typeof value !== 'object') continue;
+          const item = { ...(value as object), _waiters: [] } as any;
+          const mapKey =
+            typeof item.space === 'string' && item.space && item.id && !key.startsWith(`${item.space}::`)
+              ? entryKey(item.space, item.id)
+              : key;
+          approvals.set(mapKey, item);
         }
       }
     } catch {
@@ -39,45 +62,67 @@ export function createStore(persistence: {
   }
 
   function persist() {
-    const all = {};
-    for (const [id, a] of approvals) all[id] = publicApproval(a);
+    const all: Record<string, unknown> = {};
+    for (const [key, a] of approvals) {
+      const publicItem = publicApproval(a) as any;
+      const saveKey =
+        typeof publicItem.space === 'string' && publicItem.space
+          ? entryKey(publicItem.space, publicItem.id)
+          : publicItem.id || key;
+      all[saveKey] = publicItem;
+    }
     persistence.save(all);
   }
 
   function broadcast(event) {
     const payload = `data: ${JSON.stringify(event)}\n\n`;
     for (const sub of subscribers) {
+      if (sub.space && event && typeof event === 'object' && 'space' in event && event.space !== sub.space) {
+        continue;
+      }
       try {
-        sub.write(payload);
+        sub.res.write(payload);
       } catch {
         subscribers.delete(sub);
       }
     }
   }
 
-  function recentNotifications(limit = 20) {
-    return notifications.slice(-limit);
+  function recentNotifications(limit = 20, space?: string) {
+    const filtered =
+      space === undefined ? notifications : notifications.filter((item) => !item.space || item.space === space);
+    return filtered.slice(-limit);
   }
 
   function publish(event) {
     broadcast(event);
   }
 
-  function syncExternal(source, items) {
+  function syncExternal(source, items, space?: string) {
     hydrate();
+    const scopedSpace = space === undefined ? undefined : space || 'default';
     const ids = new Set(items.map((i) => i.id));
     let changed = false;
-    for (const [id, a] of [...approvals]) {
-      if (a.source === source && !ids.has(id)) {
-        approvals.delete(id);
+    for (const [key, a] of [...approvals]) {
+      if (a.source !== source) continue;
+      if (scopedSpace !== undefined) {
+        if ((a.space ?? '') !== scopedSpace) continue;
+      } else if (a.space) {
+        continue;
+      }
+      if (!ids.has(a.id)) {
+        approvals.delete(key);
         changed = true;
       }
     }
     const list = [];
     for (const item of items) {
-      const previous = approvals.get(item.id);
+      const itemSpace = scopedSpace ?? (typeof item.space === 'string' ? item.space : undefined);
+      const key = entryKey(itemSpace, item.id);
+      const previous = approvals.get(key);
       const a = {
         ...item,
+        ...(itemSpace !== undefined ? { space: itemSpace } : {}),
         source,
         status: 'pending',
         readOnly: true,
@@ -89,25 +134,52 @@ export function createStore(persistence: {
         _waiters: [],
       };
       if (!previous || !isDeepStrictEqual(publicApproval(previous), publicApproval(a))) changed = true;
-      approvals.set(a.id, a);
+      approvals.set(key, a);
       list.push(publicApproval(a));
     }
-    if (changed) broadcast({ type: 'sync', source, approvals: list });
+    if (changed) {
+      broadcast({
+        type: 'sync',
+        source,
+        ...(scopedSpace !== undefined ? { space: scopedSpace } : {}),
+        approvals: list,
+      });
+    }
     return list;
   }
 
-  function addNotification({ message, level = 'info', intent = '', source = 'mcp' }) {
-    const n = { id: uid(), message: String(message), level, intent: String(intent || ''), source, time: now() };
+  function addNotification({ message, level = 'info', intent = '', source = 'mcp', space = undefined }: any) {
+    const n = {
+      id: uid(),
+      message: String(message),
+      level,
+      intent: String(intent || ''),
+      source,
+      ...(space ? { space: String(space) } : {}),
+      time: now(),
+    };
     notifications.push(n);
     if (notifications.length > 200) notifications.shift();
-    broadcast({ type: 'notify', notification: n });
+    broadcast({ type: 'notify', ...(space ? { space: String(space) } : {}), notification: n });
     return n;
   }
 
-  function requestApproval({ id, title, detail = '', intent = '', stage = '', source = 'mcp', options = [] }) {
+  function requestApproval({
+    id,
+    title,
+    detail = '',
+    intent = '',
+    stage = '',
+    source = 'mcp',
+    options = [],
+    space = undefined,
+  }: any) {
     hydrate();
+    const scopedSpace = typeof space === 'string' && space ? space : undefined;
     const aid = id && /^[\w:.-]+$/.test(String(id)) ? String(id) : uid();
-    if (approvals.has(aid)) return approvals.get(aid);
+    const key = entryKey(scopedSpace, aid);
+    if (approvals.has(key)) return approvals.get(key);
+    if (scopedSpace === undefined && approvals.has(aid)) return approvals.get(aid);
     const a = {
       id: aid,
       title: String(title),
@@ -115,6 +187,7 @@ export function createStore(persistence: {
       intent: String(intent || ''),
       stage: String(stage || ''),
       source: String(source || 'mcp'),
+      ...(scopedSpace ? { space: scopedSpace } : {}),
       options: Array.isArray(options) ? options : [],
       status: 'pending',
       createdAt: now(),
@@ -123,32 +196,38 @@ export function createStore(persistence: {
       comment: '',
       _waiters: [],
     };
-    approvals.set(a.id, a);
+    approvals.set(key, a);
     try {
       persist();
     } catch (failure) {
-      approvals.delete(a.id);
+      approvals.delete(key);
       throw failure;
     }
-    broadcast({ type: 'approval', approval: publicApproval(a) });
+    broadcast({
+      type: 'approval',
+      ...(scopedSpace ? { space: scopedSpace } : {}),
+      approval: publicApproval(a),
+    });
     return a;
   }
 
-  function listApprovals(status) {
+  function listApprovals(status?: string, space?: string) {
     hydrate();
-    const arr = [...approvals.values()].map(publicApproval);
+    const arr = [...approvals.values()]
+      .filter((a) => space === undefined || (a.space ?? '') === space)
+      .map(publicApproval);
     return status ? arr.filter((a) => a.status === status) : arr;
   }
 
-  function getApproval(id) {
+  function getApproval(id, space?: string) {
     hydrate();
-    const a = approvals.get(id);
+    const a = findEntry(id, space);
     return a ? publicApproval(a) : null;
   }
 
   function resolveApproval(id, decision, comment = '', by = 'human') {
     hydrate();
-    const a = approvals.get(id);
+    const a = findEntry(id);
     if (!a) return null;
     if (a.status === 'pending') {
       const previous = { status: a.status, comment: a.comment, decidedBy: a.decidedBy, decidedAt: a.decidedAt };
@@ -177,7 +256,7 @@ export function createStore(persistence: {
 
   function waitForDecision(id, timeoutMs) {
     hydrate();
-    const a = approvals.get(id);
+    const a = findEntry(id);
     if (!a) return Promise.reject(Object.assign(new Error('aprobación no encontrada'), { status: 404 }));
     if (a.status !== 'pending') return Promise.resolve(publicApproval(a));
     return new Promise((resolve) => {
@@ -192,8 +271,9 @@ export function createStore(persistence: {
     });
   }
 
-  function subscribe(res) {
+  function subscribe(res, space?: string) {
     hydrate();
+    const subscriber = { res, ...(space ? { space } : {}) };
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-store',
@@ -201,9 +281,14 @@ export function createStore(persistence: {
     });
     res.write('retry: 3000\n\n');
     res.write(
-      `data: ${JSON.stringify({ type: 'snapshot', approvals: listApprovals('pending'), notifications: recentNotifications(15) })}\n\n`,
+      `data: ${JSON.stringify({
+        type: 'snapshot',
+        ...(space ? { space } : {}),
+        approvals: listApprovals('pending', space),
+        notifications: recentNotifications(15, space),
+      })}\n\n`,
     );
-    subscribers.add(res);
+    subscribers.add(subscriber);
     const heartbeat = setInterval(() => {
       try {
         res.write(': ping\n\n');
@@ -213,7 +298,7 @@ export function createStore(persistence: {
     }, 25000);
     res.on('close', () => {
       clearInterval(heartbeat);
-      subscribers.delete(res);
+      subscribers.delete(subscriber);
     });
   }
 

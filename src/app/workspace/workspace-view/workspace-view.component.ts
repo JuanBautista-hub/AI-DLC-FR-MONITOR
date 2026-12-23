@@ -8,6 +8,7 @@ import {
   OnDestroy,
   SimpleChanges,
   ViewChild,
+  effect,
   inject,
 } from '@angular/core';
 import type { Subscription } from 'rxjs';
@@ -36,6 +37,11 @@ import { ToolsPanelComponent } from '../tools-panel/tools-panel.component';
 import type { ComparisonSelection } from '../tools-panel/tools-panel.models';
 
 type WorkspaceState = 'empty' | 'loading' | 'ready' | 'empty-doc' | 'partial' | 'error';
+
+function spaceOfPath(path: string): string {
+  const match = /(?:^|\/)spaces\/([^/]+)\//.exec(String(path || '').replace(/\\/g, '/'));
+  return match ? match[1] : '';
+}
 
 /** Workspace de solo lectura: carga un `.md`, índice y Previa/Raw (US1.1, US2.1). */
 @Component({
@@ -247,15 +253,29 @@ export class WorkspaceViewComponent implements OnChanges, OnDestroy {
   private loadSubscription?: Subscription;
   private eventsSubscription?: Subscription;
   private refreshInProgress = false;
+  private previousSpace = '';
 
   constructor(
     private readonly data: ViewerDataService,
     private readonly analyzer: ArtifactAnalyzerService,
     private readonly router: Router,
-  ) {}
+  ) {
+    effect(() => {
+      const service = this.data as { activeSpace?: () => string };
+      const space = typeof service.activeSpace === 'function' ? service.activeSpace() : '';
+      if (!space) return;
+      if (this.previousSpace && space !== this.previousSpace && this.path && spaceOfPath(this.path) !== space) {
+        this.returnToList();
+      }
+      this.previousSpace = space;
+    });
+  }
 
   returnToList(): void {
-    const destination = this.returnTo === '/pipeline' || this.returnTo === '/intents' ? this.returnTo : '/intents';
+    const destination =
+      this.returnTo === '/pipeline' || this.returnTo === '/codekb' || this.returnTo === '/intents'
+        ? this.returnTo
+        : '/intents';
     void this.router.navigateByUrl(destination);
   }
 

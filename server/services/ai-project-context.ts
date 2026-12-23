@@ -4,7 +4,7 @@ import * as path from 'node:path';
 
 /** Recuperación local limitada a artefactos del intent activo y CodeKB. */
 export function createProjectContext(config: { root: string; projectRoot: string }) {
-  function search(prompt: string, excluded = new Set<string>(), signal?: AbortSignal) {
+  function search(prompt: string, excluded = new Set<string>(), signal?: AbortSignal, space?: string) {
     const root = path.resolve(config.root);
     const safePart = (value: string) => /^[\w-]+$/.test(value) && !value.startsWith('.');
     const resolve = (rel: string) => {
@@ -26,10 +26,10 @@ export function createProjectContext(config: { root: string; projectRoot: string
         return '';
       }
     };
-    const space = readSmall('active-space').trim() || 'default';
+    const selectedSpace = typeof space === 'string' && space.trim() ? space.trim() : 'default';
     const project = path.basename(config.projectRoot);
-    if (!safePart(space)) return { files: [], examined: 0, project, intent: '', stage: '' };
-    const base = path.join('spaces', space);
+    if (!safePart(selectedSpace)) return { files: [], examined: 0, project, intent: '', stage: '' };
+    const base = path.join('spaces', selectedSpace);
     const intents = path.join(base, 'intents');
     const cursor = readSmall(path.join(intents, 'active-intent')).trim();
     let intent = '';

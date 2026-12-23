@@ -14,6 +14,11 @@ export const routes: Routes = [
       import('./pipeline/pipeline-view/pipeline-view.component').then((module) => module.PipelineViewComponent),
   },
   {
+    path: 'codekb',
+    loadComponent: () =>
+      import('./codekb/codekb-view/codekb-view.component').then((module) => module.CodekbViewComponent),
+  },
+  {
     path: 'document',
     loadComponent: () =>
       import('./document/document-viewer/document-viewer.component').then((module) => module.DocumentViewerComponent),

@@ -1,6 +1,6 @@
 # Build Instructions — recordatorios-pre-construction
 
-> Fuentes: `aidlc/spaces/default/intents/261217-recordatorios-pre-constr/construction/u1-pre-construction-skeleton/code-generation/code-summary.md`, `.../u2-pre-construction-banner/code-generation/code-summary.md`, `.../u3-pre-construction-design-view/code-generation/code-summary.md` y `aidlc-state.md`.
+> Fuentes: `aidlc/spaces/default/intents/261217-recordatorios-pre-constr/construction/u1-pre-construction-backend/code-generation/code-summary.md`, `.../u1-pre-construction-skeleton/code-generation/code-summary.md`, `.../u2-pre-construction-banner/code-generation/code-summary.md`, `.../u3-pre-construction-design-view/code-generation/code-summary.md` y `aidlc-state.md`.
 > Proyecto: AI-DLC Viewer (Node 22 + Express en TypeScript CommonJS y SPA Angular 20 con componentes standalone y signals). Ejecución local en `127.0.0.1:5600`.
 
 ## Requisitos previos
@@ -45,7 +45,7 @@ npm ci
 
 - **Advertencia `NG8102` en `src/app/document/document-content/document-content.component.ts:48`**: advertencia preexistente del compilador Angular ajena a este trabajo; no impide el build (exit 0).
 - **`&&` en PowerShell 5.1**: ejecutar los comandos por separado (`npm run build:app`; luego `npm run build:server`; etc.).
-- **`npm run format:check:all`**: el repositorio arrastra problemas de formato Prettier en 29 archivos preexistentes ajenos a este trabajo; los archivos creados o modificados por este trabajo sí pasan `npx prettier --check` (ver `test-results.md`). No se reformatearon archivos de la persona ajenos al cambio.
+- **Formato Prettier**: `npm run format:check` y `npx prettier --check` sobre los archivos del trabajo pasan (exit 0). En la re-ejecución de Build and Test se formatearon 4 archivos de Pre-Construction (`server/infra/config.ts` y 3 tests de servidor) con Prettier, sin cambio lógico, y se re-ejecutaron lint, build de servidor y cobertura de servidor (ver `test-results.md`).
 - **`/vendor/mermaid.js` devuelve 404**: comprobar que `node_modules/mermaid/dist/mermaid.min.js` existe (`npm ci`); el asset se sirve desde `node_modules`.
 - **Karma no arranca ChromeHeadless**: usar el Chrome instalado en el entorno; `karma.conf.cjs` ya configura `ChromeHeadless`.
 - **Puerto 5600 ocupado**: definir `PORT` en el entorno antes de `node dist/server.js`.

@@ -19,11 +19,26 @@ import { PreConstructionRemindersService } from '../pre-construction/services/pr
 @Component({ template: '<p>Vista de trabajo</p>' })
 class WorkspaceStub {}
 
+const activeWorkspaceResponse = {
+  project: 'C:/repo',
+  root: 'C:/repo/aidlc',
+  space: 'default',
+  active: {
+    path: 'C:/repo',
+    name: 'repo',
+    root: 'C:/repo/aidlc',
+    lastOpenedAt: '2026-12-22T10:00:00.000Z',
+    current: true,
+  },
+  workspaces: [],
+};
+
 describe('AppShellComponent', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<AppShellComponent>>;
   const pending = signal<readonly unknown[]>([]);
 
   beforeEach(async () => {
+    localStorage.removeItem('aidlc-viewer.space');
     await TestBed.configureTestingModule({
       imports: [AppShellComponent],
       providers: [
@@ -31,6 +46,7 @@ describe('AppShellComponent', () => {
           { path: 'terminal', component: WorkspaceStub },
           { path: 'intents', component: WorkspaceStub },
           { path: 'workspace', component: WorkspaceStub },
+          { path: 'codekb', component: WorkspaceStub },
           { path: 'design', component: WorkspaceStub },
           routes.find((route) => route.path === 'ai')!,
         ]),
@@ -41,37 +57,89 @@ describe('AppShellComponent', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(AppShellComponent);
     fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http
+      .match('/api/spaces')
+      .forEach((request) => request.flush({ spaces: [{ name: 'default', default: true }], default: 'default' }));
+    http.match('/api/workspaces').forEach((request) => request.flush(activeWorkspaceResponse));
+    fixture.detectChanges();
   });
 
-  it('renderiza Intents, Aprobaciones y Actividad como enlaces navegables', () => {
+  it('renderiza la navegación con nombres descriptivos y enlaces accesibles', () => {
     const tabs = fixture.nativeElement.querySelectorAll('[data-testid^="tab-"]');
-    expect(tabs.length).toBe(8);
+    expect(tabs.length).toBe(6);
 
     const intents = fixture.nativeElement.querySelector('[data-testid="tab-intents"]') as HTMLElement;
     expect(intents.textContent).toContain('Intents');
     expect(intents.getAttribute('aria-disabled')).toBeNull();
-    const workspace = fixture.nativeElement.querySelector('[data-testid="tab-workspace"]') as HTMLAnchorElement;
-    expect(workspace.textContent).toContain('Workspace');
-    expect(workspace.getAttribute('href')).toBe('/workspace');
+    expect(intents.getAttribute('title')).toContain('etapas');
+    expect(fixture.nativeElement.querySelector('[data-testid="tab-workspace"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="tab-project"]')).toBeNull();
+    const codekb = fixture.nativeElement.querySelector('[data-testid="tab-codekb"]') as HTMLAnchorElement;
+    expect(codekb.textContent).toContain('Base de código');
+    expect(codekb.getAttribute('title')).toContain('conocimiento');
+    expect(codekb.getAttribute('href')).toBe('/codekb');
     const design = fixture.nativeElement.querySelector('[data-testid="tab-design"]') as HTMLAnchorElement;
-    expect(design.textContent).toContain('Diseño');
+    expect(design.textContent).toContain('Diseño y mockups');
+    expect(design.getAttribute('title')).toContain('mockups');
     expect(design.tagName.toLowerCase()).toBe('a');
     expect(design.getAttribute('aria-disabled')).toBeNull();
     expect(design.getAttribute('href')).toBe('/design');
+    const activeProject = fixture.nativeElement.querySelector('[data-testid="active-project"]') as HTMLElement;
+    expect(activeProject.textContent).toContain('Proyecto');
+    expect(activeProject.textContent).toContain('repo');
+    const changeProject = fixture.nativeElement.querySelector('[data-testid="change-project"]') as HTMLAnchorElement;
+    expect(changeProject.getAttribute('aria-label')).toBe('Cambiar proyecto');
+    expect(changeProject.getAttribute('href')).toBe('/project');
+    expect(changeProject.querySelector('.fa-arrow-right-arrow-left')).not.toBeNull();
+    const terminal = fixture.nativeElement.querySelector('[data-testid="tab-terminal"]') as HTMLElement;
+    expect(terminal.textContent).toContain('Archivos y terminal');
+    expect(terminal.getAttribute('title')).toContain('terminal');
 
-    for (const key of ['project', 'terminal']) {
+    for (const key of ['terminal']) {
       const link = fixture.nativeElement.querySelector(`[data-testid="tab-${key}"]`) as HTMLElement;
       expect(link.tagName.toLowerCase()).toBe('a');
       expect(link.getAttribute('aria-disabled')).toBeNull();
     }
 
     const approvals = fixture.nativeElement.querySelector('[data-testid="tab-approvals"]') as HTMLElement;
+    expect(approvals.textContent).toContain('Aprobaciones');
     expect(approvals.tagName.toLowerCase()).toBe('a');
     expect(approvals.getAttribute('aria-disabled')).toBeNull();
 
     const activity = fixture.nativeElement.querySelector('[data-testid="tab-activity"]') as HTMLElement;
+    expect(activity.textContent).toContain('Actividad');
     expect(activity.tagName.toLowerCase()).toBe('a');
     expect(activity.getAttribute('aria-disabled')).toBeNull();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="new-intent-open"]')?.textContent).toContain(
+      'Lanzar intent',
+    );
+    expect(fixture.nativeElement.querySelector('[data-testid="tab-ai"]')).toBeNull();
+  });
+
+  it('muestra «Carpeta del proyecto» en el menú solo cuando no hay proyecto seleccionado', () => {
+    const http = TestBed.inject(HttpTestingController);
+    window.dispatchEvent(new Event('viewer-project-changed'));
+    http
+      .expectOne('/api/workspaces')
+      .flush({ project: null, root: null, space: 'default', active: null, workspaces: [] });
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    const projectTab = page.querySelector('[data-testid="tab-project"]') as HTMLAnchorElement;
+    expect(projectTab).not.toBeNull();
+    expect(projectTab.textContent).toContain('Carpeta del proyecto');
+    expect(projectTab.getAttribute('href')).toBe('/project');
+    expect(page.querySelector('[data-testid="change-project"]')).toBeNull();
+    expect(page.querySelector('[data-testid="active-project"]')).toBeNull();
+
+    window.dispatchEvent(new Event('viewer-project-changed'));
+    http.expectOne('/api/workspaces').flush(activeWorkspaceResponse);
+    fixture.detectChanges();
+    expect(page.querySelector('[data-testid="tab-project"]')).toBeNull();
+    expect(page.querySelector('[data-testid="change-project"]')).not.toBeNull();
+    expect(page.querySelector('[data-testid="active-project"]')?.textContent).toContain('repo');
   });
 
   it('incluye el router-outlet para las vistas', () => {
@@ -140,9 +208,8 @@ describe('AppShellComponent', () => {
     expect(getComputedStyle(header).flexWrap).toBe('wrap');
     expect(getComputedStyle(nav).flexWrap).toBe('wrap');
     expect(nav.getAttribute('aria-label')).toBe('Secciones');
-    for (const key of ['project', 'terminal']) {
-      expect(fixture.nativeElement.querySelector(`[data-testid="tab-${key}"]`)?.tagName.toLowerCase()).toBe('a');
-    }
+    expect(fixture.nativeElement.querySelector('[data-testid="tab-terminal"]')?.tagName.toLowerCase()).toBe('a');
+    expect(fixture.nativeElement.querySelector('[data-testid="change-project"]')).not.toBeNull();
     fixture.detectChanges();
     expect(nav.scrollWidth).toBeLessThanOrEqual(nav.clientWidth);
     fixture.nativeElement.style.width = '1280px';
@@ -156,7 +223,7 @@ describe('AppShellComponent', () => {
     await router.navigateByUrl('/terminal');
     fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
-    const trigger = page.querySelector<HTMLButtonElement>('[data-testid="tab-ai"]')!;
+    const trigger = page.querySelector<HTMLButtonElement>('[data-testid="ai-launcher"]')!;
     const panel = page.querySelector<HTMLElement>('[role="dialog"]')!;
     http.expectNone('/api/ai/config');
     trigger.click();
@@ -229,6 +296,7 @@ describe('AppShellComponent', () => {
     let visibleFixture: ReturnType<typeof TestBed.createComponent<AppShellComponent>>;
 
     beforeEach(async () => {
+      localStorage.removeItem('aidlc-viewer.space');
       const serviceStub = {
         configuration: signal(defaultConfiguration()),
         applicability: signal<Applicability>({ database: 'applies', uiMockups: 'applies' }),
@@ -262,6 +330,12 @@ describe('AppShellComponent', () => {
       }).compileComponents();
       visibleFixture = TestBed.createComponent(AppShellComponent);
       visibleFixture.detectChanges();
+      TestBed.inject(HttpTestingController)
+        .match('/api/spaces')
+        .forEach((request) => request.flush({ spaces: [{ name: 'default', default: true }], default: 'default' }));
+      TestBed.inject(HttpTestingController)
+        .match('/api/workspaces')
+        .forEach((request) => request.flush(activeWorkspaceResponse));
     });
 
     it('muestra un único banner no modal y mantiene la navegación disponible', async () => {
@@ -281,5 +355,102 @@ describe('AppShellComponent', () => {
 
       expect(TestBed.inject(Router).url).toBe('/terminal');
     });
+  });
+});
+
+describe('AppShellComponent: nuevo intent', () => {
+  beforeEach(async () => {
+    localStorage.removeItem('aidlc-viewer.space');
+    await TestBed.configureTestingModule({
+      imports: [AppShellComponent],
+      providers: [
+        provideRouter([
+          { path: 'intents', component: WorkspaceStub },
+          { path: 'terminal', component: WorkspaceStub },
+        ]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ApprovalsStateService, useValue: { pending: signal([]), load: () => {} } },
+      ],
+    }).compileComponents();
+  });
+
+  it('abre y cierra el diálogo Nuevo Intent desde la cabecera', () => {
+    const fixture = TestBed.createComponent(AppShellComponent);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/spaces').flush({ spaces: [{ name: 'default', default: true }], default: 'default' });
+    http.expectOne('/api/workspaces').flush(activeWorkspaceResponse);
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const open = page.querySelector<HTMLButtonElement>('[data-testid="new-intent-open"]')!;
+    expect(open).not.toBeNull();
+    open.click();
+    fixture.detectChanges();
+    expect(page.querySelector('[data-testid="new-intent-dialog"]')).not.toBeNull();
+    http.expectOne('/api/cli/runners').flush({ runners: [] });
+    http.expectOne('/api/agent').flush({ info: { available: true, running: false } });
+    page.querySelector<HTMLButtonElement>('[data-testid="new-intent-close"]')!.click();
+    fixture.detectChanges();
+    expect(page.querySelector('[data-testid="new-intent-dialog"]')).toBeNull();
+    http.verify();
+  });
+});
+
+describe('AppShellComponent: selector de space', () => {
+  beforeEach(async () => {
+    localStorage.removeItem('aidlc-viewer.space');
+    await TestBed.configureTestingModule({
+      imports: [AppShellComponent],
+      providers: [
+        provideRouter([
+          { path: 'intents', component: WorkspaceStub },
+          { path: 'terminal', component: WorkspaceStub },
+          { path: 'workspace', component: WorkspaceStub },
+          { path: 'codekb', component: WorkspaceStub },
+          { path: 'design', component: WorkspaceStub },
+        ]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ApprovalsStateService, useValue: { pending: signal([]), load: () => {} } },
+      ],
+    }).compileComponents();
+  });
+
+  afterEach(() => {
+    localStorage.removeItem('aidlc-viewer.space');
+  });
+
+  it('muestra el selector con varios spaces y cambia el space activo', async () => {
+    const fixture = TestBed.createComponent(AppShellComponent);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/spaces').flush({
+      spaces: [
+        { name: 'default', default: true },
+        { name: 'alpha', default: false },
+      ],
+      default: 'default',
+    });
+    http.expectOne('/api/workspaces').flush(activeWorkspaceResponse);
+    fixture.detectChanges();
+
+    const select = fixture.nativeElement.querySelector('[data-testid="space-selector"]') as HTMLSelectElement;
+    expect(select).not.toBeNull();
+    expect(Array.from(select.options).map((option) => option.value)).toEqual(['default', 'alpha']);
+
+    select.value = 'alpha';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(TestBed.inject(ViewerStateService).activeSpace()).toBe('alpha');
+    expect(localStorage.getItem('aidlc-viewer.space')).toBe('alpha');
+    const overview = http.expectOne(
+      (request) => request.url === '/api/overview' && request.params.get('space') === 'alpha',
+    );
+    overview.flush({ space: 'alpha', intents: [], token: 't' });
+    expect(TestBed.inject(Router).url).toContain('space=alpha');
   });
 });

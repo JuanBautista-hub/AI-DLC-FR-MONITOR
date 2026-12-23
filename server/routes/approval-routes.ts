@@ -1,6 +1,7 @@
 'use strict';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { HttpPort } from '../adapters/ports';
+import { isSpaceError, resolveSpace, spaceFromQuery } from '../services/spaces';
 
 function readCount(value, fallback) {
   const parsed = Number.parseInt(String(value ?? ''), 10);
@@ -11,19 +12,30 @@ export function createApprovalHandler(deps: {
   config: { token: string; approvalHistoryLimit: number; approvalHistoryMaxLimit: number };
   http: HttpPort;
   store: {
-    subscribe(res: ServerResponse): void;
-    recentNotifications(limit: number): unknown;
-    listApprovals(status?: string): unknown;
+    subscribe(res: ServerResponse, space?: string): void;
+    recentNotifications(limit: number, space?: string): unknown;
+    listApprovals(status?: string, space?: string): unknown;
     addNotification(input: object): unknown;
     requestApproval(input: object): unknown;
     resolveApproval(id: string, decision: string, comment?: string, by?: string): unknown;
   };
-  approvals: { sync(): unknown; listPending(scope?: string): unknown };
-  approvalHistory: { listApprovalHistory(limit: number, offset: number): unknown };
-  activity: { listActivity(): unknown };
+  approvals: { sync(space?: string): unknown; listPending(scope?: string, space?: string): unknown };
+  approvalHistory: { listApprovalHistory(limit: number, offset: number, space?: string): unknown };
+  activity: { listActivity(limit?: number, space?: string): unknown };
 }) {
   const { config, store, approvals, approvalHistory, activity } = deps;
   const { send, sendProblem, sendFailure, sameOrigin, trustedLocal, readBody, PROBLEMS } = deps.http;
+
+  function spaceProblem(res: ServerResponse, url: URL, error: unknown): void {
+    const status = isSpaceError(error) ? error.status : 400;
+    sendProblem(res, status, {
+      type: status === 404 ? '/problems/not-found' : PROBLEMS.invalidRequest.type,
+      title: status === 404 ? 'No encontrado' : PROBLEMS.invalidRequest.title,
+      detail: error instanceof Error ? error.message : 'El espacio indicado no es válido.',
+      instance: url.pathname,
+    });
+  }
+
   return async function handleApprovals(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
     const p = url.pathname;
     const match = p.match(/^\/api\/approvals\/([^/]+)$/);
@@ -50,27 +62,38 @@ export function createApprovalHandler(deps: {
       return true;
     }
     if (get) {
-      if (p === '/api/events') store.subscribe(res);
-      else if (p === '/api/notifications') send(res, 200, { notifications: store.recentNotifications(50) });
+      let selectedSpace;
+      try {
+        selectedSpace = resolveSpace(spaceFromQuery(url)).space;
+      } catch (error) {
+        spaceProblem(res, url, error);
+        return true;
+      }
+      if (p === '/api/events') store.subscribe(res, selectedSpace);
+      else if (p === '/api/notifications')
+        send(res, 200, { notifications: store.recentNotifications(50, selectedSpace) });
       else if (p === '/api/activity') {
         try {
-          send(res, 200, activity.listActivity());
+          send(res, 200, activity.listActivity(undefined, selectedSpace));
         } catch (e) {
           console.error('[api] no se pudo leer la actividad:', String((e && e.message) || e));
           sendProblem(res, 500, PROBLEMS.internal);
         }
       } else if (p === '/api/approvals') {
         try {
-          approvals.sync();
+          approvals.sync(selectedSpace);
         } catch {
           /* la consulta local continúa */
         }
         try {
-          send(res, 200, { approvals: store.listApprovals(url.searchParams.get('status') || undefined) });
+          send(res, 200, {
+            approvals: store.listApprovals(url.searchParams.get('status') || undefined, selectedSpace),
+          });
         } catch (e) {
           sendFailure(res, 500, e, 'no se pudieron listar las aprobaciones');
         }
-      } else if (p === '/api/aidlc-approvals') send(res, 200, { approvals: approvals.listPending() });
+      } else if (p === '/api/aidlc-approvals')
+        send(res, 200, { approvals: approvals.listPending(undefined, selectedSpace) });
       else {
         const limit = Math.min(
           readCount(url.searchParams.get('limit'), config.approvalHistoryLimit),
@@ -78,7 +101,7 @@ export function createApprovalHandler(deps: {
         );
         const offset = readCount(url.searchParams.get('offset'), 0);
         try {
-          send(res, 200, approvalHistory.listApprovalHistory(limit, offset));
+          send(res, 200, approvalHistory.listApprovalHistory(limit, offset, selectedSpace));
         } catch (e) {
           sendFailure(res, 500, e, 'no se pudo leer el historial de aprobaciones');
         }

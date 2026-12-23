@@ -26,6 +26,7 @@
             "assets": [],
             "styles": ["src/styles.css"],
             "scripts": [],
+            "allowedCommonJsDependencies": ["@xterm/xterm", "@xterm/addon-fit"],
             "baseHref": "/app/"
           },
           "configurations": {

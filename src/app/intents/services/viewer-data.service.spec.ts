@@ -2,8 +2,15 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import type { DocumentView, IntentDetail, IntentView, StageArtifact, ViewerEvent } from '../models/intent-view.models';
-import { ViewerDataService, ViewerProblemError } from './viewer-data.service';
+import type {
+  DocumentView,
+  IntentDetail,
+  IntentView,
+  SpaceView,
+  StageArtifact,
+  ViewerEvent,
+} from '../models/intent-view.models';
+import { ACTIVE_SPACE_STORAGE_KEY, ViewerDataService, ViewerProblemError } from './viewer-data.service';
 
 class FakeEventSource {
   static instances: FakeEventSource[] = [];
@@ -32,6 +39,7 @@ describe('ViewerDataService', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
+    localStorage.removeItem(ACTIVE_SPACE_STORAGE_KEY);
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
@@ -40,7 +48,52 @@ describe('ViewerDataService', () => {
   });
 
   afterEach(() => {
+    service.setActiveSpace('default');
+    localStorage.removeItem(ACTIVE_SPACE_STORAGE_KEY);
     http.verify();
+  });
+
+  it('adapta /api/spaces y marca el space por defecto', () => {
+    let spaces: SpaceView[] | undefined;
+    service.getSpaces().subscribe((list) => (spaces = list));
+    http.expectOne('/api/spaces').flush({
+      spaces: [
+        { name: 'default', default: true },
+        { name: 'alpha', default: false },
+      ],
+      default: 'default',
+    });
+    expect(spaces).toEqual([
+      { name: 'default', default: true },
+      { name: 'alpha', default: false },
+    ]);
+  });
+
+  it('propaga el space activo en las consultas HTTP y lo persiste', () => {
+    service.setActiveSpace('alpha');
+    expect(localStorage.getItem(ACTIVE_SPACE_STORAGE_KEY)).toBe('alpha');
+    expect(service.activeSpace()).toBe('alpha');
+
+    service.getIntents().subscribe();
+    const overview = http.expectOne((request) => request.url === '/api/overview');
+    expect(overview.request.params.get('space')).toBe('alpha');
+    overview.flush({ space: 'alpha', intents: [] });
+
+    service.getIntentState('261204-demo').subscribe();
+    const detail = http.expectOne((request) => request.url === '/api/intent');
+    expect(detail.request.params.get('space')).toBe('alpha');
+    detail.flush({ dirName: '261204-demo', stages: {} });
+  });
+
+  it('rechaza abrir un documento de otro space sin llamar a la API', () => {
+    service.setActiveSpace('alpha');
+    let received: unknown;
+    service.getDocument('aidlc/spaces/default/intents/x/spec.md').subscribe({
+      error: (error: unknown) => (received = error),
+    });
+    http.expectNone('/api/file');
+    expect(received instanceof ViewerProblemError).toBeTrue();
+    expect((received as ViewerProblemError).problem.title).toContain('otro espacio');
   });
 
   it('guarda el documento usando token y versión de archivo', () => {
@@ -284,6 +337,22 @@ describe('ViewerDataService', () => {
 
       expect(events.length).toBe(0);
       subscription.unsubscribe();
+    });
+
+    it('incluye space y reconecta SSE cuando cambia el space activo', () => {
+      service.setActiveSpace('alpha');
+      const subscription = service.subscribeEvents().subscribe();
+      expect(FakeEventSource.instances.length).toBe(1);
+      const first = FakeEventSource.instances[0];
+      expect(first.url).toBe('/api/events?space=alpha');
+
+      service.setActiveSpace('beta');
+      expect(first.closed).toBeTrue();
+      expect(FakeEventSource.instances.length).toBe(2);
+      expect(FakeEventSource.instances[1].url).toBe('/api/events?space=beta');
+
+      subscription.unsubscribe();
+      expect(FakeEventSource.instances[1].closed).toBeTrue();
     });
   });
 });

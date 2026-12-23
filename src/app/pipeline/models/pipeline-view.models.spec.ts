@@ -1,11 +1,14 @@
-import { adaptStageFiles, type StageView } from '../../intents/models/intent-view.models';
+import { adaptStageFiles, type StageView, type UnitView } from '../../intents/models/intent-view.models';
 import {
   artifactsViewStatus,
+  countUnitsByStatus,
   formatSize,
   groupStagesByPhase,
+  groupUnitsByBolt,
   isStageActive,
   phaseLabel,
   pipelineViewStatus,
+  stageDisplayName,
   stageStatusLabel,
 } from './pipeline-view.models';
 
@@ -89,5 +92,48 @@ describe('pipeline-view.models', () => {
     expect(formatSize(512)).toBe('512 B');
     expect(formatSize(2048)).toBe('2.0 KB');
     expect(formatSize(Number.NaN)).toBe('—');
+  });
+
+  it('humaniza los nombres de etapa', () => {
+    expect(stageDisplayName('code-generation')).toBe('Code Generation');
+    expect(stageDisplayName('nfr-requirements')).toBe('NFR Requirements');
+    expect(stageDisplayName('')).toBe('');
+  });
+
+  it('agrupa unidades por Bolt en orden natural y calcula su avance', () => {
+    function unit(id: string, dir: string, bolt: string, status: UnitView['status']): UnitView {
+      return {
+        id,
+        dir,
+        name: dir,
+        kind: 'service',
+        complexity: 'M',
+        deploy: '',
+        responsibilities: '',
+        bolt,
+        status,
+        percent: status === 'completed' ? 100 : 50,
+        stages: [
+          { name: 'functional-design', files: 1, done: true, active: false },
+          { name: 'code-generation', files: 0, done: status === 'completed', active: false },
+        ],
+        currentStage: 'code-generation',
+      };
+    }
+    const units = [
+      unit('U2', 'u2-beta', 'Bolt 2', 'pending'),
+      unit('U1', 'u1-alpha', 'Bolt 1', 'running'),
+      unit('U3', 'u3-gamma', 'Bolt 1', 'completed'),
+    ];
+
+    const groups = groupUnitsByBolt(units);
+    expect(groups.map((group) => group.name)).toEqual(['Bolt 1', 'Bolt 2']);
+    expect(groups[0].units.map((item) => item.id)).toEqual(['U1', 'U3']);
+    expect(groups[0].status).toBe('running');
+    expect(groups[0].doneStages).toBe(3);
+    expect(groups[0].totalStages).toBe(4);
+    expect(groups[0].percent).toBe(75);
+    expect(groups[1].status).toBe('pending');
+    expect(countUnitsByStatus(units)).toEqual({ pending: 1, running: 1, completed: 1 });
   });
 });

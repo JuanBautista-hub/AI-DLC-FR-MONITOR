@@ -26,9 +26,15 @@ export class ApprovalsDataService {
   private readonly http = inject(HttpClient);
   private readonly viewer = inject(ViewerDataService);
 
+  private spaceParams(extra: Record<string, string> = {}): Record<string, string> {
+    const service = this.viewer as { activeSpace?: () => string };
+    const space = typeof service.activeSpace === 'function' ? service.activeSpace() : '';
+    return space && space !== 'default' ? { ...extra, space } : extra;
+  }
+
   /** Aprobaciones pendientes: las que siguen sin decidir. */
   getPendingApprovals(): Observable<ApprovalView[]> {
-    return this.http.get<RawApprovalList>('/api/approvals').pipe(
+    return this.http.get<RawApprovalList>('/api/approvals', { params: this.spaceParams() }).pipe(
       map((raw) => adaptApprovalList({ approvals: pendingOnly(raw) })),
       catchError((error: unknown) => throwError(() => toApprovalsError(error))),
     );
@@ -38,7 +44,7 @@ export class ApprovalsDataService {
   getApprovalHistory(limit: number, offset: number): Observable<ApprovalHistory> {
     return this.http
       .get<RawApprovalHistory>('/api/approvals/history', {
-        params: { limit: String(limit), offset: String(offset) },
+        params: this.spaceParams({ limit: String(limit), offset: String(offset) }),
       })
       .pipe(
         map((raw) => adaptApprovalHistory(raw)),

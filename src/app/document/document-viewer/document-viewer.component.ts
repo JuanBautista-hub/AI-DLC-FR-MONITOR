@@ -35,6 +35,11 @@ const KIND_LABELS: Readonly<Record<DocumentKind, string>> = {
   text: 'Texto',
 };
 
+function spaceOfPath(path: string): string {
+  const match = /(?:^|\/)spaces\/([^/]+)\//.exec(String(path || '').replace(/\\/g, '/'));
+  return match ? match[1] : '';
+}
+
 /**
  * Visor de documento reutilizable (contrato C4). Renderiza Markdown escapado,
  * JSON, tablas, imágenes y HTML en sandbox; confina la ruta a la raíz AI-DLC y
@@ -306,6 +311,7 @@ export class DocumentViewerComponent implements OnDestroy {
   private documentSubscription: Subscription | null = null;
   private saveSubscription: Subscription | null = null;
   private previousContext: string | null = null;
+  private previousSpace = '';
   private draftBaseMtime: number | null = null;
   private saveInFlight = false;
   private savingPath: string | null = null;
@@ -321,6 +327,16 @@ export class DocumentViewerComponent implements OnDestroy {
         this.closed.emit();
       }
       this.previousContext = context;
+    });
+    effect(() => {
+      const service = this.data as { activeSpace?: () => string };
+      const space = typeof service.activeSpace === 'function' ? service.activeSpace() : '';
+      if (!space) return;
+      if (this.previousSpace && space !== this.previousSpace) {
+        const owner = spaceOfPath(this.activePath() || this.path());
+        if (owner && owner !== space) this.closed.emit();
+      }
+      this.previousSpace = space;
     });
   }
 

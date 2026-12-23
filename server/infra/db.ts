@@ -51,6 +51,13 @@ function createSqliteStore(file) {
     value TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`);
+  sdb.exec(`CREATE TABLE IF NOT EXISTS workspaces (
+    path TEXT PRIMARY KEY,
+    root TEXT NOT NULL,
+    name TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    last_opened_at TEXT NOT NULL
+  )`);
   const getStmt = sdb.prepare('SELECT value FROM settings WHERE key = ?');
   const setStmt = sdb.prepare(
     'INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ' +
@@ -58,6 +65,14 @@ function createSqliteStore(file) {
   );
   const delStmt = sdb.prepare('DELETE FROM settings WHERE key = ?');
   const keysStmt = sdb.prepare('SELECT key FROM settings');
+  const listWorkspacesStmt = sdb.prepare(
+    'SELECT path, root, name, created_at, last_opened_at FROM workspaces ' +
+      'ORDER BY last_opened_at DESC, name COLLATE NOCASE ASC',
+  );
+  const saveWorkspaceStmt = sdb.prepare(
+    'INSERT INTO workspaces (path, root, name, created_at, last_opened_at) VALUES (?, ?, ?, ?, ?) ' +
+      'ON CONFLICT(path) DO UPDATE SET root = excluded.root, name = excluded.name, last_opened_at = excluded.last_opened_at',
+  );
   return {
     backend: 'sqlite',
     get(key) {
@@ -72,6 +87,26 @@ function createSqliteStore(file) {
     },
     keys() {
       return keysStmt.all().map((r) => r.key);
+    },
+    listWorkspaces() {
+      return listWorkspacesStmt.all().map((row) => ({
+        path: row.path,
+        root: row.root,
+        name: row.name,
+        createdAt: row.created_at,
+        lastOpenedAt: row.last_opened_at,
+      }));
+    },
+    saveWorkspace(workspace) {
+      const now = workspace.lastOpenedAt || new Date().toISOString();
+      saveWorkspaceStmt.run(workspace.path, workspace.root, workspace.name, workspace.createdAt || now, now);
+    },
+    close() {
+      try {
+        sdb.close();
+      } catch {
+        /* ya cerrada */
+      }
     },
   };
 }
@@ -88,6 +123,15 @@ function createJsonStore(file) {
     const tmp = file + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
     fs.renameSync(tmp, file);
+  };
+  const workspacesKey = 'workspaces.registry';
+  const readWorkspaces = () => {
+    try {
+      const parsed = JSON.parse(data[workspacesKey] || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
   };
   return {
     backend: 'json',
@@ -106,6 +150,33 @@ function createJsonStore(file) {
     },
     keys() {
       return Object.keys(data);
+    },
+    listWorkspaces() {
+      return readWorkspaces()
+        .slice()
+        .sort(
+          (a, b) =>
+            String(b.lastOpenedAt).localeCompare(String(a.lastOpenedAt)) ||
+            String(a.name).localeCompare(String(b.name)),
+        );
+    },
+    saveWorkspace(workspace) {
+      const now = workspace.lastOpenedAt || new Date().toISOString();
+      const list = readWorkspaces();
+      const index = list.findIndex((item) => item.path === workspace.path);
+      if (index >= 0) {
+        list[index] = { ...list[index], root: workspace.root, name: workspace.name, lastOpenedAt: now };
+      } else {
+        list.push({
+          path: workspace.path,
+          root: workspace.root,
+          name: workspace.name,
+          createdAt: workspace.createdAt || now,
+          lastOpenedAt: now,
+        });
+      }
+      data[workspacesKey] = JSON.stringify(list);
+      flush();
     },
   };
 }
@@ -153,5 +224,27 @@ function getJSON(key, fallback) {
 function setJSON(key, value) {
   set(key, JSON.stringify(value));
 }
+function listWorkspaces() {
+  return getStore().listWorkspaces();
+}
+function saveWorkspace(workspace) {
+  return getStore().saveWorkspace(workspace);
+}
 
-module.exports = { get, set, del, keys, backend, getJSON, setJSON, DB_FILE, JSON_FILE, DATA_DIR };
+module.exports = {
+  get,
+  set,
+  del,
+  keys,
+  backend,
+  getJSON,
+  setJSON,
+  listWorkspaces,
+  saveWorkspace,
+  createSqliteStore,
+  createJsonStore,
+  sqliteAvailable: Boolean(DatabaseSync),
+  DB_FILE,
+  JSON_FILE,
+  DATA_DIR,
+};

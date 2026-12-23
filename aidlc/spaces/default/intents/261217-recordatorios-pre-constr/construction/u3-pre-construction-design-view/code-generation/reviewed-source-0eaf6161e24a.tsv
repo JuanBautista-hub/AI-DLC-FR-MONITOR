@@ -1,0 +1,13 @@
+manifest	f9a6e5e20147841944ac20aad381a69967502d6e0bf4a0630a1535ac966662b8	-
+	features/design-view.feature	100644	2cde6a902286daf28e39aba8223c93d38aa91f292c50292dec43e7d2f34e2ead
+	features/pre-construction.feature	100644	cebcb4a670b242ab2a65e00784624f866952ce192c8c2c978364d3b2d3e408c3
+	features/steps/design-view.steps.ts	100644	c8b3d79f92df22f042cf2ab4fbf3d305b5b77b9b1bc791381022c45f5c53a719
+	features/steps/pre-construction.steps.ts	100644	d97230b1eed3c224e7bdd6d32a59dc5426ed0e31e68078228541dae0eb9ddf30
+	src/app/app-shell/app-shell.component.spec.ts	100644	4e78d681579adfb152e3755d623bb40c54faec69d8e68f4c5eaae73271aa8e48
+	src/app/app-shell/app-shell.component.ts	100644	575773ebf07a899e6e204310bbe2f9639eb2bd7867c4e9ea3d24dde7535bdca7
+	src/app/app.routes.ts	100644	0d8f18d5ea907fbe0ce61b5ff131da94e568a5628e010b06b1f2a0732cb19c2c
+	src/app/pre-construction/design-view/design-view.component.spec.ts	100644	fce816027ee3ef942414b34389d3486250c589eb0941e294318cba1544c7fe61
+	src/app/pre-construction/design-view/design-view.component.ts	100644	20e44ebb6a10ea92d3ce00e8aed4c53a3fd19b1ac8018e866c78017331c40b14
+	src/app/pre-construction/mermaid-renderer/mermaid-renderer.component.spec.ts	100644	84ccff49d2a686de4b80aa8c5a792deec79b598bc4c8ea52b7c16e1e036ac211
+	src/app/pre-construction/mermaid-renderer/mermaid-renderer.component.ts	100644	6be5f04947d7f816963041cd27139baa2e24f8e7482eb4eddd08dfc68b48290a
+	src/app/pre-construction/models/pre-construction.models.ts	100644	b9c52813413fd9e3ab8c16d66f42b2149d2a393410531b10a4f487b72c69b621

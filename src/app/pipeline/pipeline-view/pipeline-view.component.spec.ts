@@ -118,7 +118,7 @@ describe('PipelineViewComponent', () => {
     expect(state.load).toHaveBeenCalled();
   });
 
-  it('muestra el timeline y auto-selecciona la etapa activa con sus artefactos', () => {
+  it('muestra el tablero Kanban y auto-selecciona la etapa activa con sus artefactos', () => {
     state.detailStatus.set('success');
     state.selected.set(
       detail([
@@ -129,11 +129,57 @@ describe('PipelineViewComponent', () => {
     fixture.detectChanges();
     fixture.detectChanges();
 
+    expect(find('pipeline-board')).not.toBeNull();
     expect(fixture.nativeElement.querySelectorAll('[data-testid="pipeline-phase"]').length).toBe(2);
-    expect(fixture.nativeElement.querySelectorAll('[data-testid="pipeline-stage"]').length).toBe(1);
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="pipeline-stage"]').length).toBe(2);
     expect(data.stageCalls.length).toBeGreaterThanOrEqual(1);
     expect(data.stageCalls[0].stage).toBe('code-generation');
     expect(find('stage-artifact')?.textContent).toContain('functional-spec.md');
+  });
+
+  it('muestra Unidades y Bolts y marca la unidad en vivo según el audit', () => {
+    const rawDetail = {
+      dirName: '261204-adopcion-aidlc',
+      title: 'Adopcion aidlc',
+      current: 'code-generation',
+      stages: { construction: [{ name: 'code-generation', status: 'running' }] },
+      live: { stage: 'code-generation', phase: 'construction', unit: 'u1-alpha' },
+      units: [
+        {
+          id: 'U1',
+          dir: 'u1-alpha',
+          kind: 'service',
+          complexity: 'M',
+          bolt: 'Bolt 1',
+          status: 'running',
+          percent: 20,
+          stages: [
+            { name: 'functional-design', files: 2, done: true },
+            { name: 'code-generation', files: 1, done: false },
+          ],
+        },
+        {
+          id: 'U2',
+          dir: 'u2-beta',
+          kind: 'ui',
+          complexity: 'L',
+          bolt: 'Bolt 2',
+          status: 'pending',
+          percent: 0,
+          stages: [{ name: 'functional-design', files: 0, done: false }],
+        },
+      ],
+    };
+    state.detailStatus.set('success');
+    state.selected.set(adaptIntentDetail(rawDetail));
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(find('units-bolts-board')).not.toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="bolt-row"]').length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="unit-card"]').length).toBe(2);
+    expect(find('unit-live')?.textContent).toContain('En vivo');
+    expect(find('pipeline-timeline')?.textContent).toContain('U1 · Bolt 1 · En vivo');
   });
 
   it('selecciona el intent activo al abrir Pipeline directamente', () => {
@@ -212,8 +258,6 @@ describe('PipelineViewComponent', () => {
     fixture.detectChanges();
     fixture.detectChanges();
 
-    (fixture.nativeElement.querySelector('[data-testid="pipeline-phase-toggle"]') as HTMLElement).click();
-    fixture.detectChanges();
     const stages = fixture.nativeElement.querySelectorAll('[data-testid="pipeline-stage"]');
     (stages[0] as HTMLElement).click();
     fixture.detectChanges();

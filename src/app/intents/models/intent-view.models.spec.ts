@@ -272,3 +272,38 @@ describe('intent-view models', () => {
     });
   });
 });
+
+describe('unidades y bolts en el detalle', () => {
+  it('adapta las unidades con su Bolt, estado y etapa activa', () => {
+    const detail = adaptIntentDetail({
+      dirName: 'x',
+      live: { unit: 'u1-alpha', stage: 'code-generation' },
+      units: [
+        {
+          id: 'u1',
+          dir: 'u1-alpha',
+          kind: 'service',
+          complexity: 'M',
+          bolt: 'Bolt 1',
+          status: 'running',
+          percent: 40,
+          stages: [
+            { name: 'functional-design', files: 2, done: true },
+            { name: 'code-generation', files: 1, done: false },
+          ],
+        },
+      ],
+    });
+
+    expect(detail.units.length).toBe(1);
+    expect(detail.units[0].id).toBe('U1');
+    expect(detail.units[0].bolt).toBe('Bolt 1');
+    expect(detail.units[0].currentStage).toBe('code-generation');
+    expect(detail.units[0].stages[1].active).toBeTrue();
+  });
+
+  it('tolera unidades ausentes o nulas', () => {
+    expect(adaptIntentDetail({ dirName: 'x' }).units).toEqual([]);
+    expect(adaptIntentDetail({ dirName: 'x', units: [null] }).units).toEqual([]);
+  });
+});

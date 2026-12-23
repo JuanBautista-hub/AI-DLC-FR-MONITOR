@@ -217,7 +217,7 @@ async function renderDatabaseBlocks(): Promise<void> {
   current.renderer = renderer;
 }
 
-Before(function () {
+Before({ tags: '@design-view' }, function () {
   state = undefined;
   mermaidFail = false;
   mermaidSvg = '<svg data-diagram="erDiagram"></svg>';
@@ -230,7 +230,7 @@ Before(function () {
   installMermaidStub();
 });
 
-After(function () {
+After({ tags: '@design-view' }, function () {
   state = undefined;
   if (previousMermaid) Object.defineProperty(globalThis, 'mermaid', previousMermaid);
   else delete (globalThis as { mermaid?: unknown }).mermaid;

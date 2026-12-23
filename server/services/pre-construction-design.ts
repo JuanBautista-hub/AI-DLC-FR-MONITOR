@@ -31,9 +31,9 @@ function isSafeFileName(value) {
   return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value);
 }
 
-function findIntentDir(intentSlug) {
+function findIntentDir(intentSlug, space?: unknown) {
   if (!isValidIntentSlug(intentSlug)) return null;
-  const intentsDir = aidlc.intentDirs();
+  const intentsDir = aidlc.intentDirs(space);
   const candidate = intentSlug.trim();
   let dirName = '';
   if (isDir(path.join(intentsDir, candidate))) {
@@ -71,21 +71,21 @@ function findIntentDir(intentSlug) {
   return safe;
 }
 
-function intentRecordDir(intentSlug) {
-  return findIntentDir(intentSlug);
+function intentRecordDir(intentSlug, space?: unknown) {
+  return findIntentDir(intentSlug, space);
 }
 
 // Resuelve una ruta confinada a `<record>/inception/pre-construction/` del intent.
 // Devuelve null si el intent no existe y lanza 400 si la ruta sale de la carpeta
 // canónica o atraviesa un symlink.
-function resolveArtifactPath(intentSlug, fileName) {
+function resolveArtifactPath(intentSlug, fileName, space?: unknown) {
   if (!isValidIntentSlug(intentSlug)) {
     throw new PreConstructionDesignError(400, 'El intent indicado no es válido.');
   }
   if (!isSafeFileName(fileName)) {
     throw new PreConstructionDesignError(400, 'La ruta del artefacto no está permitida.');
   }
-  const recordDir = findIntentDir(intentSlug);
+  const recordDir = findIntentDir(intentSlug, space);
   if (!recordDir) return null;
   const canonicalDir = path.resolve(recordDir, config.preConstructionArtifactsDir);
   if (canonicalDir !== recordDir && !canonicalDir.startsWith(recordDir + path.sep)) {
@@ -110,8 +110,8 @@ function artifactRelativePath(fileName) {
   return `${String(config.preConstructionArtifactsDir).replace(/\\/g, '/')}/${fileName}`;
 }
 
-function readArtifactAt(intentSlug, fileName, kind) {
-  const full = resolveArtifactPath(intentSlug, fileName);
+function readArtifactAt(intentSlug, fileName, kind, space?: unknown) {
+  const full = resolveArtifactPath(intentSlug, fileName, space);
   if (!full) return null;
   const base = {
     path: artifactRelativePath(fileName),
@@ -123,21 +123,21 @@ function readArtifactAt(intentSlug, fileName, kind) {
   return { ...base, exists: true, content: content === null ? null : content };
 }
 
-function readDesignArtifact(intentSlug, kind) {
+function readDesignArtifact(intentSlug, kind, space?: unknown) {
   const fileName = DESIGN_ARTIFACT_FILES[kind];
   if (!fileName) {
     throw new PreConstructionDesignError(400, 'El tipo de artefacto indicado no es válido.');
   }
-  return readArtifactAt(intentSlug, fileName, kind);
+  return readArtifactAt(intentSlug, fileName, kind, space);
 }
 
-function listDesignArtifacts(intentSlug) {
+function listDesignArtifacts(intentSlug, space?: unknown) {
   const slug = typeof intentSlug === 'string' ? intentSlug.trim() : '';
   if (!isValidIntentSlug(slug)) return null;
-  const recordDir = findIntentDir(slug);
+  const recordDir = findIntentDir(slug, space);
   if (!recordDir) return null;
-  const database = readArtifactAt(slug, DESIGN_ARTIFACT_FILES['database-schema'], 'database-schema');
-  const uiMockups = readArtifactAt(slug, DESIGN_ARTIFACT_FILES['ui-mockups'], 'ui-mockups');
+  const database = readArtifactAt(slug, DESIGN_ARTIFACT_FILES['database-schema'], 'database-schema', space);
+  const uiMockups = readArtifactAt(slug, DESIGN_ARTIFACT_FILES['ui-mockups'], 'ui-mockups', space);
   if (!database || !uiMockups) return null;
   return { intent: slug, database, uiMockups };
 }

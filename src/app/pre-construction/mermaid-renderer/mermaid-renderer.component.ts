@@ -286,6 +286,13 @@ export class MermaidRendererComponent implements OnChanges {
       if (token !== this.renderToken) return;
       const markup = typeof result === 'string' ? result : (result?.svg ?? '');
       if (!markup) throw new Error('El render de Mermaid no devolvió un SVG.');
+      if (
+        /Syntax error in text/i.test(markup) ||
+        /aria-roledescription\s*=\s*["']error["']/i.test(markup) ||
+        /class\s*=\s*["'][^"']*\berror-icon\b/i.test(markup)
+      ) {
+        throw new Error('Mermaid devolvió un diagrama con error de sintaxis.');
+      }
       const sanitizedMarkup = sanitizeMermaidSvg(markup);
       if (!sanitizedMarkup) throw new Error('Mermaid devolvió un SVG no válido.');
       this.svg.set(sanitizedMarkup);

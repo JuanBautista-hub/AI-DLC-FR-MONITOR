@@ -180,7 +180,10 @@ export function createAiService(deps: {
     const manual = paths.length ? context.readSelection(uniquePaths) : [];
     const manualKeys = new Set<string>(manual.map((file) => file.rel.toLowerCase()));
     const useProject = body.useProjectContext === true && project?.enabled && body.projectId === project.id;
-    const result = useProject && retrieval ? retrieval.search(prompt, manualKeys, signal) : null;
+    const result =
+      useProject && retrieval
+        ? retrieval.search(prompt, manualKeys, signal, typeof body.space === 'string' ? body.space : undefined)
+        : null;
     let remaining = MAX_TOTAL_CHARS - manual.reduce((total, file) => total + file.content.length, 0);
     const automatic = (result?.files || []).flatMap((file) => {
       if (remaining <= 0) return [];

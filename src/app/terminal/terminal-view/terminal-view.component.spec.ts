@@ -43,7 +43,7 @@ describe('TerminalViewComponent', () => {
     fixture.destroy();
   });
 
-  it('filtra por el intent activo y actualiza el visor al elegir otro intent o todos', async () => {
+  it('muestra el nombre del intent activo, abre el modal para cambiar y carga el árbol del intent', async () => {
     const fixture = TestBed.createComponent(TerminalViewComponent);
     fixture.detectChanges();
     const base = 'aidlc/spaces/default/intents/';
@@ -67,27 +67,212 @@ describe('TerminalViewComponent', () => {
     const request = http.expectOne('/api/agent/file');
     expect(request.request.body.path).toBe(active);
     request.flush({ path: active, content: '# Uno', version: '1' });
+    http
+      .expectOne((req) => req.url === '/api/ls' && req.params.get('path') === 'spaces/default/intents/uno')
+      .flush({ items: [{ name: 'inception', dir: true }] });
     await fixture.whenStable();
     fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
-    const select = page.querySelector<HTMLSelectElement>('#edited-file-intent')!;
+    expect(page.querySelector('#edited-file-intent')).toBeNull();
+    const trigger = page.querySelector<HTMLButtonElement>('[data-testid="intent-picker-open"]')!;
+    expect(trigger.textContent).toContain('Uno');
+    expect(trigger.textContent).not.toContain('(activo)');
+    expect(page.querySelector('[aria-label="Árbol de archivos del intent"]')).not.toBeNull();
+    expect(page.querySelector('[data-testid="tree-directory"]')?.textContent).toContain('inception');
+    expect(page.querySelector('[data-testid="latest-modified"]')?.textContent).toContain('Último modificado');
+    expect(page.querySelector('[data-testid="latest-modified"]')?.textContent).toContain('a.md');
+
+    trigger.click();
+    fixture.detectChanges();
+    expect(page.querySelector('[data-testid="intent-dialog"]')).not.toBeNull();
+    const search = page.querySelector<HTMLInputElement>('[data-testid="intent-search"]')!;
+    search.value = 'dos';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(page.querySelectorAll('[role="option"]').length).toBe(1);
+    const dos = page.querySelector<HTMLButtonElement>('[data-testid="intent-option-dos"]')!;
+    expect(dos.textContent).toContain('Dos');
+    dos.click();
+    fixture.detectChanges();
+    expect(page.querySelector('[data-testid="intent-dialog"]')).toBeNull();
+    expect(trigger.textContent).toContain('Dos');
+    http
+      .expectOne((req) => req.url === '/api/ls' && req.params.get('path') === 'spaces/default/intents/dos')
+      .flush({ items: [{ name: 'construction', dir: true }] });
+    fixture.detectChanges();
+    expect(page.querySelector('[data-testid="tree-directory"]')?.textContent).toContain('construction');
+
+    trigger.click();
+    fixture.detectChanges();
+    page.querySelector<HTMLButtonElement>('[data-testid="intent-option-all"]')!.click();
+    fixture.detectChanges();
+    expect(trigger.textContent).toContain('Todos los archivos');
     const paths = () =>
       Array.from(page.querySelectorAll('[data-testid="agent-file"]')).map((node) => node.getAttribute('title'));
-    expect(select.value).toBe('uno');
-    expect(paths()).toEqual([active]);
-    select.value = 'dos';
-    select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    expect(paths()).toEqual([other]);
-    expect(page.querySelector('[data-testid="file-markdown"]')).toBeNull();
-    select.value = '';
-    select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
     expect(paths()).toEqual([other, active, 'src/a.ts']);
     fixture.destroy();
   });
 
-  it('muestra todos los archivos si no hay intent activo', () => {
+  it('cierra el modal de intent con Escape o con el fondo', async () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'local',
+      project: 'p',
+      documentRoot: 'aidlc',
+      space: 'default',
+      intents: [
+        { dirName: 'uno', title: 'Uno', active: true },
+        { dirName: 'dos', title: 'Dos' },
+      ],
+      editedFiles: [],
+    });
+    http
+      .expectOne((req) => req.url === '/api/ls' && req.params.get('path') === 'spaces/default/intents/uno')
+      .flush({ items: [] });
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const trigger = page.querySelector<HTMLButtonElement>('[data-testid="intent-picker-open"]')!;
+    trigger.click();
+    fixture.detectChanges();
+    const search = page.querySelector<HTMLInputElement>('[data-testid="intent-search"]')!;
+    search.value = 'sin-coincidencias';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(page.querySelector('[data-testid="intent-list-empty"]')).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(page.querySelector('[data-testid="intent-dialog"]')).toBeNull();
+    expect(trigger.textContent).toContain('Uno');
+    trigger.click();
+    fixture.detectChanges();
+    (page.querySelector('[data-testid="intent-dialog-backdrop"]') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(page.querySelector('[data-testid="intent-dialog"]')).toBeNull();
+    fixture.destroy();
+  });
+
+  it('identifica el último archivo modificado en la cabecera y dentro del árbol', async () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    const path = 'aidlc/spaces/default/intents/uno/a.md';
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'local',
+      project: 'p',
+      documentRoot: 'aidlc',
+      space: 'default',
+      intents: [{ dirName: 'uno', title: 'Uno', active: true }],
+      gitEditedFiles: [
+        { path, editedAt: 20 },
+        { path: 'aidlc/spaces/default/intents/uno/b.md', editedAt: 10 },
+      ],
+    });
+    const fileRequest = http.expectOne('/api/agent/file');
+    expect(fileRequest.request.body.path).toBe(path);
+    fileRequest.flush({ path, content: '# Último', version: '1' });
+    http
+      .expectOne((req) => req.url === '/api/ls' && req.params.get('path') === 'spaces/default/intents/uno')
+      .flush({ items: [{ name: 'a.md', dir: false }] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('[data-testid="latest-modified"]')?.textContent).toContain('Último modificado');
+    expect(page.querySelector('[data-testid="latest-modified"]')?.textContent).toContain('a.md');
+    const latest = page.querySelector('[data-testid="tree-latest"]');
+    expect(latest?.textContent).toContain('Último');
+    expect(latest?.closest('[data-testid="tree-file"]')?.getAttribute('title')).toContain('/uno/a.md');
+    fixture.destroy();
+  });
+
+  it('despliega automáticamente la carpeta de la etapa actual del intent', async () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'local',
+      project: 'p',
+      documentRoot: 'aidlc',
+      space: 'default',
+      intents: [{ dirName: 'uno', title: 'Uno', active: true, current: 'domain-design', currentPhase: 'inception' }],
+      editedFiles: [],
+      gitEditedFiles: [],
+    });
+    const root = 'spaces/default/intents/uno';
+    http
+      .expectOne((request) => request.url === '/api/ls' && request.params.get('path') === root)
+      .flush({
+        items: [
+          { name: 'inception', dir: true },
+          { name: 'construction', dir: true },
+        ],
+      });
+    http
+      .expectOne((request) => request.url === '/api/ls' && request.params.get('path') === `${root}/inception`)
+      .flush({ items: [{ name: 'domain-design', dir: true }] });
+    http
+      .expectOne(
+        (request) => request.url === '/api/ls' && request.params.get('path') === `${root}/inception/domain-design`,
+      )
+      .flush({ items: [{ name: 'resumen.md', dir: false }] });
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const folder = (folderPath: string) =>
+      page.querySelector<HTMLButtonElement>(`[data-testid="tree-directory"][title="${root}/${folderPath}"]`);
+    expect(folder('inception')?.getAttribute('aria-expanded')).toBe('true');
+    expect(folder('inception/domain-design')?.getAttribute('aria-expanded')).toBe('true');
+    expect(folder('construction')?.getAttribute('aria-expanded')).toBe('false');
+    expect(page.querySelector('[data-testid="tree-file"]')?.textContent).toContain('resumen.md');
+    fixture.destroy();
+  });
+
+  it('despliega fase, unidad y etapa actual en construcción', async () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({
+      token: 'local',
+      project: 'p',
+      documentRoot: 'aidlc',
+      space: 'default',
+      intents: [
+        {
+          dirName: 'uno',
+          title: 'Uno',
+          active: true,
+          current: 'code-generation',
+          currentPhase: 'construction',
+          currentUnit: 'U1',
+        },
+      ],
+      editedFiles: [],
+      gitEditedFiles: [],
+    });
+    const root = 'spaces/default/intents/uno';
+    http
+      .expectOne((request) => request.url === '/api/ls' && request.params.get('path') === root)
+      .flush({ items: [{ name: 'construction', dir: true }] });
+    http
+      .expectOne((request) => request.url === '/api/ls' && request.params.get('path') === `${root}/construction`)
+      .flush({ items: [{ name: 'u1-demo', dir: true }] });
+    http
+      .expectOne(
+        (request) => request.url === '/api/ls' && request.params.get('path') === `${root}/construction/u1-demo`,
+      )
+      .flush({ items: [{ name: 'code-generation', dir: true }] });
+    http
+      .expectOne(
+        (request) =>
+          request.url === '/api/ls' && request.params.get('path') === `${root}/construction/u1-demo/code-generation`,
+      )
+      .flush({ items: [{ name: 'plan.md', dir: false }] });
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const folders = Array.from(page.querySelectorAll<HTMLButtonElement>('[data-testid="tree-directory"]'));
+    expect(folders.map((folder) => folder.textContent?.trim())).toEqual(['construction', 'u1-demo', 'code-generation']);
+    expect(folders.every((folder) => folder.getAttribute('aria-expanded') === 'true')).toBe(true);
+    expect(page.querySelector('[data-testid="tree-file"]')?.textContent).toContain('plan.md');
+    fixture.destroy();
+  });
+
+  it('muestra «Todos los archivos» si no hay intent activo', () => {
     const fixture = TestBed.createComponent(TerminalViewComponent);
     fixture.detectChanges();
     http.expectOne('/api/overview?edited=1').flush({
@@ -97,7 +282,9 @@ describe('TerminalViewComponent', () => {
       gitEditedFiles: [],
     });
     fixture.detectChanges();
-    expect((fixture.nativeElement.querySelector('#edited-file-intent') as HTMLSelectElement).value).toBe('');
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('#edited-file-intent')).toBeNull();
+    expect(page.querySelector('[data-testid="intent-picker-open"]')?.textContent).toContain('Todos los archivos');
     fixture.destroy();
   });
 
@@ -318,8 +505,9 @@ describe('TerminalViewComponent', () => {
     expect(page.querySelectorAll('[data-testid="file-tab"]').length).toBe(2);
     page.querySelector<HTMLButtonElement>('[data-testid="file-tab-close"][aria-label="Cerrar b.md"]')!.click();
     fixture.detectChanges();
-    expect(page.querySelectorAll('[data-testid="file-tab"]').length).toBe(1);
-    expect(page.querySelector('[data-testid="file-tab"]')?.getAttribute('title')).toBe('a.md');
+    expect(page.querySelectorAll('[data-testid="file-tab"]').length).toBe(0);
+    expect(page.querySelector('[data-testid="file-tabs"]')).toBeNull();
+    expect(page.querySelector('[data-testid="viewer-file-name"]')?.textContent).toContain('a.md');
     fixture.destroy();
   });
 
@@ -352,7 +540,7 @@ describe('TerminalViewComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(fixture.componentInstance['editor'].text).toBe('borrador');
-    expect(page.querySelector('[data-testid="file-tab"]')).not.toBeNull();
+    expect(page.querySelector('[data-testid="viewer-file-name"]')?.textContent).toContain('a.md');
     expect(page.textContent).toContain('Error de disco');
     page.querySelector<HTMLButtonElement>('[data-testid="file-save-next"]')!.click();
     const save = http.expectOne('/api/agent/file');
@@ -360,7 +548,7 @@ describe('TerminalViewComponent', () => {
     save.flush({ path: 'a.md', content: 'borrador', version: '2' });
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(page.querySelector('[data-testid="file-tab"]')).toBeNull();
+    expect(page.querySelector('[data-testid="viewer-file-name"]')).toBeNull();
     expect(fixture.componentInstance['editor'].current).toBeNull();
     fixture.destroy();
   });
@@ -395,7 +583,7 @@ describe('TerminalViewComponent', () => {
     page.querySelector<HTMLButtonElement>('[data-testid="file-reload-conflict"]')!.click();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(page.querySelector('[data-testid="file-tab"]')).toBeNull();
+    expect(page.querySelector('[data-testid="viewer-file-name"]')).toBeNull();
     expect(fixture.componentInstance['editor'].current).toBeNull();
     fixture.destroy();
   });
@@ -941,8 +1129,16 @@ describe('TerminalViewComponent', () => {
     expect(page.querySelector('[data-testid="file-location-intent"]')?.textContent).toContain('261217-demo');
     expect(page.querySelector('[data-testid="file-location-phase"]')?.textContent).toContain('construction');
     expect(page.querySelector('[data-testid="file-location-stage"]')?.textContent).toContain('code-generation');
+    const toggle = page.querySelector<HTMLButtonElement>('[data-testid="file-location-toggle"]')!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(page.querySelector('[data-testid="file-location-popover"]')).toBeNull();
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(page.querySelector('[data-testid="file-location-popover"]')).not.toBeNull();
     expect(page.querySelector('[data-testid="file-location-unit"]')?.textContent).toContain('u2-beta');
     expect(page.querySelector('[data-testid="file-location-bolt"]')?.textContent).toContain('Bolt 2');
+    expect(page.querySelector('[data-testid="viewer-tools-row"]')?.textContent).toContain('Contexto AI-DLC');
     fixture.destroy();
   });
 

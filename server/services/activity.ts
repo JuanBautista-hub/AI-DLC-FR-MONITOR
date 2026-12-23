@@ -28,10 +28,23 @@ const NOTABLE = new Set([
 // Tope de eventos del feed: los más recientes del audit del intent activo.
 const ACTIVITY_LIMIT = 200;
 
-const seen = new Set();
-let lastTime = '';
-let lastIntent = '';
-let initialized = false;
+interface ActivitySpaceState {
+  seen: Set<string>;
+  lastTime: string;
+  lastIntent: string;
+  initialized: boolean;
+}
+
+const spaceStates = new Map<string, ActivitySpaceState>();
+
+function stateFor(space: string): ActivitySpaceState {
+  let state = spaceStates.get(space);
+  if (!state) {
+    state = { seen: new Set(), lastTime: '', lastIntent: '', initialized: false };
+    spaceStates.set(space, state);
+  }
+  return state;
+}
 
 function levelFor(ev) {
   if (/FAIL|ERROR|REJECT|BLOCKED|UNANSWERED/.test(ev)) return 'error';
@@ -71,40 +84,41 @@ function messageFor(l) {
   }
 }
 
-function sync() {
+function sync(space?: unknown) {
   try {
     if (!config.root || !isDir(config.root)) return;
-    const intent = activeIntentName();
+    const { space: key, dir } = spaceDir(space);
+    const state = stateFor(key);
+    const intent = activeIntentName(key);
     if (!intent) {
-      initialized = true;
+      state.initialized = true;
       return;
     }
-    const { dir } = spaceDir();
     const logs = parseAudit(path.join(dir, 'intents', intent), 100);
     const latest = logs.length ? logs[logs.length - 1].time : '';
-    if (!initialized || intent !== lastIntent) {
+    if (!state.initialized || intent !== state.lastIntent) {
       // Primera lectura (o cambio de intent): sincroniza sin lanzar toasts de eventos viejos.
-      lastIntent = intent;
-      lastTime = latest;
-      initialized = true;
+      state.lastIntent = intent;
+      state.lastTime = latest;
+      state.initialized = true;
       return;
     }
-    const news = logs.filter((l) => l.time > lastTime);
+    const news = logs.filter((l) => l.time > state.lastTime);
     if (!news.length) return;
-    if (latest) lastTime = latest;
+    if (latest) state.lastTime = latest;
     let emitted = 0;
     for (const l of news) {
       if (!NOTABLE.has(l.event)) continue;
       if (emitted >= 3) break;
       const f = l.fields || {};
-      const key =
+      const eventKey =
         l.time + '|' + l.event + '|' + (f['Question Id'] || '') + '|' + (f.Stage || '') + '|' + (f.Unit || '');
-      if (seen.has(key)) continue;
-      seen.add(key);
-      store.addNotification({ message: messageFor(l), level: levelFor(l.event), intent, source: 'aidlc' });
+      if (state.seen.has(eventKey)) continue;
+      state.seen.add(eventKey);
+      store.addNotification({ message: messageFor(l), level: levelFor(l.event), intent, source: 'aidlc', space: key });
       emitted++;
     }
-    if (seen.size > 600) seen.clear();
+    if (state.seen.size > 600) state.seen.clear();
   } catch {
     /* ignore */
   }
@@ -154,10 +168,10 @@ function toActivityEvents(entries) {
 
 // Feed de actividad del intent activo (contrato C1): lee su audit y lo traduce.
 // Si el audit no se puede leer, falla de forma explícita (no devuelve un feed vacío).
-function listActivity(limit = ACTIVITY_LIMIT) {
-  const intent = activeIntentName();
+function listActivity(limit = ACTIVITY_LIMIT, space?: unknown) {
+  const { space: key, dir } = spaceDir(space);
+  const intent = activeIntentName(key);
   if (!intent) return [];
-  const { dir } = spaceDir();
   const logs = parseAudit(path.join(dir, 'intents', intent), limit);
   return toActivityEvents(logs);
 }

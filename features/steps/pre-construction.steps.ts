@@ -407,7 +407,7 @@ async function settle(): Promise<void> {
   await new Promise<void>((resolve) => setTimeout(resolve, 5));
 }
 
-Before(function () {
+Before({ tags: '@pre-construction' }, function () {
   state = {};
   cleanupFlow();
   flow = undefined;
@@ -432,7 +432,7 @@ Before(function () {
   });
 });
 
-After(function () {
+After({ tags: '@pre-construction' }, function () {
   cleanupFlow();
   flow = undefined;
   if (originalEventSource === undefined) delete (globalThis as { EventSource?: unknown }).EventSource;

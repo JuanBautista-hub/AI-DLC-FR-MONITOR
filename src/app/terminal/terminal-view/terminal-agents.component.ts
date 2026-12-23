@@ -15,12 +15,18 @@ import { ActivityDataService } from '../../activity/services/activity-data.servi
         <h2 id="terminal-agents-heading" class="text-sm font-semibold">
           <i class="fa-solid fa-robot text-brand" aria-hidden="true"></i> Agentes y subagentes
         </h2>
-        <span class="rounded-full bg-panel-2 px-2 py-1 text-xs text-dim" data-testid="terminal-agents-count">
+        <span
+          class="inline-flex items-center gap-1.5 rounded-full bg-panel-2 px-2 py-1 text-xs text-dim"
+          data-testid="terminal-agents-count"
+        >
           @if (status() === 'success') {
+            <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
             {{ agents().length }} con actividad histórica
           } @else if (status() === 'loading') {
+            <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
             Cargando actividad histórica…
           } @else {
+            <i class="fa-solid fa-triangle-exclamation text-red" aria-hidden="true"></i>
             Error de actividad histórica
           }
         </span>
@@ -51,6 +57,7 @@ import { ActivityDataService } from '../../activity/services/activity-data.servi
           } @else if (status() === 'error') {
             <p class="mt-2 text-xs text-red" role="alert">No se pudo cargar la actividad de los agentes.</p>
             <button class="btn mt-2" type="button" data-testid="terminal-agents-retry" (click)="load()">
+              <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
               Reintentar
             </button>
           } @else if (!agents().length) {

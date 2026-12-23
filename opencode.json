@@ -7,7 +7,7 @@
     "servers": {
       "penpot": {
         "type": "remote",
-        "url": "https://design.penpot.app/mcp/stream"
+        "url": "https://design.penpot.app/mcp/stream?userToken=eyJhbGciOiJBMjU2S1ciLCJlbmMiOiJBMjU2R0NNIn0.anuJFq6fXtI48qQw4-_InZ5Ir-4d3fBeRa_CHBkvFTignxTM2pLXxw.YexJQq0p65lQgMAk.UdI41-a7wS8pgtth_tGCVsbh6c0JElJGyUTksuECt-bfToh4f_cLVOnJvx_YeJSeBvYXSMG6lY2Q_RYZzCHBVmR8eMuFwOoTht-jXDBrT5RJhBAG3IcGNkKSSf6KotAOQIOK4-6oDcV4t_xFzvzgtdhZa0rlLD1Ng-SojnzLA1EgoVTedmfRr83m6mPwZJa63zmB1sjbQ9PhrRJlYhz4qA8.xFX_CzV1FNDUR1D2Jz4Xvg"
       },
       "playwright": {
         "type": "local",

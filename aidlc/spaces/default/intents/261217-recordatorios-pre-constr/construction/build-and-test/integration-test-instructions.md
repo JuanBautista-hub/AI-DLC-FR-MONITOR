@@ -18,7 +18,7 @@
 
 ## Cómo ejecutar las pruebas
 
-Suite BDD completa (incluye `features/pre-construction.feature` — 22 escenarios — y `features/design-view.feature` — 13 escenarios):
+Suite BDD completa (incluye `features/pre-construction.feature` — 23 escenarios — y `features/design-view.feature` — 13 escenarios; 204 escenarios en total):
 
 ```bash
 npx cucumber-js

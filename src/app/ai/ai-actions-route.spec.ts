@@ -130,6 +130,11 @@ describe('U6: recorrido de documento y asistente en Chrome', () => {
       console.info(
         `U6 rendimiento: viewport=${window.innerWidth}, líneas=500, fragmentos=50x256/100ms, salto=${latency.toFixed(1)}ms, duración=${(performance.now() - started).toFixed(1)}ms`,
       );
+      http
+        .match('/api/workspaces')
+        .forEach((request) =>
+          request.flush({ project: null, root: null, space: 'default', active: null, workspaces: [] }),
+        );
       http.verify();
     } finally {
       fixture.destroy();
