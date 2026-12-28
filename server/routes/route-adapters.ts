@@ -9,6 +9,7 @@ import { createWorkspaceHandler } from './workspace-routes';
 import { createSpacesHandler } from './spaces-routes';
 import { createPreConstructionHandler } from './pre-construction-routes';
 import { createCodekbHandler } from './codekb-routes';
+import { createLiveHandler } from './live-routes';
 import { createMcpAdapter } from '../adapters/mcp';
 import * as http from '../lib/http';
 import * as configModule from '../infra/config';
@@ -27,6 +28,8 @@ import * as preConstructionDesign from '../services/pre-construction-design';
 import * as codekb from '../services/codekb';
 import * as spaces from '../services/spaces';
 import * as commandCatalog from '../services/command-catalog';
+import * as live from '../services/live';
+import * as liveFs from '../services/live-fs';
 
 const config = configModule.config;
 
@@ -63,4 +66,5 @@ export const handlePreConstruction = createPreConstructionHandler({
   activeIntent: (space?: string) => aidlc.activeIntentName(space),
 });
 export const handleCodekb = createCodekbHandler({ http, codekb });
+export const handleLive = createLiveHandler({ config, http, live, liveFs });
 export const mcp = createMcpAdapter({ store, aidlc, filesystem });

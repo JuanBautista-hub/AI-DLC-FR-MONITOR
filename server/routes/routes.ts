@@ -13,6 +13,7 @@ import {
   handleSpaces,
   handlePreConstruction,
   handleCodekb,
+  handleLive,
   mcp,
 } from './route-adapters';
 import { handleArtifactHistory } from './artifact-history-routes';
@@ -148,6 +149,8 @@ async function handle(req, res) {
     if (p === '/mcp') return mcp.handle(req, res);
 
     if (await handleApprovals(req, res, url)) return;
+
+    if (await handleLive(req, res, url)) return;
 
     if (await handleAi(req, res, p)) return;
 

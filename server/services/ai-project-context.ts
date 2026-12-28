@@ -118,6 +118,42 @@ export function createProjectContext(config: { root: string; projectRoot: string
       .sort((a, b) => b.score - a.score || a.rel.localeCompare(b.rel))
       .slice(0, 5)
       .map(({ rel, content }) => ({ rel, content, ext: 'text', truncated: true }));
+    // Documentos base del CodeKB: permiten responder preguntas generales como
+    // «¿de qué trata el proyecto?» aunque las palabras no coincidan con el texto.
+    const baseNames = new Set(['business-overview.md', 'architecture.md', 'technology-stack.md']);
+    const seen = new Set(files.map((file) => file.rel.toLowerCase()));
+    const queue: { rel: string; depth: number }[] = [{ rel: path.join(base, 'codekb'), depth: 0 }];
+    let visited = 0;
+    while (queue.length && files.length < 8 && visited++ < 80) {
+      const current = queue.shift()!;
+      if (current.depth > 3) continue;
+      let entries: fs.Dirent[];
+      try {
+        const absolute = resolve(current.rel);
+        if (!absolute) continue;
+        entries = fs.readdirSync(absolute, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+      } catch {
+        continue;
+      }
+      for (const entry of entries) {
+        if (files.length >= 8) break;
+        if (entry.name.startsWith('.') || entry.isSymbolicLink()) continue;
+        const child = path.join(current.rel, entry.name);
+        if (entry.isDirectory()) {
+          queue.push({ rel: child, depth: current.depth + 1 });
+          continue;
+        }
+        if (!entry.isFile() || !baseNames.has(entry.name.toLowerCase())) continue;
+        const relative = child.split(path.sep).join('/');
+        if (seen.has(relative.toLowerCase()) || excluded.has(relative.toLowerCase())) continue;
+        const text = readSmall(child);
+        if (!text.trim() || text.includes('\0')) continue;
+        seen.add(relative.toLowerCase());
+        examined++;
+        const capped = text.length > 8000;
+        files.push({ rel: relative, content: text.slice(0, 8000), ext: 'text', truncated: capped });
+      }
+    }
     return { files, examined, project, intent, stage };
   }
   return { search };

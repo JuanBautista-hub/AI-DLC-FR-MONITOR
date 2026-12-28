@@ -9,6 +9,11 @@ export const routes: Routes = [
       import('./intents/intents-view/intents-view.component').then((module) => module.IntentsViewComponent),
   },
   {
+    path: 'live',
+    loadComponent: () =>
+      import('./live/live-view/live-view.component').then((module) => module.LiveViewComponent),
+  },
+  {
     path: 'pipeline',
     loadComponent: () =>
       import('./pipeline/pipeline-view/pipeline-view.component').then((module) => module.PipelineViewComponent),

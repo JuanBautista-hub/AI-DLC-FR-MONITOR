@@ -174,12 +174,12 @@ interface ShellTab {
     <section
       #panel
       id="assistant-panel"
-      class="assistant-window fixed z-60 end-3.5 bottom-[3.625rem] flex flex-col overflow-hidden border border-border rounded-xl bg-panel shadow-[0_6px_20px_rgb(16_24_40/14%)] [&[hidden]]:hidden"
+      class="assistant-window fixed z-60 end-3.5 bottom-[3.625rem] flex flex-col overflow-hidden"
       [class.expanded]="assistantExpanded"
       [class]="
         assistantExpanded
-          ? 'w-[min(46rem,calc(100%-1.75rem))] h-[min(48rem,calc(100dvh-4.5rem))]'
-          : 'w-[min(25.5rem,calc(100%-1.75rem))] h-[min(32rem,calc(100dvh-4.5rem))]'
+          ? 'w-[min(54rem,calc(100%-1.75rem))] h-[min(50rem,calc(100dvh-4.5rem))]'
+          : 'w-[min(27.5rem,calc(100%-1.75rem))] h-[min(37rem,calc(100dvh-4.5rem))]'
       "
       [hidden]="!assistantOpen"
       role="dialog"
@@ -187,17 +187,18 @@ interface ShellTab {
       tabindex="-1"
       (keydown.escape)="minimizeAssistant(); $event.stopPropagation()"
     >
-      <div class="assistant-bar flex justify-between items-start gap-1 px-3.5 py-3 bg-[#4f46e5] text-white">
+      <div class="assistant-bar">
         <div class="assistant-heading">
-          <h2 id="assistant-title" class="text-[1rem] font-[650]" tabindex="-1">
-            <i class="fa-solid fa-robot me-1" aria-hidden="true"></i> Asistente IA
-          </h2>
-          <p class="text-[#edeaff] text-[0.6875rem]">Conversa o selecciona documentos para añadir contexto.</p>
+          <span class="assistant-avatar" aria-hidden="true"><i class="fa-solid fa-robot"></i></span>
+          <div class="min-w-0">
+            <h2 id="assistant-title" class="assistant-title" tabindex="-1">Asistente IA</h2>
+            <p class="assistant-subtitle">Pregunta, adjunta contexto y recibe respuestas del proyecto.</p>
+          </div>
         </div>
-        <div class="assistant-controls flex" role="group" aria-label="Controles del asistente">
+        <div class="assistant-controls" role="group" aria-label="Controles del asistente">
           <button
             type="button"
-            class="w-[1.625rem] h-[1.625rem] rounded-md cursor-pointer hover:bg-[rgb(255_255_255/18%)] focus-visible:outline-white"
+            class="assistant-control-btn"
             aria-label="Minimizar asistente"
             title="Minimizar"
             (click)="minimizeAssistant()"
@@ -206,7 +207,7 @@ interface ShellTab {
           </button>
           <button
             type="button"
-            class="w-[1.625rem] h-[1.625rem] rounded-md cursor-pointer hover:bg-[rgb(255_255_255/18%)] focus-visible:outline-white"
+            class="assistant-control-btn"
             [attr.aria-label]="assistantExpanded ? 'Restaurar tamaño' : 'Ampliar asistente'"
             [title]="assistantExpanded ? 'Restaurar tamaño' : 'Ampliar asistente'"
             (click)="assistantExpanded = !assistantExpanded"
@@ -215,7 +216,7 @@ interface ShellTab {
           </button>
           <button
             type="button"
-            class="w-[1.625rem] h-[1.625rem] rounded-md cursor-pointer hover:bg-[rgb(255_255_255/18%)] focus-visible:outline-white"
+            class="assistant-control-btn"
             aria-label="Cerrar asistente"
             title="Cerrar"
             (click)="closeAssistant()"
@@ -227,23 +228,21 @@ interface ShellTab {
       @defer (when assistantOpen) {
         <app-ai-view />
       } @loading {
-        <p class="assistant-notice p-3.5 text-dim" role="status">Cargando asistente…</p>
+        <p class="assistant-notice" role="status">Cargando asistente…</p>
       } @error {
-        <p class="assistant-notice p-3.5 text-dim" role="alert">
-          No se pudo cargar el asistente. Recarga el visor para reintentar.
-        </p>
+        <p class="assistant-notice" role="alert">No se pudo cargar el asistente. Recarga el visor para reintentar.</p>
       }
     </section>
     <button
       #launcher
       type="button"
-      class="btn assistant-launcher fixed z-60 end-3.5 bottom-3.5 font-semibold shadow-[0_6px_20px_rgb(16_24_40/14%)]"
+      class="btn assistant-launcher fixed z-60 end-3.5 bottom-3.5 font-semibold"
       data-testid="ai-launcher"
       aria-controls="assistant-panel"
       [attr.aria-expanded]="assistantOpen"
       (click)="toggleAssistant($event, panel)"
     >
-      <i class="fa-solid fa-robot text-brand" aria-hidden="true"></i> Asistente IA
+      <i class="fa-solid fa-robot" aria-hidden="true"></i> Asistente IA
     </button>
   `,
 })
@@ -355,6 +354,13 @@ export class AppShellComponent implements OnInit {
       label: 'Intents',
       hint: 'Lista de intents con sus etapas, artefactos y estado',
       icon: 'fa-diagram-project',
+      enabled: true,
+    },
+    {
+      key: 'live',
+      label: 'IA en vivo',
+      hint: 'Qué está escribiendo la IA en tiempo real: pasos, archivos y contenido',
+      icon: 'fa-tower-broadcast',
       enabled: true,
     },
     {

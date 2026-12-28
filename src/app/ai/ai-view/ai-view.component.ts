@@ -8,11 +8,13 @@ import {
   Injector,
   effect,
   inject,
+  viewChild,
 } from '@angular/core';
 import { AiActionsService, FrameDeltaBuffer, summaryCanRun, validateAiStreamEvent } from '../ai-actions.service';
 import type { AiAction } from '../ai-action.models';
 import type { AiSource } from '../ai-actions.service';
 import { ViewerDataService } from '../../intents/services/viewer-data.service';
+import { renderMarkdownBlocks, type RenderedMarkdownBlock } from '../../document/models/document-view.models';
 
 interface ProjectContext {
   id: string;
@@ -49,217 +51,299 @@ interface DirectoryEntry {
 @Component({
   selector: 'app-ai-view',
   standalone: true,
-  host: { class: 'flex min-h-0 flex-1 flex-col gap-3.5 overflow-auto p-3.5 text-[0.8125rem]' },
+  host: { class: 'ai-view' },
   template: `
-    <details
-      class="provider-settings rounded-lg border border-border bg-[color-mix(in_srgb,var(--color-panel-2)_55%,var(--color-panel))] p-2.5 [overflow-wrap:anywhere]"
-    >
-      <summary class="cursor-pointer font-semibold">Configuración del proveedor</summary>
-      <div class="provider-fields mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2">
-        <select class="input" [value]="provider" (change)="setProvider($event)" aria-label="Proveedor">
-          @for (item of config?.providers ?? []; track item.id) {
-            <option [value]="item.id">{{ item.label }}</option>
-          }
-        </select>
-        <input
-          class="input"
-          [value]="model"
-          (input)="model = inputValue($event)"
-          placeholder="Modelo"
-          aria-label="Modelo"
-        /><input
-          class="input"
-          [value]="baseUrl"
-          (input)="baseUrl = inputValue($event)"
-          placeholder="URL base"
-          aria-label="URL base"
-        />
-        <input
-          class="input"
-          [value]="apiKey"
-          (input)="apiKey = inputValue($event)"
-          type="password"
-          autocomplete="new-password"
-          placeholder="Clave (se guarda solo en servidor)"
-          aria-label="Clave API"
-        />
-        <span>{{ config?.hasKey ? 'Clave configurada' : 'Sin clave configurada' }}</span><button
-          class="btn justify-self-start"
-          (click)="saveConfig()"
-        >
-          Guardar
-        </button>
-      </div>
-    </details>
-    @if (projectContext; as project) {
-      <div class="flex flex-wrap items-center gap-2 text-xs">
-        <button
-          type="button"
-          class="btn compact"
-          data-testid="ai-project-context"
-          [attr.aria-pressed]="project.enabled"
-          [disabled]="busy || contextSaving || !token"
-          (click)="toggleProjectContext()"
-        >
-          Contexto del proyecto: {{ project.enabled ? 'activo' : 'inactivo' }}
-        </button>
-        <span>{{ project.name }}</span>
-      </div>
-      @if (confirmContext) {
-        <div class="rounded-lg border border-border p-2">
-          <p>
-            El proveedor de IA puede ser externo y recibirá datos del proyecto y fragmentos de documentos relevantes.
-          </p>
-          <button type="button" class="btn compact" data-testid="ai-context-confirm" (click)="saveProjectContext(true)">
-            Activar para este proyecto
+    <div class="ai-toolbar">
+      <div class="ai-toolbar-left">
+        @if (projectContext; as project) {
+          <button
+            type="button"
+            class="ai-chip-btn"
+            data-testid="ai-project-context"
+            [class.is-on]="project.enabled"
+            [attr.aria-pressed]="project.enabled"
+            [disabled]="busy || contextSaving || !token"
+            title="Usar documentos del proyecto como contexto"
+            (click)="toggleProjectContext()"
+          >
+            <i class="fa-solid fa-diagram-project" aria-hidden="true"></i>
+            Contexto del proyecto: {{ project.enabled ? 'activo' : 'inactivo' }}
           </button>
-          <button type="button" class="btn compact" (click)="confirmContext = false">Cancelar</button>
-        </div>
-      }
-    }
-    <section aria-label="Documentos de contexto" class="context-card [overflow-wrap:anywhere]">
-      <details>
-        <summary class="btn compact inline-flex cursor-pointer items-center gap-1 px-2 py-1 text-[0.75rem]">
-          <i class="fa-solid fa-paperclip" aria-hidden="true"></i> Adjuntar contexto
-          @if (paths.length) {
-            <span>({{ paths.length }})</span>
-          }
-        </summary>
-        <div class="mt-2 rounded-lg border border-border p-2.5">
-          <div class="flex flex-wrap items-center gap-2">
-            <code class="current-directory min-w-0 flex-[1_1_9rem] text-[0.75rem]">{{ currentDirectory }}</code>
-            <button
-              class="btn compact px-2 py-1 text-[0.75rem] disabled:cursor-not-allowed disabled:opacity-55"
-              type="button"
-              (click)="goParent()"
-              [disabled]="!canGoParent()"
-            >
-              <i class="fa-solid fa-arrow-up" aria-hidden="true"></i> Subir
-            </button>
-            <button class="btn compact px-2 py-1 text-[0.75rem]" type="button" (click)="loadDirectory()">
-              <i class="fa-solid fa-rotate" aria-hidden="true"></i> Actualizar
-            </button>
-          </div>
-          @if (directoryError) {
-            <p role="alert" class="text-red-600">{{ directoryError }}</p>
-          }
-          <ul class="context-entries mt-1.5 flex max-h-32 flex-wrap items-center gap-1.5 overflow-auto">
-            @for (entry of entries; track entry.name) {
-              <li class="max-w-full">
-                @if (entry.dir) {
-                  <button
-                    class="btn compact folder rounded-full px-2 py-1 text-[0.75rem]"
-                    type="button"
-                    (click)="openDirectory(entry.name)"
-                  >
-                    <i class="fa-regular fa-folder text-yellow" aria-hidden="true"></i> {{ entry.name }}
-                  </button>
-                } @else if (isSelectableTextFile(entry.name)) {
-                  <label class="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      [checked]="paths.includes(filePath(entry.name))"
-                      (change)="toggleDocument(filePath(entry.name), $event)"
-                    />
-                    {{ entry.name }}
-                  </label>
-                }
-              </li>
+          <span class="ai-project-name" [title]="project.name">{{ project.name }}</span>
+        }
+        <details class="ai-context-menu">
+          <summary class="ai-chip-btn">
+            <i class="fa-solid fa-paperclip" aria-hidden="true"></i>
+            Adjuntar contexto
+            @if (paths.length) {
+              <span class="ai-chip-count">{{ paths.length }}</span>
             }
-          </ul>
+          </summary>
+          <div class="ai-attach-panel">
+            <div class="ai-attach-path">
+              <code class="current-directory">{{ currentDirectory }}</code>
+              <button type="button" class="ai-mini-btn" (click)="goParent()" [disabled]="!canGoParent()">
+                <i class="fa-solid fa-arrow-up" aria-hidden="true"></i> Subir
+              </button>
+              <button type="button" class="ai-mini-btn" (click)="loadDirectory()">
+                <i class="fa-solid fa-rotate" aria-hidden="true"></i> Actualizar
+              </button>
+            </div>
+            @if (directoryError) {
+              <p role="alert" class="ai-inline-error">{{ directoryError }}</p>
+            }
+            <ul class="context-entries ai-attach-list">
+              @for (entry of entries; track entry.name) {
+                <li>
+                  @if (entry.dir) {
+                    <button type="button" class="ai-entry ai-entry-dir" (click)="openDirectory(entry.name)">
+                      <i class="fa-regular fa-folder" aria-hidden="true"></i> {{ entry.name }}
+                    </button>
+                  } @else if (isSelectableTextFile(entry.name)) {
+                    <label class="ai-entry ai-entry-file">
+                      <input
+                        type="checkbox"
+                        [checked]="paths.includes(filePath(entry.name))"
+                        (change)="toggleDocument(filePath(entry.name), $event)"
+                      />
+                      <span>{{ entry.name }}</span>
+                    </label>
+                  }
+                </li>
+              } @empty {
+                <li class="ai-attach-empty">Sin archivos de texto disponibles.</li>
+              }
+            </ul>
+          </div>
+        </details>
+      </div>
+      <details class="ai-settings">
+        <summary class="ai-chip-btn" title="Configuración del proveedor">
+          <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+          Configuración
+          <span class="ai-config-state" [class.is-on]="config?.hasKey">
+            {{ config?.hasKey ? 'Clave configurada' : 'Sin clave configurada' }}
+          </span>
+        </summary>
+        <div class="ai-settings-panel">
+          <label class="ai-field">
+            <span>Proveedor</span>
+            <select class="input" [value]="provider" (change)="setProvider($event)" aria-label="Proveedor">
+              @for (item of config?.providers ?? []; track item.id) {
+                <option [value]="item.id">{{ item.label }}</option>
+              }
+            </select>
+          </label>
+          <label class="ai-field">
+            <span>Modelo</span>
+            <input
+              class="input"
+              [value]="model"
+              (input)="model = inputValue($event)"
+              placeholder="Modelo"
+              aria-label="Modelo"
+            />
+          </label>
+          <label class="ai-field">
+            <span>URL base</span>
+            <input
+              class="input"
+              [value]="baseUrl"
+              (input)="baseUrl = inputValue($event)"
+              placeholder="URL base"
+              aria-label="URL base"
+            />
+          </label>
+          <label class="ai-field">
+            <span>Clave API</span>
+            <input
+              class="input"
+              [value]="apiKey"
+              (input)="apiKey = inputValue($event)"
+              type="password"
+              autocomplete="new-password"
+              placeholder="Clave (se guarda solo en servidor)"
+              aria-label="Clave API"
+            />
+          </label>
+          <div class="ai-settings-actions">
+            <span class="ai-note">{{ config?.hasKey ? 'Clave configurada' : 'Sin clave configurada' }}</span>
+            <button type="button" class="btn primary ai-save-btn" (click)="saveConfig()">Guardar</button>
+          </div>
         </div>
       </details>
-      @if (paths.length) {
-        <ul
-          class="selected-documents mt-2 flex max-h-24 flex-wrap gap-1.5 overflow-auto"
-          aria-label="Documentos seleccionados"
-        >
+    </div>
+
+    @if (confirmContext) {
+      <div class="ai-consent">
+        <p>
+          <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+          El proveedor de IA puede ser externo y recibirá datos del proyecto y fragmentos de documentos relevantes.
+        </p>
+        <div class="ai-consent-actions">
+          <button type="button" class="btn primary" data-testid="ai-context-confirm" (click)="saveProjectContext(true)">
+            Activar para este proyecto
+          </button>
+          <button type="button" class="btn" (click)="confirmContext = false">Cancelar</button>
+        </div>
+      </div>
+    }
+
+    @if (projectContext && !projectContext.enabled) {
+      <p class="ai-context-off" data-testid="ai-context-off">
+        <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+        Contexto del proyecto inactivo: el asistente solo ve tus mensajes y documentos adjuntos. Actívalo para incluir
+        documentos del proyecto.
+      </p>
+    }
+
+    @if (paths.length) {
+      <div class="ai-selected-context">
+        <span class="ai-selected-label"><i class="fa-solid fa-paperclip" aria-hidden="true"></i> Contexto adjunto</span>
+        <ul class="selected-documents ai-selected-list" aria-label="Documentos seleccionados">
           @for (path of paths; track path) {
-            <li class="flex max-w-full items-center gap-2 rounded-full border border-border px-2 py-1 text-[0.75rem]">
-              <span>{{ path }}</span><button
-                class="cursor-pointer"
-                type="button"
-                [attr.aria-label]="'Quitar ' + path"
-                (click)="removeDocument(path)"
-              >
-                ×
+            <li class="ai-path-chip">
+              <span [title]="path">{{ path }}</span>
+              <button type="button" [attr.aria-label]="'Quitar ' + path" title="Quitar" (click)="removeDocument(path)">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
               </button>
             </li>
           }
         </ul>
-      }
-    </section>
-    <div
-      aria-label="Conversación"
-      class="conversation min-h-0 flex-[1_0_7rem] overflow-auto rounded-lg border border-border bg-panel-2 p-3.5 [overflow-wrap:anywhere]"
-      role="log"
-      tabindex="0"
-    >
+      </div>
+    }
+
+    <div #conversation aria-label="Conversación" class="conversation ai-conversation" role="log" tabindex="0">
       @if (!history.length) {
-        <p class="text-sm text-dim">Tu conversación aparecerá aquí. Puedes comenzar sin documentos.</p>
+        <div class="ai-welcome">
+          <span class="ai-welcome-icon"><i class="fa-solid fa-robot" aria-hidden="true"></i></span>
+          <p class="ai-welcome-title">¿En qué puedo ayudarte?</p>
+          <p class="ai-welcome-text">
+            Pregunta sobre el proyecto o adjunta documentos para dar contexto. Puedes empezar sin documentos.
+          </p>
+          <div class="ai-suggestions">
+            @for (suggestion of suggestions; track suggestion) {
+              <button type="button" class="ai-suggestion" (click)="useSuggestion(suggestion)">{{ suggestion }}</button>
+            }
+          </div>
+        </div>
       }
-      @for (turn of history; track $index) {
+      @for (turn of history; track $index; let last = $last) {
         <article
-          class="rounded-lg border border-border bg-panel p-3 break-words not-first:mt-2"
+          class="ai-msg"
+          [class.is-user]="turn.role === 'user'"
+          [class.is-assistant]="turn.role === 'assistant'"
           [attr.data-role]="turn.role"
         >
-          <strong>{{ turn.role === 'user' ? 'Tú' : 'Asistente' }}</strong>
-          <p class="whitespace-pre-wrap">{{ turn.content }}</p>
-          @if (turn.sources?.length) {
-            <details class="mt-2 text-xs" data-testid="ai-sources">
-              <summary>Fuentes enviadas ({{ turn.sources?.length }})</summary>
-              <ul>
-                @for (source of turn.sources; track $index) {
-                  <li>{{ source.path }} — {{ source.origin === 'manual' ? 'Adjunto' : 'Automática' }}</li>
+          <span class="ai-msg-avatar" aria-hidden="true">
+            <i [class]="turn.role === 'user' ? 'fa-solid fa-user' : 'fa-solid fa-robot'"></i>
+          </span>
+          <div class="ai-msg-body">
+            <div class="ai-msg-meta">
+              <span class="ai-msg-author">{{ turn.role === 'user' ? 'Tú' : 'Asistente' }}</span>
+              @if (turn.role === 'assistant' && last && busy && turn.content) {
+                <span class="ai-msg-stream" aria-hidden="true">
+                  <span class="ai-typing-dot"></span><span class="ai-typing-dot"></span
+                  ><span class="ai-typing-dot"></span>
+                </span>
+              }
+            </div>
+            <div class="ai-bubble">
+              @if (turn.role === 'assistant') {
+                @if (turn.content) {
+                  @for (block of blocksFor(turn.content); track $index) {
+                    <div class="ai-chat-md" [innerHTML]="block.html"></div>
+                  }
+                  @if (last && busy) {
+                    <span class="ai-caret" aria-hidden="true">▋</span>
+                  }
+                } @else if (last && busy) {
+                  <span class="ai-thinking">
+                    <span class="ai-typing-dot"></span><span class="ai-typing-dot"></span
+                    ><span class="ai-typing-dot"></span>
+                    <span class="ai-thinking-label">Pensando…</span>
+                  </span>
+                } @else if (!turn.content) {
+                  <span class="ai-thinking-label">Sin contenido</span>
                 }
-              </ul>
-            </details>
-          }
-          @if (turn.noProjectSources) {
-            <p class="mt-2 text-xs text-dim">No se encontraron fuentes documentales relevantes.</p>
-          }
+              } @else {
+                <p class="whitespace-pre-wrap">{{ turn.content }}</p>
+              }
+            </div>
+            @if (turn.sources?.length) {
+              <details class="ai-sources" data-testid="ai-sources">
+                <summary>
+                  <i class="fa-solid fa-link" aria-hidden="true"></i> Fuentes enviadas ({{ turn.sources?.length }})
+                </summary>
+                <ul>
+                  @for (source of turn.sources; track $index) {
+                    <li>{{ source.path }} — {{ source.origin === 'manual' ? 'Adjunto' : 'Automática' }}</li>
+                  }
+                </ul>
+              </details>
+            }
+            @if (turn.noProjectSources) {
+              <p class="ai-no-sources">No se encontraron fuentes documentales relevantes.</p>
+            }
+          </div>
         </article>
       }
     </div>
+
     @if (error) {
-      <p role="alert" class="text-red-600">{{ error }}</p>
+      <div class="ai-error" role="alert">
+        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+        <span class="ai-error-text">{{ error }}</span>
+        @if (!busy && retryMessage) {
+          <button type="button" class="ai-error-retry" data-testid="ai-retry" (click)="retry()">
+            <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Reintentar
+          </button>
+        }
+      </div>
     }
-    <p role="status" aria-live="polite" data-testid="ai-status">
+
+    <p role="status" aria-live="polite" data-testid="ai-status" class="ai-status-text">
       {{ busy ? 'Generando respuesta…' : error ? 'Respuesta incompleta.' : '' }}
     </p>
-    @if (busy) {
-      <button type="button" class="btn compact px-2 py-1 text-[0.75rem]" data-testid="ai-cancel" (click)="cancel()">
-        Cancelar
-      </button>
-    }
-    @if (!busy && retryMessage && error) {
-      <button type="button" class="btn compact px-2 py-1 text-[0.75rem]" data-testid="ai-retry" (click)="retry()">
-        Reintentar
-      </button>
-    }
-    <form
-      (submit)="send($event, draft)"
-      class="composer grid gap-1 rounded-lg border border-border bg-[color-mix(in_srgb,var(--color-panel-2)_55%,var(--color-panel))] p-2.5 [overflow-wrap:anywhere]"
-    >
-      <textarea
-        class="max-h-32 min-h-11 w-full resize-y"
-        #message
-        name="prompt"
-        aria-label="Mensaje"
-        placeholder="Escribe tu mensaje"
-        required
-        [value]="draft"
-        (input)="draft = inputValue($event)"
-        data-testid="ai-message"
-      ></textarea>
-      <button
-        type="submit"
-        class="btn primary compact justify-self-end px-2 py-1 text-[0.75rem] disabled:cursor-not-allowed disabled:opacity-55"
-        [disabled]="busy || !token || contextSaving"
-      >
-        <i class="fa-regular fa-paper-plane" aria-hidden="true"></i>
-        {{ busy ? 'Enviando…' : 'Enviar' }}
-      </button>
+
+    <form (submit)="send($event, draft)" class="composer ai-composer">
+      <div class="ai-composer-box">
+        <textarea
+          class="ai-composer-input"
+          #message
+          name="prompt"
+          aria-label="Mensaje"
+          placeholder="Escribe tu mensaje…"
+          required
+          rows="1"
+          [value]="draft"
+          (input)="onDraftInput($event)"
+          (keydown)="onComposerKeydown($event)"
+          data-testid="ai-message"
+        ></textarea>
+        <div class="ai-composer-actions">
+          @if (busy) {
+            <button type="button" class="ai-cancel-btn" data-testid="ai-cancel" (click)="cancel()">
+              <i class="fa-solid fa-stop" aria-hidden="true"></i> Detener
+            </button>
+          }
+          <button
+            type="submit"
+            class="ai-send-btn"
+            aria-label="Enviar mensaje"
+            title="Enviar (Enter)"
+            [disabled]="busy || !token || contextSaving"
+          >
+            @if (busy) {
+              <i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i>
+            } @else {
+              <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+            }
+            <span>{{ busy ? 'Enviando…' : 'Enviar' }}</span>
+          </button>
+        </div>
+      </div>
+      <p class="ai-composer-hint">Enter para enviar · Mayús+Enter para nueva línea</p>
     </form>
   `,
 })
@@ -274,6 +358,9 @@ export class AiViewComponent {
   private readonly injector = inject(Injector);
   private readonly aiActions = inject(AiActionsService);
   private readonly viewerData = inject(ViewerDataService);
+  private readonly conversation = viewChild<ElementRef<HTMLElement>>('conversation');
+  private readonly messageInput = viewChild<ElementRef<HTMLTextAreaElement>>('message');
+  readonly suggestions = ['Resume los cambios recientes', '¿Qué etapas están pendientes?', 'Explícame este documento'];
   private previousSpace = '';
   private blockIntent: AiAction | null = null;
   private consumedId = '';
@@ -565,10 +652,12 @@ export class AiViewComponent {
     this.history.push({ role: 'user', content: message });
     const answer: Turn = { role: 'assistant', content: '' };
     this.history.push(answer);
+    this.scrollConversation();
     const deltas = new FrameDeltaBuffer((text) => {
       if (requestId === this.activeRequestId) {
         answer.content += text;
         this.changeDetector.markForCheck();
+        this.scrollConversation();
       }
     });
     this.cancelRequest = () => {
@@ -583,6 +672,7 @@ export class AiViewComponent {
       this.abortController = null;
       this.cancelRequest = null;
       this.changeDetector.markForCheck();
+      this.scrollConversation();
     };
     try {
       const response = await fetch('/api/ai/analyze', {
@@ -694,10 +784,47 @@ export class AiViewComponent {
           if (this.blockIntent?.id === action?.id) this.blockIntent = null;
           this.retryMessage = '';
           this.draft = '';
+          const input = this.messageInput()?.nativeElement;
+          if (input) input.style.height = '';
         }
         this.changeDetector.markForCheck();
+        this.scrollConversation();
       }
     }
+  }
+  protected blocksFor(content: string): RenderedMarkdownBlock[] {
+    return renderMarkdownBlocks(content);
+  }
+  protected onDraftInput(event: Event): void {
+    const target = event.target as HTMLTextAreaElement;
+    this.draft = target.value;
+    this.resizeComposer(target);
+  }
+  protected onComposerKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    if (this.busy || this.contextSaving) return;
+    void this.send(new Event('submit'), this.draft);
+  }
+  protected useSuggestion(text: string): void {
+    if (this.busy || this.contextSaving) return;
+    this.draft = text;
+    setTimeout(() => {
+      const input = this.messageInput()?.nativeElement;
+      if (!input) return;
+      input.focus();
+      this.resizeComposer(input);
+    }, 0);
+  }
+  private resizeComposer(target: HTMLTextAreaElement): void {
+    target.style.height = 'auto';
+    target.style.height = `${Math.min(target.scrollHeight || 22, 160)}px`;
+  }
+  private scrollConversation(): void {
+    setTimeout(() => {
+      const element = this.conversation()?.nativeElement;
+      if (element) element.scrollTop = element.scrollHeight;
+    }, 0);
   }
   cancel(): void {
     this.cancelRequest?.();

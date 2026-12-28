@@ -67,7 +67,12 @@ describe('AppShellComponent', () => {
 
   it('renderiza la navegación con nombres descriptivos y enlaces accesibles', () => {
     const tabs = fixture.nativeElement.querySelectorAll('[data-testid^="tab-"]');
-    expect(tabs.length).toBe(6);
+    expect(tabs.length).toBe(7);
+
+    const live = fixture.nativeElement.querySelector('[data-testid="tab-live"]') as HTMLAnchorElement;
+    expect(live.textContent).toContain('IA en vivo');
+    expect(live.getAttribute('href')).toBe('/live');
+    expect(live.getAttribute('aria-disabled')).toBeNull();
 
     const intents = fixture.nativeElement.querySelector('[data-testid="tab-intents"]') as HTMLElement;
     expect(intents.textContent).toContain('Intents');

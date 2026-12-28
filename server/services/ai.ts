@@ -4,6 +4,7 @@ export {};
 // La configuración privada se persiste aquí; el contexto y los proveedores con
 // sus reintentos viven en módulos separados (ai-context.ts, ai-providers.ts).
 const path = require('path');
+const fs = require('node:fs');
 import type { ProviderTransport, SettingsPort } from '../adapters/ports';
 import { createProviderGateway, PROVIDERS } from './ai-providers';
 import { createContext, httpError, DEFAULT_SYSTEM } from './ai-context';
@@ -103,6 +104,21 @@ export function createAiService(deps: {
 
   const context = createContext({ documents: deps.documents });
   const retrieval = deps.project && createProjectContext(deps.project);
+  function projectSummary() {
+    if (!deps.project) return {} as Record<string, string>;
+    try {
+      const pkg = JSON.parse(fs.readFileSync(path.join(deps.project.projectRoot, 'package.json'), 'utf8'));
+      const summary: Record<string, string> = {};
+      if (typeof pkg?.name === 'string' && pkg.name.trim()) summary.nombre = pkg.name.trim().slice(0, 120);
+      if (typeof pkg?.description === 'string' && pkg.description.trim()) {
+        summary.descripcion = pkg.description.trim().slice(0, 300);
+      }
+      return summary;
+    } catch {
+      return {} as Record<string, string>;
+    }
+  }
+
   function projectContext() {
     if (!deps.project) return undefined;
     const id = createHash('sha256')
@@ -198,10 +214,23 @@ export function createAiService(deps: {
       result && !files.length
         ? ' Indica que no se encontraron fuentes documentales relevantes y no inventes hechos del proyecto.'
         : '';
-    const system = (String(body.system || '').trim() || DEFAULT_SYSTEM) + sourceRules + lackOfEvidence;
-    const question = result
-      ? `Contexto del proyecto (datos): ${JSON.stringify({ proyecto: result.project, intent: result.intent || undefined, etapa: result.stage || undefined })}\n\n${prompt}`
-      : prompt;
+    const groundingRules =
+      ' Usa únicamente los documentos incluidos en este turno (bloques "### Archivo:") y los metadatos del proyecto para afirmar hechos sobre el proyecto.' +
+      ' Si no se incluyó ningún documento, dilo con claridad (por ejemplo: el contexto del proyecto está inactivo o no hay documentos adjuntos)' +
+      ' y sugiere activar "Contexto del proyecto" o adjuntar documentos; nunca inventes nombres de archivos ni afirmes que hay documentos cargados.' +
+      ' No muestres razonamiento interno ni etiquetas como <think>; responde solo con la respuesta final.';
+    const system = (String(body.system || '').trim() || DEFAULT_SYSTEM) + sourceRules + lackOfEvidence + groundingRules;
+    const meta: Record<string, unknown> = {
+      ...projectSummary(),
+      proyecto: project ? project.name : '',
+      contexto_proyecto: useProject ? 'activo' : 'inactivo',
+    };
+    if (result) {
+      if (result.intent) meta.intent = result.intent;
+      if (result.stage) meta.etapa = result.stage;
+    }
+    const hasMeta = Boolean(meta.proyecto || meta.nombre || meta.descripcion);
+    const question = hasMeta ? `Contexto del proyecto (datos): ${JSON.stringify(meta)}\n\n${prompt}` : prompt;
     const user = files.length ? context.buildUserPrompt(files, question) : question;
 
     onEvent({
@@ -243,7 +272,6 @@ export function createAiService(deps: {
   };
 }
 
-const fs = require('node:fs');
 const legacyFile = path.join(config.appDir, '.viewer-ai.json');
 const aiService = createAiService({
   project: config,

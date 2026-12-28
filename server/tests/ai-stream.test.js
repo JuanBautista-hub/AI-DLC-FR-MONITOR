@@ -189,3 +189,54 @@ test('Gemini migra a un modelo sugerido cuando el actual ya no existe', async ()
   assert.ok(events.some((e) => e.type === 'notice' && e.model === 'gemini-1.5'));
   assert.equal(events.at(-1).type, 'done');
 });
+
+test('createThinkFilter oculta bloques <think> aunque lleguen partidos', () => {
+  const { createThinkFilter } = require('../../dist/server/services/ai-providers');
+  const events = [];
+  const filter = createThinkFilter((event) => events.push(event));
+  filter.push('Hola <thi');
+  filter.push('nk>razonamiento interno</th');
+  filter.push('ink> mundo');
+  filter.flush();
+  assert.equal(events.map((event) => event.text).join(''), 'Hola  mundo');
+});
+
+test('analyzeStream no expone el razonamiento <think> del modelo en los deltas', async () => {
+  const events = [];
+  const svc = service(
+    {
+      fetch: async () =>
+        sseResponse([
+          'data: {"choices":[{"delta":{"content":"<think>pienso algo</think>Respuesta"}}]}\n\n',
+          'data: [DONE]\n\n',
+        ]),
+    },
+    BASE,
+  );
+  await svc.analyzeStream({ prompt: 'hola' }, { signal: new AbortController().signal, onEvent: (e) => events.push(e) });
+  const text = events
+    .filter((e) => e.type === 'delta')
+    .map((e) => e.text)
+    .join('');
+  assert.equal(text, 'Respuesta');
+  assert.equal(events.at(-1).type, 'done');
+});
+
+test('añade reglas de grounding y metadatos del proyecto al prompt', async () => {
+  const calls = [];
+  const svc = service(
+    {
+      fetch: async (_url, init) => {
+        calls.push(JSON.parse(init.body));
+        return sseResponse(['data: [DONE]\n\n']);
+      },
+    },
+    BASE,
+  );
+  await svc.analyzeStream(
+    { prompt: '¿De qué trata el proyecto?' },
+    { signal: new AbortController().signal, onEvent: () => {} },
+  );
+  assert.match(calls[0].messages[0].content, /nunca inventes nombres de archivos/);
+  assert.match(calls[0].messages[0].content, /<think>/);
+});

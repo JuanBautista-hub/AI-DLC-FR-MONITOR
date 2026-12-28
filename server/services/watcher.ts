@@ -1,6 +1,7 @@
 'use strict';
 export {};
 import { scheduleEdits, stopEditObserver } from './edit-observer';
+import * as liveFs from './live-fs';
 // Vigila todos los spaces de aidlc/spaces/ y avisa por SSE con el space que cambió.
 const fs = require('fs');
 const { config } = require('../infra/config');
@@ -170,7 +171,7 @@ function watchPlan() {
   }
 }
 
-function stop() {
+function stopWatchers() {
   stopEditObserver();
   for (const timer of timers.values()) clearTimeout(timer);
   timers.clear();
@@ -184,8 +185,13 @@ function stop() {
   planWatcher = closeWatcher(planWatcher);
 }
 
+function stop() {
+  stopWatchers();
+  liveFs.stop();
+}
+
 function start() {
-  stop();
+  stopWatchers();
   for (const name of listSpaces().spaces.map((entry) => entry.name)) {
     try {
       activity.sync(name);
@@ -208,6 +214,7 @@ function start() {
 function restart() {
   start();
   scheduleEdits();
+  liveFs.restartIfActive();
 }
 
 export { start, stop, restart };

@@ -169,6 +169,70 @@ function providerError(status, text, label) {
   return new Error(`${label || 'Proveedor'} (HTTP ${status}): ${detail}`);
 }
 
+// Algunos modelos razonadores (p. ej. MiniMax-M3) emiten su cadena de
+// pensamiento dentro del contenido con etiquetas <think>...</think>, incluso
+// partidas entre fragmentos. Se oculta el bloque para mostrar solo la respuesta.
+export function createThinkFilter(emit: (event: object) => void) {
+  let inThink = false;
+  let buffer = '';
+  let thought = '';
+  const OPEN = /<think(?:\s[^>]*)?>/i;
+  const CLOSE = /<\/think\s*>/i;
+  const emitText = (text: string) => {
+    if (text) emit({ type: 'delta', text });
+  };
+  const partialSuffix = (text: string, tag: string): number => {
+    const lower = text.toLowerCase();
+    for (let length = Math.min(tag.length - 1, text.length); length > 0; length--) {
+      if (tag.startsWith(lower.slice(lower.length - length))) return length;
+    }
+    return 0;
+  };
+  function push(chunk: string) {
+    buffer += chunk;
+    while (buffer) {
+      if (!inThink) {
+        const match = OPEN.exec(buffer);
+        if (!match) {
+          const keep = partialSuffix(buffer, '<think>');
+          emitText(buffer.slice(0, buffer.length - keep));
+          buffer = buffer.slice(buffer.length - keep);
+          return;
+        }
+        emitText(buffer.slice(0, match.index));
+        buffer = buffer.slice(match.index + match[0].length);
+        inThink = true;
+        thought = '';
+      } else {
+        const match = CLOSE.exec(buffer);
+        if (!match) {
+          const keep = partialSuffix(buffer, '</think>');
+          thought += buffer.slice(0, buffer.length - keep);
+          buffer = buffer.slice(buffer.length - keep);
+          return;
+        }
+        thought += buffer.slice(0, match.index);
+        buffer = buffer.slice(match.index + match[0].length);
+        inThink = false;
+        thought = '';
+      }
+    }
+  }
+  function flush() {
+    if (!buffer) return;
+    if (inThink) {
+      // Bloque sin cierre: se muestra lo acumulado para no devolver una respuesta vacía.
+      emitText(thought + buffer);
+      thought = '';
+      inThink = false;
+    } else {
+      emitText(buffer);
+    }
+    buffer = '';
+  }
+  return { push, flush };
+}
+
 export function createProviderGateway(deps: {
   fetch: typeof globalThis.fetch;
   getState(): Record<string, unknown>;
@@ -242,6 +306,7 @@ export function createProviderGateway(deps: {
       { signal, label, emit },
     );
     if (!resp.ok) throw providerError(resp.status, await resp.text(), label);
+    const finalText = createThinkFilter(emit);
     await readSSE(resp.body, (data) => {
       if (data.trim() === '[DONE]') return;
       let j;
@@ -253,9 +318,10 @@ export function createProviderGateway(deps: {
       if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
       const choice = j.choices && j.choices[0];
       const text = choice && choice.delta && choice.delta.content;
-      if (typeof text === 'string' && text) emit({ type: 'delta', text });
+      if (typeof text === 'string' && text) finalText.push(text);
       if (j.usage) emit({ type: 'usage', usage: j.usage });
     });
+    finalText.flush();
   }
 
   function geminiSuggestedModel(text, current) {
@@ -310,6 +376,7 @@ export function createProviderGateway(deps: {
       resp = await fetchWithRetry(() => call(name), { signal, label, emit });
     }
     if (!resp.ok) throw providerError(resp.status, await resp.text(), label);
+    const finalText = createThinkFilter(emit);
     await readSSE(resp.body, (data) => {
       if (!data || data.trim() === '[DONE]') return;
       let j;
@@ -322,10 +389,11 @@ export function createProviderGateway(deps: {
       const cand = j.candidates && j.candidates[0];
       if (cand && cand.content && Array.isArray(cand.content.parts)) {
         const text = cand.content.parts.map((part) => part.text || '').join('');
-        if (text) emit({ type: 'delta', text });
+        if (text) finalText.push(text);
       }
       if (j.usageMetadata) emit({ type: 'usage', usage: j.usageMetadata });
     });
+    finalText.flush();
   }
 
   async function streamAnthropic({ baseUrl, apiKey, model, system, user, history = [], emit, signal, label }) {
@@ -349,6 +417,7 @@ export function createProviderGateway(deps: {
       { signal, label, emit },
     );
     if (!resp.ok) throw providerError(resp.status, await resp.text(), label);
+    const finalText = createThinkFilter(emit);
     await readSSE(resp.body, (data) => {
       let j;
       try {
@@ -358,10 +427,11 @@ export function createProviderGateway(deps: {
       }
       if (j.type === 'error') throw new Error((j.error && j.error.message) || 'error del proveedor');
       if (j.type === 'content_block_delta' && j.delta && typeof j.delta.text === 'string') {
-        emit({ type: 'delta', text: j.delta.text });
+        finalText.push(j.delta.text);
       }
       if (j.type === 'message_delta' && j.usage) emit({ type: 'usage', usage: j.usage });
     });
+    finalText.flush();
   }
 
   async function stream(args) {
