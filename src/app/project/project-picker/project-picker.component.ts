@@ -200,7 +200,7 @@ export function workspaceErrorMessage(error: unknown): string {
           <div class="flex items-start justify-between gap-4 px-6 pt-5 sm:px-7 sm:pt-6">
             <div>
               <h2 id="workspace-dialog-title" class="text-xl font-bold text-ink">Cambiar workspace</h2>
-              <p class="mt-1.5 text-xs text-dim">Selecciona un proyecto registrado en la base de datos local.</p>
+              <p class="mt-1.5 text-xs text-dim">Selecciona un proyecto registrado o abre una carpeta por su ruta.</p>
             </div>
             <button
               type="button"
@@ -236,6 +236,34 @@ export function workspaceErrorMessage(error: unknown): string {
               </kbd>
             </label>
           </div>
+
+          <form class="mx-6 mt-5 rounded-lg border border-border p-4 sm:mx-7" (submit)="openPath($event)">
+            <label for="workspace-path" class="block text-xs font-semibold text-ink">Abrir carpeta por ruta</label>
+            <p id="workspace-path-help" class="mt-1 text-[11px] text-dim">
+              Pega la ruta completa de un proyecto que contenga aidlc/. Se registrará al abrirlo.
+            </p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <input
+                id="workspace-path"
+                type="text"
+                data-testid="workspace-path"
+                class="h-[38px] min-w-0 flex-1 rounded-lg border border-border bg-panel px-3 font-mono text-xs text-ink"
+                placeholder="C:proyectosMiProyecto"
+                aria-describedby="workspace-path-help"
+                [value]="folderPath()"
+                [disabled]="activating()"
+                (input)="onFolderPath($event)"
+              />
+              <button
+                type="submit"
+                class="btn h-[38px] rounded-lg px-4 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                data-testid="workspace-path-open"
+                [disabled]="!canOpenPath()"
+              >
+                Abrir carpeta por ruta
+              </button>
+            </div>
+          </form>
 
           <div
             class="mt-5 flex flex-wrap items-center justify-between gap-2 px-6 text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[#98a2b3] sm:px-7"
@@ -347,6 +375,7 @@ export class ProjectPickerComponent implements OnInit {
   private readonly _selectedPath = signal<string | null>(null);
   private readonly _activating = signal(false);
   private readonly _actionError = signal<string | null>(null);
+  private readonly _folderPath = signal('');
 
   readonly workspaces = this._workspaces.asReadonly();
   readonly active = this._active.asReadonly();
@@ -358,6 +387,8 @@ export class ProjectPickerComponent implements OnInit {
   readonly selectedPath = this._selectedPath.asReadonly();
   readonly activating = this._activating.asReadonly();
   readonly actionError = this._actionError.asReadonly();
+  readonly folderPath = this._folderPath.asReadonly();
+  readonly canOpenPath = computed(() => !!this.folderPath().trim() && !!this._token() && !this.activating());
 
   readonly filteredWorkspaces = computed(() => {
     const term = this.query().trim().toLowerCase();
@@ -406,14 +437,17 @@ export class ProjectPickerComponent implements OnInit {
 
   openDialog(): void {
     this._query.set('');
+    this._folderPath.set('');
     this._actionError.set(null);
     this._selectedPath.set(this.active()?.path ?? null);
     this._dialogOpen.set(true);
   }
 
   closeDialog(): void {
+    if (this.activating()) return;
     this._dialogOpen.set(false);
     this._query.set('');
+    this._folderPath.set('');
     this._actionError.set(null);
     this._activating.set(false);
   }
@@ -426,6 +460,17 @@ export class ProjectPickerComponent implements OnInit {
     this._query.set((event.target as HTMLInputElement).value);
   }
 
+  onFolderPath(event: Event): void {
+    this._folderPath.set((event.target as HTMLInputElement).value);
+    this._actionError.set(null);
+  }
+
+  openPath(event: Event): void {
+    event.preventDefault();
+    if (!this.canOpenPath()) return;
+    this.activateWorkspace(this.folderPath().trim());
+  }
+
   selectWorkspace(path: string): void {
     if (this.activating()) return;
     this._selectedPath.set(path);
@@ -435,6 +480,10 @@ export class ProjectPickerComponent implements OnInit {
   confirmChange(): void {
     const path = this.selectedPath();
     if (!path || !this.canConfirm()) return;
+    this.activateWorkspace(path);
+  }
+
+  private activateWorkspace(path: string): void {
     this._activating.set(true);
     this._actionError.set(null);
     this.http
@@ -445,6 +494,7 @@ export class ProjectPickerComponent implements OnInit {
           this.applyResponse(response);
           this._dialogOpen.set(false);
           this._query.set('');
+          this._folderPath.set('');
           if (typeof window !== 'undefined') window.dispatchEvent(new Event('viewer-project-changed'));
         },
         error: (error: unknown) => {

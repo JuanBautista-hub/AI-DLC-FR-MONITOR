@@ -184,6 +184,85 @@ describe('ProjectPickerComponent', () => {
     expect(root.querySelector('[data-testid="workspace-dialog"]')).toBeNull();
   });
 
+  // Dado un proyecto no registrado, cuando abro su ruta, entonces queda activo en el visor.
+  it('registra y activa una carpeta nueva por ruta sin usar el filtro de búsqueda', () => {
+    createLoaded();
+    openDialog();
+    const root: HTMLElement = fixture.nativeElement;
+    const input = root.querySelector('[data-testid="workspace-path"]') as HTMLInputElement;
+    const open = root.querySelector('[data-testid="workspace-path-open"]') as HTMLButtonElement;
+    expect(open.disabled).toBeTrue();
+    const path = 'C:\\Users\\fullstack\\Documents\\PROYECTOS\\SMARVOL\\AGENTES\\AgenteSCD';
+    input.value = `  ${path}  `;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(root.querySelectorAll('[role="radio"]').length).toBe(2);
+    expect(open.disabled).toBeFalse();
+    const listener = jasmine.createSpy('projectChanged');
+    window.addEventListener('viewer-project-changed', listener);
+    try {
+      open.click();
+      fixture.detectChanges();
+      expect(open.disabled).toBeTrue();
+      const request = http.expectOne('/api/workspaces/activate');
+      expect(request.request.body).toEqual({ path });
+      expect(request.request.headers.get('x-viewer-token')).toBe('tok');
+      const active = { ...VIEWER, name: 'AgenteSCD', path, root: `${path}\\aidlc`, current: true };
+      request.flush(payload({ active, project: path, root: active.root, workspaces: [active] }));
+      fixture.detectChanges();
+      expect(root.querySelector('[data-testid="workspace-dialog"]')).toBeNull();
+      expect(root.querySelector('[data-testid="active-workspace-path"]')?.textContent).toContain(path);
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener('viewer-project-changed', listener);
+    }
+  });
+
+  // Dada una ruta inválida, cuando el servidor la rechaza, entonces se conserva el proyecto activo.
+  it('mantiene la ruta y el proyecto activo ante un error y permite corregirla', () => {
+    createLoaded();
+    openDialog();
+    const root: HTMLElement = fixture.nativeElement;
+    const input = root.querySelector('[data-testid="workspace-path"]') as HTMLInputElement;
+    input.value = 'C:\\sin-aidlc';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (root.querySelector('[data-testid="workspace-path-open"]') as HTMLButtonElement).click();
+    http
+      .expectOne('/api/workspaces/activate')
+      .flush({ detail: 'la carpeta seleccionada no contiene aidlc/' }, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="workspace-action-error"]')?.textContent).toContain('no contiene aidlc/');
+    expect(input.value).toBe('C:\\sin-aidlc');
+    expect(fixture.componentInstance.active()?.path).toBe(SMARTVOL.path);
+    input.value = '   ';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect((root.querySelector('[data-testid="workspace-path-open"]') as HTMLButtonElement).disabled).toBeTrue();
+    expect(root.querySelector('[data-testid="workspace-action-error"]')).toBeNull();
+  });
+
+  // Dado que no hay token, cuando ingreso una ruta, entonces no se permite activar el proyecto.
+  it('impide abrir rutas sin token y limpia la ruta al reabrir el diálogo', () => {
+    fixture = TestBed.createComponent(ProjectPickerComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/workspaces').flush(payload());
+    http.expectOne('/api/overview').flush({}, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    openDialog();
+    const root: HTMLElement = fixture.nativeElement;
+    const input = root.querySelector('[data-testid="workspace-path"]') as HTMLInputElement;
+    input.value = 'C:\\repo\\nuevo';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect((root.querySelector('[data-testid="workspace-path-open"]') as HTMLButtonElement).disabled).toBeTrue();
+    (root.querySelector('[data-testid="workspace-dialog-cancel"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    openDialog();
+    expect((root.querySelector('[data-testid="workspace-path"]') as HTMLInputElement).value).toBe('');
+    http.expectNone('/api/workspaces/activate');
+  });
+
   it('filtra sin resultados y cierra con la X', () => {
     createLoaded();
     openDialog();
