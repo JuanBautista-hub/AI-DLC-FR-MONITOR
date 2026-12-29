@@ -102,5 +102,13 @@
     "scope": "refactor",
     "status": "complete",
     "request": "4036a047"
+  },
+  {
+    "uuid": "01a2c234-8246-7449-a9bf-142f9d5eb478",
+    "slug": "retorno-terminal",
+    "dirName": "261229-retorno-terminal",
+    "scope": "bugfix",
+    "status": "complete",
+    "request": "021c3f48"
   }
 ]

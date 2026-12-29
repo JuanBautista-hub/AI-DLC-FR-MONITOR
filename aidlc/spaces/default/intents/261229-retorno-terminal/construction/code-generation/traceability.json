@@ -1,0 +1,38 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": [
+    "FR1",
+    "FR2",
+    "FR3",
+    "NFR1",
+    "NFR2"
+  ],
+  "coverage": [
+    {
+      "id": "FR1",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-navigation.spec.ts"
+    },
+    {
+      "id": "FR2",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-view.component.ts"
+    },
+    {
+      "id": "FR3",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-view.component.spec.ts"
+    },
+    {
+      "id": "NFR1",
+      "status": "GAP",
+      "target": "aidlc/spaces/default/intents/261229-retorno-terminal/construction/code-generation/code-summary.md: suites, lint, builds y cobertura local Angular 88.51 %/servidor 91.40 %; format:check global mantiene tres fallos preexistentes autorizados para continuar; CI pendiente antes de integrar"
+    },
+    {
+      "id": "NFR2",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/agent-terminal.component.spec.ts"
+    }
+  ],
+  "reverse": []
+}

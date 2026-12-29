@@ -1,42 +1,54 @@
 # Code Structure
 
+## Actualización focalizada — retorno-terminal
+
+- `src/app/app.routes.ts` mantiene vistas lazy y guard de salida Terminal. Nuevas áreas visibles por listado/rutas: `cli/`, `codekb/`, `live/`, `pre-construction/`; no se certifica lectura de su contenido completo.
+- `src/app/terminal/terminal-view/terminal-view.component.ts` tiene 2126 líneas y combina UI, árbol de archivos, edición, borradores, overview y SSE. `terminal-agents.component.ts` consulta actividad; `agent-terminal.component.ts` posee xterm, resize/drag y suscripción propia. Clasificación: controladores/componentes de UI.
+- Servicios root (`ViewerDataService`, `ViewerStateService`, `ApprovalsStateService`, `PreConstructionRemindersService`) separan ACL y estado pero no centralizan el transporte SSE. Propiedad y relaciones actuales en `component-inventory.md` y `dependencies.md`.
+- Backend focalizado: `app.ts` (arranque HTTP), `routes/*.ts` (handlers), `services/store.ts` (estado/SSE), `agent.ts` (sesión PTY), `git-edited-files.ts` (consulta Git). Clasificación: configuración/composición, controladores, servicios y acceso externo.
+- Pruebas leídas completas: `terminal-navigation.spec.ts` y `agent-terminal.component.spec.ts`; features completas: `archivo-terminal.feature`, `rediseno-terminal.feature`. Otros archivos de pruebas se listaron o se leyeron parcialmente; no se confunden con cobertura profunda.
+
+## Estructura histórica preservada
+
+El resto conserva el escaneo del 2026-12-17, sin revalidación global. Los recuentos anteriores y afirmaciones de ausencia de ciclos/código muerto no constituyen comprobaciones actuales.
+
 ## Top-Level Layout
 
 ```text
 .
-├── server.ts                 # Entrada: require('./server/app').start()
-├── server/                   # Backend Node/Express en TypeScript (compila a CommonJS en dist/)
-│   ├── app.ts                # Creación de la app Express, arranque, parada
-│   ├── infra/                # config.ts (configuración central), db.ts (SQLite/JSON)
-│   ├── lib/                  # http.ts (RFC 9457, auth origen), fs-utils.ts (rutas seguras)
-│   ├── adapters/             # ports.ts, pty-adapter.ts, mcp.ts
-│   ├── routes/               # routes.ts + manejadores por dominio + route-adapters.ts
-│   ├── services/             # Lógica de dominio (20 módulos)
-│   └── *.d.ts                # Tipos para pasos BDD (activity, approvals, approval-history)
-├── src/                      # SPA Angular 20
-│   ├── main.ts               # bootstrapApplication(AppShellComponent)
-│   ├── index.html, styles.css
-│   └── app/
-│       ├── app.config.ts, app.routes.ts
-│       ├── app-shell/        # Shell raíz, pestañas, panel IA
-│       ├── intents/          # Lista/detalle de intents, estado y ACL
-│       ├── pipeline/         # Timeline, artefactos, métricas de tiempos
-│       ├── document/         # Visor de documentos, modelos de render, contenido
-│       ├── workspace/        # Editor/index/filtros/bloques/diff de artefactos
-│       ├── approvals/        # Pendientes, historial, estado y ACL
-│       ├── activity/         # Feed de actividad, modelos de eventos/toasts
-│       ├── ai/               # Asistente IA (vista, acciones, modelos)
-│       ├── project/          # Selector de carpeta de proyecto
-│       ├── terminal/         # Terminal PTY, archivos, agentes
-│       └── shared/           # Toast y diálogo de confirmación
-├── features/                 # Escenarios BDD (Gherkin en español) y steps TS
-├── public/                   # UI heredada (index.html, viewer.html) + tailwind.css generado
-├── web/                      # Fuente Tailwind (tokens claro/oscuro) + Tailwind v4
-├── scripts/                  # check-coverage.mjs, terminal-edits.mjs, perfiles Karma
-├── .github/workflows/ci.yml  # Pipeline de CI (lint, formato, BDD, tests, cobertura, builds)
-├── angular.json, tsconfig*.json, karma.conf.cjs, cucumber.js, eslint.config.js
-├── package.json, package-lock.json, README.md
-└── (ignorados/no escaneados) node_modules/, dist/, coverage/, .angular/, data/, backups/, aidlc/
+|-- server.ts                 # Entrada: require('./server/app').start()
+|-- server/                   # Backend Node/Express en TypeScript (compila a CommonJS en dist/)
+|   |-- app.ts                # Creación de la app Express, arranque, parada
+|   |-- infra/                # config.ts (configuración central), db.ts (SQLite/JSON)
+|   |-- lib/                  # http.ts (RFC 9457, auth origen), fs-utils.ts (rutas seguras)
+|   |-- adapters/             # ports.ts, pty-adapter.ts, mcp.ts
+|   |-- routes/               # routes.ts + manejadores por dominio + route-adapters.ts
+|   |-- services/             # Lógica de dominio (20 módulos)
+|   +-- *.d.ts                # Tipos para pasos BDD (activity, approvals, approval-history)
+|-- src/                      # SPA Angular 20
+|   |-- main.ts               # bootstrapApplication(AppShellComponent)
+|   |-- index.html, styles.css
+|   +-- app/
+|       |-- app.config.ts, app.routes.ts
+|       |-- app-shell/        # Shell raíz, pestañas, panel IA
+|       |-- intents/          # Lista/detalle de intents, estado y ACL
+|       |-- pipeline/         # Timeline, artefactos, métricas de tiempos
+|       |-- document/         # Visor de documentos, modelos de render, contenido
+|       |-- workspace/        # Editor/index/filtros/bloques/diff de artefactos
+|       |-- approvals/        # Pendientes, historial, estado y ACL
+|       |-- activity/         # Feed de actividad, modelos de eventos/toasts
+|       |-- ai/               # Asistente IA (vista, acciones, modelos)
+|       |-- project/          # Selector de carpeta de proyecto
+|       |-- terminal/         # Terminal PTY, archivos, agentes
+|       +-- shared/           # Toast y diálogo de confirmación
+|-- features/                 # Escenarios BDD (Gherkin en español) y steps TS
+|-- public/                   # UI heredada (index.html, viewer.html) + tailwind.css generado
+|-- web/                      # Fuente Tailwind (tokens claro/oscuro) + Tailwind v4
+|-- scripts/                  # check-coverage.mjs, terminal-edits.mjs, perfiles Karma
+|-- .github/workflows/ci.yml  # Pipeline de CI (lint, formato, BDD, tests, cobertura, builds)
+|-- angular.json, tsconfig*.json, karma.conf.cjs, cucumber.js, eslint.config.js
+|-- package.json, package-lock.json, README.md
++-- (ignorados/no escaneados) node_modules/, dist/, coverage/, .angular/, data/, backups/, aidlc/
 ```
 
 ## File Classification
@@ -132,5 +144,7 @@ flowchart LR
     mcpAdapter --> aidlc
     mcpAdapter --> fsUtils["lib/fs-utils.ts"]
 ```
+
+<!-- Text fallback: app compone routes, watcher y agent; routes delega en handlers; handlers llaman servicios; agent publica en store; archivos y proyecto acceden a FS, Git y persistencia. Grafo histórico, no revalidado por completo. -->
 
 Las dependencias del frontend se organizan por feature: `app.routes.ts` carga perezosamente las vistas; las vistas consumen servicios de su feature y modelos; `ViewerDataService` (intents) actúa como ACL compartida y es reutilizada por `ApprovalsDataService` y `ActivityDataService` para SSE. `intent-view.models.ts` es el modelo transversal más consumido (intents, pipeline, document, approvals, activity, workspace, terminal). No se detectaron ciclos de importación directos problemáticos; `session-edits.ts` referencia `aidlc` de forma perezosa mediante `require` dentro de `editContext()`.

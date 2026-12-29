@@ -1,6 +1,40 @@
 # Component Inventory
 
-Inventario de componentes del repositorio `aidlc-viewer`. Cada encabezado `###` corresponde a un nombre de componente declarado en el bloque `Scope of Analysis` de `reverse-engineering-timestamp.md`.
+## Inventario focalizado vigente
+
+Solo los tres componentes de este apartado se declaran verificados en el alcance actual; son cortes funcionales de los componentes históricos, no una revalidación completa de estos. Los archivos individuales están en `reverse-engineering-timestamp.md`.
+
+### Ciclo de navegación Terminal e Intents
+
+- Shell persistente con `router-outlet`, servicios root y vistas lazy; sin estrategia personalizada de reutilización en `app.config.ts:7-12`. Rutas Intents y Terminal en `app.routes.ts:7-10,57-61`.
+- Shell arranca aprobaciones y carga recordatorios al seleccionar intent (`app-shell.component.ts:268-272,301-305`); Intents carga estado y selecciona preferido (`intents-view.component.ts:28-38`); Pipeline usa el mismo estado root y destruye solo su suscripción de artefactos y reloj (`pipeline-view.component.ts:244-252`).
+- Terminal recrea estado de vista y consulta overview/árbol; cierre de SSE propio en destroy (`terminal-view.component.ts:1573-1727`). Guard de salida preserva borradores y bloquea mientras editor ocupado (`1616-1625`).
+- Dependencias: Router, HttpClient, ViewerStateService, ViewerDataService, ApprovalsStateService, PreConstructionRemindersService, TerminalAgentsComponent. La instancia singleton del servicio no implica transporte singleton.
+
+### Transporte SSE y consumidores persistentes
+
+| Propietario | Transporte | Apertura | Liberación / persistencia |
+|---|---|---|---|
+| ApprovalsStateService root | EventSource general vía ApprovalsDataService | `approvals-state.service.ts:60-64,163-185`; data `55-58` | destroy del servicio, `89-93`, no al cambiar ruta |
+| ViewerStateService root | EventSource general | `viewer-state.service.ts:121-126,164-174` | destroy `176-184` o reset `227-241`; continúa tras Intents |
+| PreConstructionRemindersService root | EventSource general | `pre-construction-reminders.service.ts:377-386` | destroy `296-305` |
+| PreConstructionRemindersService root | fetch SSE recordatorios | mismo archivo `389-429` | abort al cambiar carga/space o destroy; no depende de visibilidad del banner |
+| TerminalViewComponent | EventSource propio | `terminal-view.component.ts:1573-1592` | destroy `1612-1614` |
+| TerminalAgentsComponent | EventSource general vía ActivityDataService | `terminal-agents.component.ts:106-115`; data `49-52` | destroy `118-121` |
+| AgentTerminalComponent opcional | EventSource general | `agent-terminal.component.ts:283-296` | destroy `299-309` |
+
+El observable general crea una conexión por suscriptor (`viewer-data.service.ts:116-148`); los servicios delegantes reutilizan el método, **no una conexión**. El servidor store mantiene snapshot/heartbeat y elimina suscriptor en close (`store.ts:274-302`); Pre-Construction mantiene conexión propia autenticada y heartbeat (`pre-construction-routes.ts:273-313`). El servidor HTTP y las suscripciones generales son por proceso/space según API; no WebSocket en este trayecto.
+
+### Rehidratación de terminal PTY
+
+- `AgentTerminalComponent`: crea xterm y FitAddon en AfterViewInit, carga estado/buffer de GET `/api/agent`, dispone xterm y recursos en destroy; no detiene PTY (`agent-terminal.component.ts:257-327`).
+- `createTerminalService`: sesión y buffer backend persistentes entre vistas (`server/services/agent.ts:44-70,327-349`); `start()` reinicia solo bajo acción explícita (`210-271`), `stop()` es explícito (`298-324`).
+- `createTerminalHandler`: lecturas de info/buffer/files y cuatro acciones POST (`terminal-routes.ts:26-65`); `gitEditedFiles` deduplica consulta con timeout 2500 ms (`git-edited-files.ts:8-12,31,55-57`).
+- Dependencias: xterm/addon-fit, HttpClient, ViewerDataService, node-pty por adaptador y store SSE. Abrir/cerrar vista no debe matar sesión backend.
+
+## Inventario histórico preservado
+
+Inventario del 2026-12-17, conservado fuera del foco. Sus encabezados no declaran cobertura profunda actual; recuentos y descripciones históricas pueden estar desactualizados.
 
 ### Servidor HTTP y enrutador
 
@@ -81,7 +115,7 @@ Inventario de componentes del repositorio `aidlc-viewer`. Cada encabezado `###` 
 
 ### App Angular Workspace
 
-- **Responsabilidad**: workspace de artefactos Markdown con índice H1–H6, filtros de tareas pendientes/invariantes, pestañas Previa/Raw/Diff, acciones por bloque (editar, preguntar IA, resumir, verificar invariantes), editor con borradores y plantillas, panel de herramientas IA (contexto, comparar etapas, consultas rápidas, acciones de sección) y sincronización por SSE.
+- **Responsabilidad**: workspace de artefactos Markdown con índice H1–H6, filtros de tareas pendientes/invariantes, pestañas Previa/Raw/Diff, acciones por bloque (editar, preguntar IA, resumir, verificar invariantes), editor con borradores y plantillas, panel de herramientas IA (contexto, comparar etapas, consultas rápidas y acciones de sección) y sincronización por SSE.
 - **Archivos**: `src/app/workspace/**` (`workspace-view`, `outline-panel`, `content-view`, `editor-panel`, `tools-panel`, `block-actions`, `models/workspace.models.ts`, `models/editor-context.models.ts`, `models/artifact-history.models.ts`, `models/block-actions.models.ts`, `services/artifact-analyzer.service.ts`, `services/artifact-draft.service.ts`, `services/diff-engine.service.ts`, `services/markdown-render.service.ts`, `services/version-history-client.service.ts`, `tools-panel/tools-panel.models.ts`).
 - **Dependencias**: `ViewerDataService`, `AiActionsService`, `SelectedDocumentService`, `VersionHistoryClient`, `DiffEngine`, `MarkdownRenderService`, `ArtifactAnalyzerService`, `ArtifactDraftService`, `DocumentContentComponent`, `BlockActionsComponent`.
 - **Notas**: `ArtifactAnalyzerService` parsea encabezados, tareas `- [ ]` y marcas `<!-- INVARIANT: ... -->` (valida una sola línea, cierre `-->`, texto no vacío); `calculateDiff` genera hunks con límite de 1000 líneas visibles; `ContentViewComponent` pide historial Git y muestra comparación. Componentes: `WorkspaceViewComponent`, `OutlinePanelComponent`, `ContentViewComponent`, `EditorPanelComponent`, `ToolsPanelComponent`, `BlockActionsComponent`.

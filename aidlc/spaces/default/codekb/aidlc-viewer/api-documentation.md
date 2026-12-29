@@ -1,5 +1,28 @@
 # API Documentation
 
+## Contratos revalidados — retorno-terminal
+
+| Método y ruta | Entrada y autorización | Respuesta / comportamiento | Evidencia |
+|---|---|---|---|
+| GET `/api/overview?edited=1` | `space` opcional; archivos Git solo GET mismo origen | JSON con proyecto, documentRoot, editContext, editedFiles, gitEditedFiles, intents, token solo mismo origen; espera consulta Git antes de listar intents | `workspace-routes.ts:72-99` |
+| GET `/api/ls?path=...` | `space` opcional; confinamiento a space si explícito | `{ items: [{name,dir}] }`; 400 espacio/ruta incompatible; 404 ruta inválida | `workspace-routes.ts:130-149` |
+| GET `/api/intent?name=...` | `space` opcional | detalle o 404 | `workspace-routes.ts:101-111` |
+| GET `/api/events` | mismo origen; `space` opcional resuelto por backend | stream SSE abierto, snapshot inicial, retry 3000 y heartbeat 25 s; close elimina suscriptor | `approval-routes.ts:39-72`; `store.ts:274-302` |
+| GET `/api/pre-construction/events?intent=...` | mismo origen + x-viewer-token, intent válido; `space` opcional | SSE persistente por fetch con estado reminders/artifacts, IDs y heartbeat; 400/403/404 y RFC 9457 | `pre-construction-routes.ts:179-192,273-342` |
+| GET `/api/pre-construction/reminders`, `/artifacts` | mismo origen + token; intent obligatorio | JSON estado o artefactos; errores RFC 9457 | mismo archivo `344-383,506-527` |
+| GET `/api/agent` | mismo origen | `{ info, buffer, files }`; no crea ni reinicia PTY | `terminal-routes.ts:26-34` |
+| POST `/api/agent/start`, `/input`, `/resize`, `/stop` | trustedLocal o mismo origen + token; cuerpos y límites históricos abajo | inicio/entrada/resize/parada explícitos; info y ok según operación | `terminal-routes.ts:36-65` |
+| GET `/api/workspaces` | mismo origen | `{project,root,space,active,workspaces}` | `workspace-routes.ts:210-236` |
+| POST `/api/workspaces/activate` | mismo origen + token; `{path}` | aplica proyecto y devuelve selección/lista; reinicia ediciones | `workspace-routes.ts:238-267` |
+
+El cliente SSE general abre **una conexión por suscriptor** (`viewer-data.service.ts:116-148`), incluso cuando Activity/Approvals delegan en ese servicio. No hay WebSocket en el trayecto inspeccionado. Terminal escucha `agent/edited`, refresca overview al abrir SSE, y recupera árbol por `/api/ls`; xterm recibe `agent/data|state` por su propia suscripción. Inventario de conexiones en `component-inventory.md`.
+
+No se cambiaron contratos ni permisos. `POST /api/agent/file`, Windows Terminal y otras superficies fuera del foco conservan documentación histórica, no revisión nueva de su implementación.
+
+## Documentación histórica preservada
+
+Contenido del 2026-12-17: fuera del foco no se revalida. El soporte actual de `space` en rutas leídas y las nuevas superficies anteriores prevalecen sobre las omisiones históricas.
+
 ## Contract Conventions
 
 - **Base URL**: servidor local `http://127.0.0.1:5600` (o `localhost:5600`), puerto configurable con `PORT`. Solo se aceptan cabeceras `Host` `localhost:<port>` o `127.0.0.1:<port>`.

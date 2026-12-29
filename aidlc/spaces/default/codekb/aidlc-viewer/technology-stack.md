@@ -1,5 +1,11 @@
 # Technology Stack
 
+## Actualización focalizada — retorno-terminal
+
+`package.json` y `angular.json` se releyeron completos. Las versiones declaradas de las tablas siguientes siguen coincidiendo con el manifiesto; las instaladas y el lockfile no se verificaron. Build Angular mantiene base `/app/`, `@angular/build:application` y Karma/ChromeHeadless (`angular.json:16-30,68-76`). Servidor real sobre `node:http`, no HTTP/2 (`server/app.ts:3,25`).
+
+Corrección del área actual: xterm se importa en Angular por `AgentTerminalComponent` (`agent-terminal.component.ts:17-18`), y `TerminalViewComponent` importa `MermaidRendererComponent` (`terminal-view.component.ts:48,946-952`). La afirmación histórica «no importado en Angular» sobre Mermaid no es vigente. Las configuraciones de CI, tsconfig, estilos y lockfile de abajo quedan históricas, no revalidadas en esta pasada.
+
 ## Languages and Runtime
 
 | Tecnología | Versión | Uso |
@@ -32,7 +38,7 @@
 | tslib | ^2.8.1 | Helpers de compilación TypeScript |
 | tailwindcss / @tailwindcss/cli | ^4.3.5 | Utilidades CSS y compilación de estilos (`web/tailwind.css` → `public/tailwind.css`) |
 | @fortawesome/fontawesome-free | ^7.3.1 | Iconografía servida localmente en `/vendor/fontawesome` y empaquetada en el build Angular |
-| mermaid | ^12.4.1 | Asset vendor `/vendor/mermaid.js` desde `node_modules/mermaid/dist/mermaid.min.js`; **no importado en el código Angular** |
+| mermaid | ^12.4.1 | Asset vendor `/vendor/mermaid.js` desde `node_modules/mermaid/dist/mermaid.min.js`; **no importado en el código Angular** (afirmación histórica, sustituida arriba) |
 | @xterm/xterm | ^5.5.0 | Emulador de terminal en cliente (assets vendor `/vendor/xterm/xterm.js`, `xterm.css`) |
 | @xterm/addon-fit | ^0.10.0 | Ajuste automático de dimensiones del terminal |
 

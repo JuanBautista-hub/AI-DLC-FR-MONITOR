@@ -1,5 +1,68 @@
 # Architecture
 
+## Actualización focalizada — retorno-terminal
+
+El patrón sigue siendo SPA Angular sobre servidor HTTP local modular. La diferencia crítica para este intent es el ciclo de vida: shell y servicios root sobreviven a la navegación, pero las vistas Terminal/Intents y xterm se montan y destruyen. `provideRouter` no configura reutilización personalizada (`src/app/app.config.ts:7-12`); Terminal tiene guard de salida (`app.routes.ts:57-61`).
+
+`ViewerDataService` root entrega observables fríos: cada suscripción a `subscribeEvents()` abre su propio EventSource (`viewer-data.service.ts:116-148`). Por tanto, las flechas «reutiliza SSE» de la síntesis histórica significan delegación de API, no multiplexación de conexión. La tabla vigente de propietarios está en `component-inventory.md`; H1 y sus límites probatorios, en `code-quality-assessment.md`.
+
+La cadena estática después de Intents puede mantener cuatro streams root y sumar dos al volver a Terminal; el PTY opcional suma otro. El servidor se crea con `node:http` (`server/app.ts:3,25`) y ambos endpoints SSE mantienen la respuesta abierta. La posible saturación HTTP/1.1 es candidata, no medición ni reproducción.
+
+## Interaction Diagrams
+
+### Retorno a Terminal y persistencia de servicios
+
+```mermaid
+sequenceDiagram
+    participant U as Persona
+    participant R as Router y shell
+    participant T as TerminalView y TerminalAgents
+    participant V as ViewerState root
+    participant P as Recordatorios root
+    participant A as API HTTP y SSE
+    R->>A: Aprobaciones abre SSE root
+    U->>R: Entrar en Terminal
+    R->>T: Crear vista
+    T->>A: Overview y dos SSE de vista
+    U->>R: Navegar a Intents
+    R->>T: Destruir vista y cerrar sus SSE
+    R->>V: load y seleccionar intent
+    V->>A: Lista detalle y SSE root
+    R->>P: load del intent seleccionado
+    P->>A: SSE general y fetch SSE dedicado
+    U->>R: Volver a Terminal
+    R->>T: Crear nueva vista
+    T->>A: Overview y dos nuevos SSE
+    Note over V,P: Servicios root conservan sus streams
+    Note over T,A: Posible cola HTTP por conexiones ocupadas
+```
+
+<!-- Text fallback: el shell inicia aprobaciones; Terminal abre dos streams y los cierra al salir. Intents activa estado y recordatorios root, que mantienen tres streams adicionales. Volver a Terminal recrea sus dos streams mientras los cuatro root siguen vivos. El eventual bloqueo del HTTP es una inferencia pendiente de reproducción. -->
+
+### Reabrir panel de terminal del agente
+
+```mermaid
+sequenceDiagram
+    participant UI as AgentTerminalComponent
+    participant XT as xterm
+    participant API as API agent
+    participant PTY as Sesion backend
+    UI->>XT: Crear y montar
+    UI->>API: GET estado y buffer
+    API->>PTY: info y getBuffer
+    PTY-->>UI: Estado y salida acumulada
+    UI->>XT: Escribir buffer
+    UI->>API: Suscribir eventos agent
+    Note over UI,PTY: Al destruir UI se cierra SSE y se dispone xterm
+    Note over UI,PTY: La sesion PTY no se detiene por navegar
+```
+
+<!-- Text fallback: cada montaje crea un xterm, consulta estado/buffer y escucha eventos. Destroy libera xterm, observer, frame y suscripción; solo una acción explícita detiene el PTY backend. Referencias: agent-terminal.component.ts:257-327 y server/services/agent.ts:298-349. -->
+
+## Síntesis histórica preservada
+
+Las secciones siguientes conservan prosa y diagramas del 2026-12-17 fuera del foco; no se revalidaron globalmente. Sus recuentos, líneas y afirmaciones de ausencia de funciones pueden haber quedado obsoletos. Las cuatro interacciones históricas complementan, no sustituyen, las actuales anteriores.
+
 ## Architecture Analysis
 
 ### System Overview
@@ -43,7 +106,6 @@ flowchart TD
     PTY["PTY / Windows Terminal"]
     Providers["Proveedores IA remotos/locales"]
     MCP["Cliente MCP (opencode u otros)"]
-
     Browser -->|HTTP + SSE| App
     Legacy -->|HTTP + SSE| App
     App --> Routes
@@ -94,7 +156,7 @@ flowchart TD
 - Añadir cifrado o abstracción de secretos para las claves de proveedores IA almacenadas en `data/`.
 - Revisar y posiblemente extraer el cliente HTTP duplicado en componentes que usan `HttpClient` directamente (`TerminalViewComponent`, `ProjectPickerComponent`, `AiViewComponent`) hacia servicios ACL como el resto de vistas.
 
-## Interaction Diagrams
+## Interacciones históricas
 
 ### 1. Carga de intents y refresco en vivo por SSE
 
@@ -103,30 +165,29 @@ sequenceDiagram
     participant UI as AppShell / IntentsView
     participant State as ViewerStateService
     participant Data as ViewerDataService
-    participant API as Express /api/overview e /api/intent
+    participant API as Express API
     participant Domain as aidlc.ts
     participant Disk as aidlc/
     participant Watch as watcher.ts
-    participant Store as store.ts (SSE)
-
+    participant Store as store.ts SSE
     UI->>State: load()
     State->>Data: getIntents()
-    Data->>API: GET /api/overview
+    Data->>API: GET overview
     API->>Domain: listIntents()
-    Domain->>Disk: leer active-space, intents.json, aidlc-state.md, audit
+    Domain->>Disk: leer active-space, intents.json, estado y audit
     Disk-->>Domain: archivos
-    Domain-->>API: lista de intents con estado reconciliado
-    API-->>Data: JSON { intents, token, space, ... }
-    Data-->>State: IntentView[] (adaptado)
-    State-->>UI: signals intents / status
-    Data->>API: GET /api/events (EventSource)
+    Domain-->>API: intents reconciliados
+    API-->>Data: JSON
+    Data-->>State: IntentView[]
+    State-->>UI: signals
+    Data->>API: GET events
     API->>Store: subscribe(res)
-    Store-->>UI: evento snapshot
-    Watch->>Disk: fs.watch espacio activo
-    Watch->>Store: publish({ type: 'change' })
-    Store-->>Data: SSE data change
-    Data-->>State: subscribeEvents() next
-    State->>State: loadIntents(true) y loadDetail(id, true)
+    Store-->>UI: snapshot
+    Watch->>Disk: fs.watch
+    Watch->>Store: publish change
+    Store-->>Data: change
+    Data-->>State: next
+    State->>State: recargar lista y detalle
 ```
 
 *Fallback textual*: la vista pide la lista a `ViewerStateService` → `ViewerDataService` → `GET /api/overview` → `aidlc.listIntents` lee el árbol AI-DLC. En paralelo se abre `EventSource('/api/events')`. Cuando `watcher.ts` detecta un cambio en el space activo, publica `{type:'change'}` en el store SSE; el servicio recarga lista y detalle en segundo plano sin recargar la página.
@@ -135,31 +196,30 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-    participant UI as ApprovalsView / ApprovalsStateService
+    participant UI as ApprovalsView y estado
     participant Data as ApprovalsDataService
     participant Routes as approval-routes.ts
     participant Approvals as approvals.ts
     participant History as approval-history.ts
     participant Store as store.ts
-    participant FS as .aidlc-sessions y audit
-
+    participant FS as sesiones y audit
     UI->>Data: getPendingApprovals()
-    Data->>Routes: GET /api/approvals
+    Data->>Routes: GET approvals
     Routes->>Approvals: sync()
-    Approvals->>FS: leer ask-*.json, open-questions-*.json, aidlc-state.md
-    Approvals->>Store: syncExternal('aidlc', items)
-    Store-->>UI: SSE { type: 'sync', approvals }
-    Routes->>Store: listApprovals('pending')
-    Store-->>Data: { approvals }
-    UI->>Data: getApprovalHistory(limit, offset)
-    Data->>Routes: GET /api/approvals/history
-    Routes->>History: listApprovalHistory(limit, offset)
-    History->>FS: parseAudit de todos los intents (caché por firma)
-    History-->>Routes: { approvals, total }
-    Routes-->>Data: página de decisiones
-    UI->>Routes: POST /api/approvals/:id (si aplica)
-    Routes->>Store: resolveApproval(id, decision)
-    Store-->>UI: SSE { type: 'decision', approval }
+    Approvals->>FS: leer pendientes y estado
+    Approvals->>Store: syncExternal
+    Store-->>UI: SSE sync
+    Routes->>Store: listApprovals pending
+    Store-->>Data: approvals
+    UI->>Data: getApprovalHistory
+    Data->>Routes: GET history
+    Routes->>History: listApprovalHistory
+    History->>FS: parseAudit
+    History-->>Routes: pagina
+    Routes-->>Data: decisiones
+    UI->>Routes: POST decision
+    Routes->>Store: resolveApproval
+    Store-->>UI: SSE decision
 ```
 
 *Fallback textual*: `ApprovalsStateService` pide pendientes a `GET /api/approvals` (que sincroniza el motor y el store) e historial paginado a `GET /api/approvals/history` (derivado del audit completo de todos los intents). Los cambios del store se difunden por `/api/events` (`sync`, `approval`, `decision`, `change`) y disparan un refresco con `auditTime(150)`.
@@ -171,22 +231,21 @@ sequenceDiagram
     participant UI as AiViewComponent
     participant Route as ai-routes.ts
     participant AI as ai.ts
-    participant Ctx as ai-context.ts / ai-project-context.ts
+    participant Ctx as Contexto
     participant GW as ai-providers.ts
     participant Up as Proveedor IA
-    participant DB as db.ts (ai.config)
-
-    UI->>Route: POST /api/ai/analyze (token, prompt, paths, provider/model)
-    Route->>AI: analyzeStream(body, { signal, onEvent })
-    AI->>DB: load() configuración y claves
-    AI->>Ctx: normalizeHistory, readSelection, buildUserPrompt
-    AI->>GW: resolveProvider + stream({ baseUrl, apiKey, model, system, user })
-    GW->>Up: POST chat/completions o streamGenerateContent o /messages (stream)
-    Up-->>GW: SSE de deltas
-    GW-->>AI: emit({ type: 'delta', text }) / usage / retry
-    AI-->>Route: onEvent(event)
-    Route-->>UI: SSE data: {type: 'start'|'delta'|'retry'|'usage'|'done'|'error'}
-    AI-->>Route: done / error / aborted
+    participant DB as ai.config
+    UI->>Route: POST analyze
+    Route->>AI: analyzeStream
+    AI->>DB: load
+    AI->>Ctx: preparar contexto
+    AI->>GW: resolver y transmitir
+    GW->>Up: POST streaming
+    Up-->>GW: deltas SSE
+    GW-->>AI: delta uso retry
+    AI-->>Route: onEvent
+    Route-->>UI: SSE
+    AI-->>Route: done error aborted
 ```
 
 *Fallback textual*: el navegador envía la consulta con token a `POST /api/ai/analyze`; `ai.ts` recupera configuración de `data/`, prepara selección manual y contexto automático del proyecto, resuelve el proveedor y emite eventos normalizados que `ai-routes.ts` serializa como SSE. `ai-providers.ts` reintenta fallos transitorios (hasta 4 intentos, respetando `Retry-After`) y traduce errores HTTP a mensajes en español.
@@ -195,19 +254,19 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    T["TerminalViewComponent"] -->|GET /api/overview?edited=1| WR["workspace-routes.ts"]
+    T["TerminalViewComponent"] -->|GET overview edited| WR["workspace-routes.ts"]
     WR --> SE["session-edits.ts"]
     WR --> GE["git-edited-files.ts"]
     WR --> TF["terminal-files.ts"]
-    T -->|POST /api/agent/file read/write/preview| TFR["terminal-file-routes.ts"]
+    T -->|POST agent file| TFR["terminal-file-routes.ts"]
     TFR --> TF
-    T -->|POST /api/agent/*| TR["terminal-routes.ts"]
-    TR --> AG["agent.ts (PTY)"]
-    AG -->|SSE agent data/state/files| ST["store.ts"]
+    T -->|POST agent| TR["terminal-routes.ts"]
+    TR --> AG["agent.ts PTY"]
+    AG -->|SSE agent| ST["store.ts"]
     TFR -->|publishEdits| EO["edit-observer.ts"]
-    EO -->|SSE agent edited| ST
-    ST -->|/api/events| T
-    L["scripts/terminal-edits.mjs (plugin opencode)"] -->|POST /api/agent/edited x-edit-session| TFR
+    EO -->|SSE edited| ST
+    ST -->|events| T
+    L["terminal-edits.mjs"] -->|POST edited| TFR
     TFR --> SE
 ```
 

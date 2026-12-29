@@ -1,5 +1,15 @@
 # Business Overview
 
+## Actualización focalizada — retorno-terminal
+
+El recorrido reportado es `/app/terminal → /app/intents → /app/terminal`: al regresar no llegan datos. Se inspeccionó estáticamente el ciclo de navegación y transporte, sin reproducir ni cambiar la aplicación. La continuidad esperada abarca archivos, árbol del intent, actividad histórica, aprobaciones y sesión PTY; no implica reiniciar el proceso al cambiar de pestaña.
+
+El área actual sí contiene recordatorios y renderizado Mermaid Angular, además de rutas `live`, `codekb`, `design` y terminal de agente embebida (`src/app/app.routes.ts:4-64`, `terminal-view.component.ts:193-195,946-952`). Esto sustituye la afirmación histórica de inexistencia del último párrafo. La causa candidata y los límites de validación están en `code-quality-assessment.md`; el alcance vigente, en `reverse-engineering-timestamp.md`.
+
+## Contexto histórico preservado
+
+La prosa siguiente procede del escaneo del 2026-12-17. Fuera del foco actual no se revalida; sus recuentos y referencias al entonces intent activo son históricos.
+
 ## Domain and Purpose
 
 `aidlc-viewer` (título de proyecto `AI-DLC-FR-MONITOR`) es una herramienta local de observabilidad para espacios de trabajo **AI-DLC**. Se ejecuta en la máquina del desarrollador (`127.0.0.1:5600`, puerto configurable con `PORT`) y ofrece una interfaz web para inspeccionar el estado de un proyecto gestionado con AI-DLC: espacios, intents, fases, etapas, unidades, artefactos, auditoría y aprobaciones del motor.

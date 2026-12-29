@@ -326,6 +326,24 @@ describe('ViewerDataService', () => {
       expect(source.closed).toBeTrue();
     });
 
+    it('comparte llamadas independientes, conserva consumidores y reabre tras el último', () => {
+      const received: ViewerEvent[] = [];
+      const first = service.subscribeEvents().subscribe();
+      const second = service.subscribeEvents().subscribe((event) => received.push(event));
+      expect(FakeEventSource.instances.length).toBe(1);
+      first.unsubscribe();
+      expect(FakeEventSource.instances[0].closed).toBeFalse();
+      FakeEventSource.instances[0].onmessage?.(
+        new MessageEvent('message', { data: JSON.stringify({ type: 'change' }) }),
+      );
+      expect(received.length).toBe(1);
+      second.unsubscribe();
+      expect(FakeEventSource.instances[0].closed).toBeTrue();
+      const third = service.subscribeEvents().subscribe();
+      expect(FakeEventSource.instances.length).toBe(2);
+      third.unsubscribe();
+    });
+
     it('ignora eventos malformados sin romper la suscripción', () => {
       const events: ViewerEvent[] = [];
 

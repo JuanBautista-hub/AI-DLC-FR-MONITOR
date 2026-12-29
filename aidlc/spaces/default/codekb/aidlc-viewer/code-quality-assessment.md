@@ -1,5 +1,21 @@
 # Code Quality Assessment
 
+## Hallazgos actuales — retorno-terminal
+
+Escaneo estático focalizado, sin pruebas/builds ni reproducción. La evidencia detallada está en `aidlc/spaces/default/intents/261229-retorno-terminal/inception/reverse-engineering/developer-scan.md`.
+
+- **H1, candidata principal (no causa raíz reproducida)**: `ViewerDataService.subscribeEvents()` es frío y crea un EventSource por consumidor (`viewer-data.service.ts:116-148`). Después de visitar Intents quedan cuatro streams root (aprobaciones, estado Intents, recordatorios general y recordatorios por fetch); Terminal añade dos, y el panel PTY otro si se abre. Inventario y evidencia por propietario en `component-inventory.md`. Se alcanza el límite habitual de seis conexiones HTTP/1.1 por origen; `server/app.ts:3,25` usa `node:http`. La saturación/cola real del navegador no se midió.
+- **Efecto compatible**: overview pone loading y no aplica timeout (`terminal-view.component.ts:1649-1727`); si el navegador no despacha el HTTP por falta de conexión, no llega next/error que lo limpie. Los cierres locales de Terminal y TerminalAgents sí existen (`1612-1614`; `terminal-agents.component.ts:118-121`), por lo que no se afirma fuga por omisión de destrucción.
+- **H2, agravante**: overview se lanza en init y onopen (`terminal-view.component.ts:1578,1607-1609`) sin cancelar HTTP anterior. El contador descarta respuestas antiguas pero no reduce concurrencia. Consulta Git backend acotada a 2500 ms y deduplicada (`git-edited-files.ts:8-12,31,55-57`); FS/listIntents no perfilados.
+- **PTY**: nuevo xterm por montaje y dispose/observer/unsubscribe al destruir (`agent-terminal.component.ts:257-309`), mientras el backend mantiene sesión y buffer. No hay evidencia de reutilización de xterm destruido. No detener sesión al navegar.
+- **Brecha de regresión**: `terminal-navigation.spec.ts:15-99` prueba salida a proyecto, no retorno desde Intents con shell/servicios root; `agent-terminal.component.spec.ts:18` sustituye eventos por EMPTY. Fragmentos SSE actuales prueban una suscripción, cambio de space y recuperación de ediciones, no fan-out global. Los dos `.feature` de terminal inspeccionados no cubren el recorrido reportado.
+- **Siguiente validación recomendada, no ejecutada**: especificar regresión de ida/vuelta con múltiples consumidores reales; contar conexiones abiertas/cerradas, comprobar llegada overview/árbol y eventos, reconexión y cambio de space. HttpTestingController no simula el pool de conexiones del navegador; una captura de red HTTP/1.1 determinaría si H1 explica el cuelgue observado.
+- **Calidad local**: nombres claros; tamaño/cohesión pobre en `terminal-view.component.ts` (2126 líneas), separación de ownership transportes mejorable; manejo de cierre local explícito pero presupuesto de conexiones no centralizado. No auditoría global de deuda, ciclos, vulnerabilidades ni cobertura.
+
+## Evaluación histórica preservada
+
+Lo siguiente conserva prosa del escaneo del 2026-12-17 fuera del foco. Recuentos, CI/configuraciones y conclusiones no se certifican otra vez. La afirmación de ausencia de Pre-Construction/Mermaid ya no es vigente.
+
 ## Test Coverage and Strategy
 
 - **Servidor (`node:test`)**:

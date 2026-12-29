@@ -6,7 +6,6 @@ import {
   ElementRef,
   HostListener,
   Injector,
-  OnDestroy,
   OnInit,
   afterNextRender,
   effect,
@@ -1138,7 +1137,7 @@ import { MermaidRendererComponent } from '../../pre-construction/mermaid-rendere
     </section>
   `,
 })
-export class TerminalViewComponent implements OnInit, OnDestroy {
+export class TerminalViewComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly viewerData = inject(ViewerDataService);
@@ -1243,8 +1242,8 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
   protected overviewLoading = true;
   private editContext = '';
   private prefix = '';
-  private events?: EventSource;
   private overviewRequest = 0;
+  private overviewRecoveryPending = false;
   private contextEpoch = 0;
   private editRevision = 0;
   private latestEdit?: { project: string; context: string; files: AgentFile[] };
@@ -1571,33 +1570,43 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
   }
 
   private connectEvents(): void {
-    this.events?.close();
-    const space = this.activeSpace();
-    const url = space && space !== 'default' ? `/api/events?space=${encodeURIComponent(space)}` : '/api/events';
-    this.events = new EventSource(url);
-    this.events.onopen = () => this.refreshOverview();
-    this.events.onmessage = ({ data }) => {
-      try {
-        const event = JSON.parse(data);
-        if (event.type === 'agent' && event.event === 'edited' && (!this.project || event.project === this.project)) {
-          this.latestEdit = event;
+    this.viewerData
+      .subscribeEventOpenings()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ space, reconnected }) => {
+        if (space !== this.activeSpace() || (!reconnected && this.overviewLoading)) return;
+        // Agrupa los cortes durante una consulta sin perder la recuperación al terminar, incluso con error.
+        if (this.overviewLoading) this.overviewRecoveryPending = true;
+        else this.refreshOverview();
+      });
+    this.viewerData
+      .subscribeEvents()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (
+          event.type === 'agent' &&
+          event['event'] === 'edited' &&
+          typeof event['project'] === 'string' &&
+          typeof event['context'] === 'string' &&
+          Array.isArray(event['files']) &&
+          (!this.project || event['project'] === this.project)
+        ) {
+          const edit = { project: event['project'], context: event['context'], files: event['files'] as AgentFile[] };
+          this.latestEdit = edit;
           this.editRevision++;
-          if (this.project) this.applyEditedFiles(event.context, event.files, false);
+          if (this.project) this.applyEditedFiles(edit.context, edit.files, false);
           if (this.intentFilter()) this.loadTree();
         }
-      } catch {
-        // Ignorar mensajes inválidos del flujo.
-      }
-    };
+      });
   }
 
   constructor() {
     effect(() => {
       const space = this.activeSpace();
       if (this.previousSpace && space !== this.previousSpace) {
+        this.overviewRecoveryPending = false;
         this.clearEditorState();
         this.resetTree();
-        this.connectEvents();
         this.refreshOverview();
       }
       this.previousSpace = space;
@@ -1605,12 +1614,11 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => {
+      this.overviewRecoveryPending = false;
+    });
     this.refreshOverview();
     this.connectEvents();
-  }
-
-  ngOnDestroy(): void {
-    this.events?.close();
   }
 
   canDeactivate(): boolean {
@@ -1648,6 +1656,7 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
 
   protected refreshOverview(): void {
     const request = ++this.overviewRequest;
+    const requestSpace = this.activeSpace();
     const revision = this.editRevision;
     this.overviewLoading = true;
     this.overviewError = '';
@@ -1662,10 +1671,21 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
         space?: string;
         intents?: { dirName: string; title?: string; active?: boolean }[];
       }>('/api/overview', { params: this.spaceParams({ edited: '1' }) })
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          if (this.destroyRef.destroyed || request !== this.overviewRequest || requestSpace !== this.activeSpace())
+            return;
+          this.overviewLoading = false;
+          if (this.overviewRecoveryPending) {
+            this.overviewRecoveryPending = false;
+            this.refreshOverview();
+          }
+        }),
+      )
       .subscribe({
         next: (r) => {
-          if (request !== this.overviewRequest) return;
+          if (request !== this.overviewRequest || requestSpace !== this.activeSpace()) return;
           this.overviewLoading = false;
           const firstLoad = !this.project;
           const projectChanged = !firstLoad && this.project !== r.project;
@@ -1719,7 +1739,7 @@ export class TerminalViewComponent implements OnInit, OnDestroy {
           }
         },
         error: () => {
-          if (request !== this.overviewRequest) return;
+          if (request !== this.overviewRequest || requestSpace !== this.activeSpace()) return;
           this.overviewLoading = false;
           this.overviewError = 'No se pudo actualizar la lista de archivos.';
           this.changeDetector.markForCheck();

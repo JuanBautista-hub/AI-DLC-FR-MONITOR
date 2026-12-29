@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, OnDestroy, inject, signal } from '@angular/core';
 import { Observable, catchError, map, of, switchMap, throwError } from 'rxjs';
 
 import {
@@ -24,6 +24,7 @@ import {
   type ViewerEvent,
   type ViewerProblem,
 } from '../models/intent-view.models';
+import { SharedEventStream, type EventStreamOpening } from './shared-event-stream';
 
 export const DEFAULT_SPACE = 'default';
 export const ACTIVE_SPACE_STORAGE_KEY = 'aidlc-viewer.space';
@@ -54,10 +55,20 @@ function pathSpace(path: string): string {
  * compartidos (contrato C3) y propaga errores tipados (RFC 9457).
  */
 @Injectable({ providedIn: 'root' })
-export class ViewerDataService {
+export class ViewerDataService implements OnDestroy {
   private readonly http = inject(HttpClient);
   private readonly _activeSpace = signal<string>(initialSpace());
   private readonly spaceListeners = new Set<(space: string) => void>();
+  private readonly eventStream = new SharedEventStream(this._activeSpace(), (url) => {
+    if (typeof EventSource === 'undefined') {
+      throw new ViewerProblemError({ type: 'about:blank', title: 'El navegador no soporta SSE', status: 0 });
+    }
+    try {
+      return new EventSource(url);
+    } catch {
+      throw new ViewerProblemError({ type: 'about:blank', title: 'No se pudo abrir el flujo SSE', status: 0 });
+    }
+  });
 
   readonly activeSpace = this._activeSpace.asReadonly();
 
@@ -81,6 +92,7 @@ export class ViewerDataService {
     }
     if (changed) {
       for (const listener of [...this.spaceListeners]) listener(value);
+      this.eventStream.setSpace(value);
     }
   }
 
@@ -114,38 +126,17 @@ export class ViewerDataService {
 
   /** Suscripción SSE a `/api/events`; reconecta automáticamente al cambiar de space. */
   subscribeEvents(): Observable<ViewerEvent> {
-    return new Observable<ViewerEvent>((subscriber) => {
-      if (typeof EventSource === 'undefined') {
-        subscriber.error(
-          new ViewerProblemError({ type: 'about:blank', title: 'El navegador no soporta SSE', status: 0 }),
-        );
-        return;
-      }
-      let source: EventSource | null = null;
-      const open = (space: string): void => {
-        source?.close();
-        const url = space && space !== DEFAULT_SPACE ? `/api/events?space=${encodeURIComponent(space)}` : '/api/events';
-        source = new EventSource(url);
-        source.onmessage = (message: MessageEvent) => {
-          try {
-            const data = JSON.parse(String(message.data)) as ViewerEvent;
-            if (data && typeof data.type === 'string') subscriber.next(data);
-          } catch {
-            // Evento malformado: se ignora para no romper la suscripción.
-          }
-        };
-        source.onerror = () => {
-          // `EventSource` reintenta por sí mismo; no cerramos el flujo.
-        };
-      };
-      open(this._activeSpace());
-      const listener = (space: string) => open(space);
-      this.spaceListeners.add(listener);
-      return () => {
-        this.spaceListeners.delete(listener);
-        source?.close();
-      };
-    });
+    return this.eventStream.events;
+  }
+
+  /** Aperturas futuras, sin replay: la carga inicial no depende del estado SSE. */
+  subscribeEventOpenings(): Observable<EventStreamOpening> {
+    return this.eventStream.openings;
+  }
+
+  ngOnDestroy(): void {
+    this.eventStream.destroy();
+    this.spaceListeners.clear();
   }
 
   /** Artefactos de una etapa (`GET /api/stage`), ordenados por el backend. */

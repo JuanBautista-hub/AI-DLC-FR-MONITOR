@@ -1,5 +1,32 @@
 # Dependencies
 
+## Dependencias focalizadas vigentes
+
+Versiones declaradas revalidadas en `package.json`; no se verificó lockfile ni instalación. El grafo siguiente representa llamadas/imports leídos, no dependencias añadidas:
+
+```text
+AppShellComponent -> ApprovalsStateService -> ApprovalsDataService -> ViewerDataService
+AppShellComponent -> ViewerStateService -> ViewerDataService
+AppShellComponent -> PreConstructionRemindersService -> ViewerDataService
+IntentsViewComponent -> ViewerStateService
+IntentsViewComponent -> PipelineViewComponent -> ViewerStateService
+TerminalViewComponent -> HttpClient + EventSource propio + TerminalAgentsComponent
+TerminalAgentsComponent -> ActivityDataService -> ViewerDataService
+AgentTerminalComponent -> ViewerDataService + HttpClient + xterm + FitAddon
+ViewerDataService.subscribeEvents -> EventSource nuevo por suscriptor
+PreConstructionRemindersService -> fetch SSE separado
+server/app -> node:http + Express -> routes -> workspace/approval/terminal/pre-construction handlers
+workspace-routes -> gitEditedFiles + aidlc.listIntents
+approval-routes -> store.subscribe
+terminal-routes -> agent -> store.publish
+```
+
+La vida de los servicios root cruza la navegación. El fan-out no está compartido: delegar a `ViewerDataService` crea más conexiones, no reutiliza una ya abierta (`viewer-data.service.ts:116-148`). Inventario de propietarios y cierres en `component-inventory.md`; hipótesis de saturación en `code-quality-assessment.md`. No se comprobó ausencia global de ciclos en esta pasada.
+
+## Conocimiento histórico preservado
+
+Tablas del 2026-12-17; fuera del foco no se revalidan imports, herramientas externas ni versiones resueltas. Las rutas de terminal resumidas abajo son históricas; el detalle vigente está arriba y en el inventario.
+
 ## External Dependencies
 
 ### Runtime (`dependencies` de `package.json`)
@@ -18,7 +45,7 @@
 | @fortawesome/fontawesome-free | ^7.3.1 | Iconos (CSS local y vendor) |
 | @xterm/xterm | ^5.5.0 | Emulador de terminal web |
 | @xterm/addon-fit | ^0.10.0 | Ajuste del terminal al contenedor |
-| mermaid | ^12.4.1 | Asset JS vendor servido en `/vendor/mermaid.js` (no importado por Angular) |
+| mermaid | ^12.4.1 | Asset JS vendor servido en `/vendor/mermaid.js` (no importado por Angular, afirmación histórica sustituida en `technology-stack.md`) |
 
 ### Desarrollo (`devDependencies` de `package.json`)
 
@@ -99,7 +126,6 @@
 | `workspace/services/diff-engine.service.ts` | `VersionHistoryClient`, `workspace/models/artifact-history.models.ts` (`calculateDiff`) |
 | `workspace/services/markdown-render.service.ts` | `document/models/document-view.models.ts` (`renderMarkdownBlocks`) |
 | `document/document-viewer.component.ts` | `ViewerDataService`, `ArtifactDraftService`, `SelectedDocumentService`, `DocumentContentComponent`, `document/models/*` |
-| `document/document-content.component.ts` | `DomSanitizer`, `SourceViewerComponent`, `document/models/document-view.models.ts`, `source-file-type.ts`, `intent-view.models.ts` |
 | `terminal/terminal-view.component.ts` | `HttpClient`, `EventSource`, `SelectedDocumentService`, `AiActionsService`, `ApprovalsStateService`, `ApprovalsPanelComponent`, `SourceViewerComponent`, `MediaViewerComponent`, `DocumentContentComponent`, `TerminalAgentsComponent`, `ConfirmationDialogComponent`, `terminal-file.models.ts`, `document/models/*` |
 | `ai/ai-view.component.ts` | `AiActionsService`, `ai-action.models.ts`, `HttpClient`, `fetch` |
 | `intents/intents-view.component.ts` | `IntentListComponent`, `PipelineViewComponent`, `ViewerStateService` |

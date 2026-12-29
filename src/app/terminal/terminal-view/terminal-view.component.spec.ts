@@ -8,6 +8,203 @@ import { SelectedDocumentService } from '../../document/services/selected-docume
 import { ActivityDataService } from '../../activity/services/activity-data.service';
 import { AiActionsService } from '../../ai/ai-actions.service';
 import { NEVER, of } from 'rxjs';
+import { ACTIVE_SPACE_STORAGE_KEY, ViewerDataService } from '../../intents/services/viewer-data.service';
+
+class TerminalEventSource {
+  static instances: TerminalEventSource[] = [];
+  onmessage: ((event: { data: string }) => void) | null = null;
+  onopen: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  closed = false;
+  constructor(readonly url: string) {
+    TerminalEventSource.instances.push(this);
+  }
+  close(): void {
+    this.closed = true;
+  }
+}
+
+describe('Terminal y eventos compartidos', () => {
+  let http: HttpTestingController;
+  beforeEach(async () => {
+    localStorage.removeItem(ACTIVE_SPACE_STORAGE_KEY);
+    localStorage.removeItem(DRAFT_STORAGE_KEY);
+    TerminalEventSource.instances = [];
+    spyOn(window, 'EventSource').and.callFake(function (url) {
+      return new TerminalEventSource(String(url)) as unknown as EventSource;
+    });
+    await TestBed.configureTestingModule({
+      imports: [TerminalViewComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+  });
+  afterEach(() => {
+    http.verify();
+    localStorage.removeItem(ACTIVE_SPACE_STORAGE_KEY);
+    localStorage.removeItem(DRAFT_STORAGE_KEY);
+  });
+
+  it('no duplica la carga al abrir y refresca tras reconectar sin perder el borrador', async () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    const source = TerminalEventSource.instances[0];
+    source.onopen?.();
+    http.expectOne('/api/overview?edited=1').flush({ token: 'local', project: 'p', editedFiles: [] });
+    http.expectOne('/api/activity').flush({ events: [], dropped: 0 });
+    const editor = fixture.componentInstance['editor'];
+    editor.load({ path: 'a.md', content: 'original', version: '1' });
+    editor.text = 'borrador';
+    source.onerror?.();
+    source.onopen?.();
+    http.expectOne('/api/overview?edited=1').flush({ token: 'local', project: 'p', editedFiles: [] });
+    expect(editor.text).toBe('borrador');
+    expect(TerminalEventSource.instances.length).toBe(1);
+    fixture.destroy();
+  }, 10000);
+
+  it('recupera tras reconectar durante un overview que termina en error', () => {
+    // Given: la carga inicial sigue pendiente cuando el SSE vuelve a abrirse.
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    const source = TerminalEventSource.instances[0];
+    source.onopen?.();
+    const pending = http.expectOne('/api/overview?edited=1');
+    http.expectOne('/api/activity').flush({ events: [], dropped: 0 });
+    source.onerror?.();
+    source.onopen?.();
+    http.expectNone('/api/overview?edited=1');
+    // When: la petición anterior al corte falla.
+    pending.flush({ detail: 'Sin conexión' }, { status: 503, statusText: 'Unavailable' });
+    // Then: una consulta posterior recupera la vista sin otro evento o focus.
+    http.expectOne('/api/overview?edited=1').flush({ token: 'local', project: 'recuperado', editedFiles: [] });
+    expect(fixture.componentInstance['overviewLoading']).toBeFalse();
+    expect(fixture.componentInstance['overviewError']).toBe('');
+    expect(fixture.componentInstance['project']).toBe('recuperado');
+    http.expectNone('/api/overview?edited=1');
+    fixture.destroy();
+  }, 10000);
+
+  it('agrupa reaperturas pendientes y reemplaza la respuesta anterior al corte', () => {
+    // Given: un overview iniciado antes del corte y varias reaperturas SSE.
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    const source = TerminalEventSource.instances[0];
+    source.onopen?.();
+    const pending = http.expectOne('/api/overview?edited=1');
+    http.expectOne('/api/activity').flush({ events: [], dropped: 0 });
+    for (let i = 0; i < 3; i++) {
+      source.onerror?.();
+      source.onopen?.();
+    }
+    fixture.componentInstance['refreshOnFocus']();
+    http.expectNone('/api/overview?edited=1');
+    // When: llega una respuesta válida pero anterior al corte.
+    pending.flush({ token: 'local', project: 'p', editContext: 'anterior', editedFiles: [] });
+    // Then: se consulta una sola vez el estado posterior, sin peticiones simultáneas.
+    const recovery = http.expectOne('/api/overview?edited=1');
+    expect(fixture.componentInstance['overviewLoading']).toBeTrue();
+    http.expectNone('/api/overview?edited=1');
+    recovery.flush({
+      token: 'local',
+      project: 'p',
+      editContext: 'actual',
+      editedFiles: [{ path: 'actual.md', editedAt: 1 }],
+    });
+    http.expectOne('/api/agent/file').flush({ path: 'actual.md', content: 'actual', version: '2' });
+    expect(fixture.componentInstance['agentFiles'].map((file) => file.path)).toEqual(['actual.md']);
+    expect(fixture.componentInstance['overviewLoading']).toBeFalse();
+    http.expectNone('/api/overview?edited=1');
+    fixture.destroy();
+  }, 10000);
+
+  it('descarta la recuperación pendiente y las respuestas del space anterior', () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    const source = TerminalEventSource.instances[0];
+    source.onopen?.();
+    const old = http.expectOne('/api/overview?edited=1');
+    http.expectOne('/api/activity').flush({ events: [], dropped: 0 });
+    source.onerror?.();
+    source.onopen?.();
+    TestBed.inject(ViewerDataService).setActiveSpace('beta');
+    fixture.detectChanges();
+    const current = http.expectOne('/api/overview?edited=1&space=beta');
+    old.flush({ token: 'old', project: 'anterior', editedFiles: [] });
+    expect(fixture.componentInstance['project']).not.toBe('anterior');
+    current.flush({ token: 'local', project: 'nuevo', space: 'beta', editedFiles: [] });
+    expect(fixture.componentInstance['project']).toBe('nuevo');
+    http.expectNone('/api/overview?edited=1&space=beta');
+    expect(fixture.componentInstance['overviewLoading']).toBeFalse();
+    fixture.destroy();
+  }, 10000);
+
+  it('al destruir cancela overview e invalidación sin reabrir ni consultar', () => {
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    const source = TerminalEventSource.instances[0];
+    source.onopen?.();
+    const pending = http.expectOne('/api/overview?edited=1');
+    http.expectOne('/api/activity').flush({ events: [], dropped: 0 });
+    source.onerror?.();
+    source.onopen?.();
+    fixture.destroy();
+    expect(pending.cancelled).toBeTrue();
+    expect(fixture.componentInstance['overviewRecoveryPending']).toBeFalse();
+    http.expectNone('/api/overview?edited=1');
+  }, 10000);
+
+  it('recibe ediciones compartidas del proyecto y descarta las de otro proyecto', () => {
+    const viewer = TestBed.inject(ViewerDataService);
+    const persistent = viewer.subscribeEvents().subscribe();
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({ token: 'local', project: 'p', editedFiles: [] });
+    http.expectOne('/api/activity').flush({ events: [], dropped: 0 });
+    const source = TerminalEventSource.instances[0];
+    const message = (project: string) =>
+      source.onmessage?.({
+        data: JSON.stringify({
+          type: 'agent',
+          event: 'edited',
+          project,
+          context: 'x',
+          files: [{ path: 'a.md', editedAt: 1 }],
+        }),
+      });
+    message('otro');
+    expect(fixture.componentInstance['agentFiles']).toEqual([]);
+    message('p');
+    expect(fixture.componentInstance['agentFiles'].map((file) => file.path)).toEqual(['a.md']);
+    http.expectOne('/api/agent/file').flush({ path: 'a.md', content: 'actualizado', version: '1' });
+    fixture.destroy();
+    expect(source.closed).toBeFalse();
+    persistent.unsubscribe();
+    expect(source.closed).toBeTrue();
+  });
+
+  it('cambia space, ignora callbacks antiguos y carga el nuevo sin conexiones privadas', () => {
+    const viewer = TestBed.inject(ViewerDataService);
+    const persistent = viewer.subscribeEvents().subscribe();
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({ token: 'local', project: 'p', editedFiles: [] });
+    http.expectOne('/api/activity').flush({ events: [], dropped: 0 });
+    const old = TerminalEventSource.instances[0];
+    const late = old.onmessage;
+    viewer.setActiveSpace('beta');
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1&space=beta').flush({ token: 'local', project: 'p', editedFiles: [] });
+    late?.({ data: '{"type":"agent","event":"edited","project":"p","context":"x","files":[{"path":"viejo.md"}]}' });
+    expect(fixture.componentInstance['agentFiles']).toEqual([]);
+    expect(old.closed).toBeTrue();
+    expect(TerminalEventSource.instances.filter((source) => !source.closed).map((source) => source.url)).toEqual([
+      '/api/events?space=beta',
+    ]);
+    fixture.destroy();
+    persistent.unsubscribe();
+  });
+});
 
 describe('TerminalViewComponent', () => {
   let http: HttpTestingController;
@@ -1258,22 +1455,26 @@ describe('TerminalViewComponent', () => {
   });
 
   it('recupera las ediciones al reconectar y conserva los eventos más recientes', () => {
+    TerminalEventSource.instances = [];
+    spyOn(window, 'EventSource').and.callFake(function (url) {
+      return new TerminalEventSource(String(url)) as unknown as EventSource;
+    });
     const fixture = TestBed.createComponent(TerminalViewComponent);
     fixture.detectChanges();
     const component = fixture.componentInstance;
     const overview = { token: 'local', project: 'p', editContext: 'ctx', editedFiles: [] };
     http.expectOne('/api/overview?edited=1').flush(overview);
-    const events = component['events']!;
-    events.dispatchEvent(new Event('open'));
+    const events = TerminalEventSource.instances[0];
+    events.onopen?.();
     const reconnect = http.expectOne('/api/overview?edited=1');
     component['editor'].load({ path: 'original.ts', content: 'base', version: '1' });
     component['editor'].text = 'borrador local';
     reconnect.flush({ ...overview, editedFiles: [{ path: 'b.ts', editedAt: 2 }] });
     expect(component['agentFiles'].map((file) => file.path)).toEqual(['b.ts']);
 
-    events.dispatchEvent(new Event('open'));
+    events.onopen?.();
     const delayed = http.expectOne('/api/overview?edited=1');
-    events.dispatchEvent(
+    events.onmessage?.(
       new MessageEvent('message', {
         data: JSON.stringify({
           type: 'agent',
@@ -1350,7 +1551,7 @@ describe('TerminalViewComponent', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="terminal-selected-document"]')?.textContent).toContain(
       'aidlc/plan.md',
     );
-    fixture.componentInstance.ngOnDestroy();
+    fixture.destroy();
   });
 
   it('muestra el estado vacío si no hay selección', () => {
