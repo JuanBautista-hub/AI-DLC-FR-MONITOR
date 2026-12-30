@@ -1,40 +1,54 @@
 # Component Inventory
 
-## Inventario focalizado vigente
+## Inventario focalizado vigente — herramientas-terminal-vi (2026-12-30)
 
-Solo los tres componentes de este apartado se declaran verificados en el alcance actual; son cortes funcionales de los componentes históricos, no una revalidación completa de estos. Los archivos individuales están en `reverse-engineering-timestamp.md`.
+Solo los seis componentes de este apartado se declaran verificados en el alcance actual; son cortes funcionales de la zona analizada, no una revalidación completa del resto del visor. Los archivos individuales están en `reverse-engineering-timestamp.md`.
 
-### Ciclo de navegación Terminal e Intents
+### Terminal y archivos en Angular
 
-- Shell persistente con `router-outlet`, servicios root y vistas lazy; sin estrategia personalizada de reutilización en `app.config.ts:7-12`. Rutas Intents y Terminal en `app.routes.ts:7-10,57-61`.
-- Shell arranca aprobaciones y carga recordatorios al seleccionar intent (`app-shell.component.ts:268-272,301-305`); Intents carga estado y selecciona preferido (`intents-view.component.ts:28-38`); Pipeline usa el mismo estado root y destruye solo su suscripción de artefactos y reloj (`pipeline-view.component.ts:244-252`).
-- Terminal recrea estado de vista y consulta overview/árbol; cierre de SSE propio en destroy (`terminal-view.component.ts:1573-1727`). Guard de salida preserva borradores y bloquea mientras editor ocupado (`1616-1625`).
-- Dependencias: Router, HttpClient, ViewerStateService, ViewerDataService, ApprovalsStateService, PreConstructionRemindersService, TerminalAgentsComponent. La instancia singleton del servicio no implica transporte singleton.
+- **Responsabilidad**: vista `/app/terminal` de archivos y edición: lista de archivos editados/por revisar, árbol del intent, búsqueda/filtro, pestañas, visor/editor con borradores locales, detección de conflictos, vista previa Markdown/HTML/tabla/PDF/imagen/código, Mermaid, referencias relativas y acciones con IA.
+- **Archivos**: `src/app/terminal/terminal-view/terminal-view.component.ts` (2146 líneas), `terminal-file.models.ts`, `terminal-agents.component.ts`; specs `terminal-view.component.spec.ts`, `terminal-file.models.spec.ts`, `terminal-agents.component.spec.ts`, `terminal-navigation.spec.ts`.
+- **Dependencias**: `HttpClient`, `Router`, `ViewerDataService` (SSE compartido), `SelectedDocumentService`, `AiActionsService`, `ApprovalsStateService`, `ApprovalsPanelComponent`, `TerminalAgentsComponent`, `AgentTerminalComponent`, `ConfirmationDialogComponent`, `MermaidRendererComponent`, `SourceViewerComponent`, `MediaViewerComponent`, `DocumentContentComponent`, `localStorage` (`DRAFT_STORAGE_KEY`).
+- **Notas**: conserva `FileEditor`/`FileTabs` con estados de transición (`save`, `discard`, `cancel`, `reload`, `save-copy`), restaura borrador local por proyecto, protege salida con `canDeactivate` y `beforeunload`, descarta respuestas de overview/lecturas/escrituras de contextos anteriores y refresca al reconectar SSE. No contiene allowlist de lanzadores ni chip CPU/RAM.
 
-### Transporte SSE y consumidores persistentes
+### Terminal del agente y lanzadores
 
-| Propietario | Transporte | Apertura | Liberación / persistencia |
-|---|---|---|---|
-| ApprovalsStateService root | EventSource general vía ApprovalsDataService | `approvals-state.service.ts:60-64,163-185`; data `55-58` | destroy del servicio, `89-93`, no al cambiar ruta |
-| ViewerStateService root | EventSource general | `viewer-state.service.ts:121-126,164-174` | destroy `176-184` o reset `227-241`; continúa tras Intents |
-| PreConstructionRemindersService root | EventSource general | `pre-construction-reminders.service.ts:377-386` | destroy `296-305` |
-| PreConstructionRemindersService root | fetch SSE recordatorios | mismo archivo `389-429` | abort al cambiar carga/space o destroy; no depende de visibilidad del banner |
-| TerminalViewComponent | EventSource propio | `terminal-view.component.ts:1573-1592` | destroy `1612-1614` |
-| TerminalAgentsComponent | EventSource general vía ActivityDataService | `terminal-agents.component.ts:106-115`; data `49-52` | destroy `118-121` |
-| AgentTerminalComponent opcional | EventSource general | `agent-terminal.component.ts:283-296` | destroy `299-309` |
+- **Responsabilidad**: ventana flotante de terminal del agente con xterm, `FitAddon`, carga de estado/buffer, entrada serializada, resize, arrastre, minimizar/maximizar, Picture-in-Picture, selector de launcher estático y comandos rápidos AI-DLC.
+- **Archivos**: `src/app/terminal/terminal-view/agent-terminal.component.ts` (882 líneas), `terminal-launchers.ts`, `quick-commands.ts`, `src/app/cli/models/launch.models.ts`; specs `agent-terminal.component.spec.ts`, `terminal-launchers.spec.ts`, `quick-commands.spec.ts`.
+- **Dependencias**: `HttpClient`, `ViewerDataService`, `@xterm/xterm`, `@xterm/addon-fit`, `ConfirmationDialogComponent`, `adaptTerminalInfo`; backend `terminal-routes.ts` → `agent.ts`.
+- **Notas**: `TERMINAL_LAUNCHERS` define `opencode`, `claude`, `kiro-cli` y `other` (comando vacío) solo en UI; el backend acepta cualquier `command`. No usa addons de búsqueda/enlaces/serialización ni `localStorage` para último launcher/historial. Picture-in-Picture se degrada si `documentPictureInPicture` no existe. El componente no posee la sesión PTY: solo libera xterm y suscripciones al destruirse.
 
-El observable general crea una conexión por suscriptor (`viewer-data.service.ts:116-148`); los servicios delegantes reutilizan el método, **no una conexión**. El servidor store mantiene snapshot/heartbeat y elimina suscriptor en close (`store.ts:274-302`); Pre-Construction mantiene conexión propia autenticada y heartbeat (`pre-construction-routes.ts:273-313`). El servidor HTTP y las suscripciones generales son por proceso/space según API; no WebSocket en este trayecto.
+### Cadena PTY y archivos backend
 
-### Rehidratación de terminal PTY
+- **Responsabilidad**: iniciar/entrar/redimensionar/detener la sesión PTY única, emitir salida/estado/archivos por SSE, detectar archivos mencionados, y servir lectura/escritura/vista previa/notificación de edición de archivos con confinamiento estricto.
+- **Archivos**: `server/routes/terminal-routes.ts`, `server/routes/terminal-file-routes.ts`, `server/services/agent.ts`, `server/services/terminal-files.ts`, `server/adapters/pty-adapter.ts`, `server/routes/routes.ts`, `server/infra/config.ts`.
+- **Dependencias**: `node-pty` opcional (degradación `available: false`), `node:fs`/`node:path`/`node:crypto`/`node:child_process`, `store.publish`, `edits` (`session-edits.ts`), `publishEdits` (`edit-observer.ts`), `lib/http.ts`, `lib/fs-utils.ts`.
+- **Notas**: `agent.start(opts)` detiene la sesión previa si existe, abre PTY con `cwd`/`cols`/`rows` acotados, guarda buffer circular de 400 KB, agrupa salida cada 25 ms y escanea archivos mencionados (ventana 24 KB, 10 últimos). **No valida allowlist de `command`**: si recibe `command`, a los 400 ms escribe `command + '\r'` en el shell. `terminal-files.ts` rechaza rutas ocultas/secretas/symlinks/nlink≠1, archivos binarios en `read` y PDF sin cabecera `%PDF-`; `write` usa temporal con `O_EXCL`/`linkSync`/`renameSync` y comprobación de versión SHA-256 (409 en conflicto).
 
-- `AgentTerminalComponent`: crea xterm y FitAddon en AfterViewInit, carga estado/buffer de GET `/api/agent`, dispone xterm y recursos en destroy; no detiene PTY (`agent-terminal.component.ts:257-327`).
-- `createTerminalService`: sesión y buffer backend persistentes entre vistas (`server/services/agent.ts:44-70,327-349`); `start()` reinicia solo bajo acción explícita (`210-271`), `stop()` es explícito (`298-324`).
-- `createTerminalHandler`: lecturas de info/buffer/files y cuatro acciones POST (`terminal-routes.ts:26-65`); `gitEditedFiles` deduplica consulta con timeout 2500 ms (`git-edited-files.ts:8-12,31,55-57`).
-- Dependencias: xterm/addon-fit, HttpClient, ViewerDataService, node-pty por adaptador y store SSE. Abrir/cerrar vista no debe matar sesión backend.
+### Transporte SSE compartido
 
-## Inventario histórico preservado
+- **Responsabilidad**: mantener una única conexión `EventSource` por propietario/space, compartirla entre consumidores, notificar aperturas/reconexiones, cambiar de space sin callbacks tardíos y exponer la ACL HTTP de intents.
+- **Archivos**: `src/app/intents/services/shared-event-stream.ts` (105 líneas), `viewer-data.service.ts` (246 líneas), `viewer-state.service.ts` (271 líneas); specs completos de los tres.
+- **Dependencias**: RxJS (`Observable`, `Subject`), `HttpClient`, `EventSource` nativo, `intent-view.models.ts`, `ToastService`.
+- **Notas**: `SharedEventStream` abre al primer consumidor y cierra al último (`consumers`), invalida callbacks tras `disconnect()` y `destroy()`, no hace replay y conserva la reconexión nativa ante errores. `ViewerDataService` persiste el space activo en `localStorage` (`aidlc-viewer.space`), propaga `space` en parámetros HTTP y convierte errores a `ViewerProblemError` (RFC 9457). `ViewerStateService` carga intents/detalle y recarga en segundo plano ante eventos SSE relevantes.
 
-Inventario del 2026-12-17, conservado fuera del foco. Sus encabezados no declaran cobertura profunda actual; recuentos y descripciones históricas pueden estar desactualizados.
+### Catálogo CLI y errores HTTP
+
+- **Responsabilidad**: allowlist de runners de `/aidlc` para el flujo CLI, normalización de descripción y construcción del comando; y utilidades HTTP comunes de respuesta, cuerpo de problema RFC 9457, lectura de cuerpo y autorización de origen.
+- **Archivos**: `server/services/command-catalog.ts`, `server/lib/http.ts`, `server/infra/config.ts`, `server/routes/routes.ts`.
+- **Dependencias**: `node:http`, `node:path`, `node:fs`, `node:crypto`; consumido por `routes/cli-routes.ts` y `route-adapters.ts` (fuera del foco focal); `http.ts` usado por handlers de terminal y archivos.
+- **Notas**: `command-catalog.ts` permite `feature`, `bugfix`, `express`, `mvp`, `security-patch`, `compose`; no guarda relación con `terminal-launchers.ts` ni con `/api/agent/start`. `http.ts` normaliza `{ error }` a `application/problem+json` y expone `sendProblem`/`sendFailure`; `hostAllowed` solo acepta `localhost`/`127.0.0.1` con el puerto configurado. `config.ts` mantiene `root`/`projectRoot` mutables, `token` aleatorio, límites `maxFile` 512 KB / `maxRaw` 15 MB y listas de protección.
+
+### Diálogo de confirmación compartido
+
+- **Responsabilidad**: diálogo modal `<dialog>` reutilizable con título, mensaje, etiqueta de confirmación y eventos `cancelled`/`confirmed`.
+- **Archivos**: `src/app/shared/confirmation-dialog/confirmation-dialog.component.ts`.
+- **Dependencias**: Angular standalone (`AfterViewInit`, `OnDestroy`, `EventEmitter`); usado por `TerminalViewComponent` (cambio de espacio) y `AgentTerminalComponent` (cerrar/detener).
+- **Notas**: abre con `showModal()`, cierra en `ngOnDestroy` y emite `cancelled` al cancelar con Escape/botón; `data-testid="confirmation-confirm"` en el botón primario.
+
+## Inventario histórico preservado (2026-12-17 / 2026-12-29)
+
+Inventario conservado fuera del foco. Sus encabezados no declaran cobertura profunda actual; recuentos y descripciones históricas pueden estar desactualizados. El inventario siguiente se mantiene como referencia del resto del visor.
 
 ### Servidor HTTP y enrutador
 
@@ -102,7 +116,7 @@ Inventario del 2026-12-17, conservado fuera del foco. Sus encabezados no declara
 ### App Angular Intents y Pipeline
 
 - **Responsabilidad**: mostrar lista de intents con búsqueda, detalle reconciliado (fases/etapas, progreso, estado en vivo), timeline de pipeline con métricas de tiempos y artefactos por etapa; refresco por SSE.
-- **Archivos**: `src/app/intents/**` (`intents-view`, `intent-list`, `intent-detail` sin uso, `models/intent-view.models.ts`, `services/viewer-data.service.ts`, `services/viewer-state.service.ts`), `src/app/pipeline/**` (`pipeline-view`, `pipeline-timeline`, `stage-artifacts`, `models/pipeline-view.models.ts`, `models/pipeline-timing.models.ts`).
+- **Archivos**: `src/app/intents/**` (`intents-view`, `intent-list`, `intent-detail` sin uso, `models/intent-view.models.ts`, `services/viewer-data.service.ts`, `services/viewer-state.service.ts`, `services/shared-event-stream.ts`), `src/app/pipeline/**` (`pipeline-view`, `pipeline-timeline`, `stage-artifacts`, `models/pipeline-view.models.ts`, `models/pipeline-timing.models.ts`).
 - **Dependencias**: `HttpClient`, RxJS, `EventSource('/api/events')`, `ToastService`, modelos compartidos; `PipelineViewComponent` monta `DocumentViewerComponent` y navega a `/workspace` para Markdown.
 - **Notas**: `intent-view.models.ts` incluye los adaptadores puros (`adaptIntentList`, `adaptIntentDetail`, `adaptStageFiles`, `adaptDocument`, `parseProblem`, `isSafeDocumentPath`, `rawUrl`, `documentKindFromPath`). Componentes: `IntentsViewComponent`, `IntentListComponent`, `IntentDetailComponent`, `PipelineViewComponent`, `PipelineTimelineComponent`, `StageArtifactsComponent`.
 
@@ -134,12 +148,12 @@ Inventario del 2026-12-17, conservado fuera del foco. Sus encabezados no declara
 - **Dependencias**: `ActivityDataService` → `/api/activity` (fallback `/api/notifications`), `ViewerDataService.subscribeEvents()`, `ToastService`.
 - **Notas**: `eventLabel`, `eventLevel`, `toastForActivity`/`toastFromViewerEvent` traducen eventos del audit; límite `MAX_ACTIVITY_EVENTS = 200`. Componentes: `ActivityViewComponent`, `ActivityFeedComponent`.
 
-### App Angular Terminal
+### App Angular Terminal (histórico)
 
 - **Responsabilidad**: UI de terminal y archivos del proyecto: selector de archivos editados/por revisar, búsqueda/filtro por tipo, visor/edición de archivos con pestañas y zoom, vista previa Markdown/HTML/tabla/PDF/imagen/código, borradores locales, conflicto de versión, pestaña "Por revisar" con aprobaciones, lanzamiento de Windows Terminal, botón de cambio de workspace y panel de agentes/subagentes con actividad histórica.
-- **Archivos**: `src/app/terminal/terminal-view/**` (`terminal-view.component.ts` 1226 líneas, `terminal-agents.component.ts`, `terminal-file.models.ts`, `acceptance/*.spec.ts`), `scripts/terminal-edits.mjs`.
+- **Archivos**: `src/app/terminal/terminal-view/**` (`terminal-view.component.ts`, `terminal-agents.component.ts`, `agent-terminal.component.ts`, `terminal-file.models.ts`, `terminal-launchers.ts`, `quick-commands.ts`, `acceptance/*.spec.ts`), `scripts/terminal-edits.mjs`.
 - **Dependencias**: `HttpClient`, `EventSource('/api/events')`, `SelectedDocumentService`, `AiActionsService`, `ApprovalsStateService`, `ApprovalsPanelComponent`, `DocumentContentComponent`, `SourceViewerComponent`, `MediaViewerComponent`, `ConfirmationDialogComponent`, `renderMarkdown`/`slugifyHeading`/`markdownReferenceFromClick`/`resolveMarkdownReference`, `localStorage`.
-- **Notas**: endpoints propios `/api/overview?edited=1`, `/api/agent/file`, `/api/windows-terminal`; `FileEditor`/`FileTabs` en `terminal-file.models.ts` gestionan transiciones de guardado/descarte/conflicto. Componentes: `TerminalViewComponent`, `TerminalAgentsComponent`.
+- **Notas**: endpoints propios `/api/overview?edited=1`, `/api/agent/file`, `/api/agent/*`, `/api/windows-terminal`; `FileEditor`/`FileTabs` en `terminal-file.models.ts` gestionan transiciones de guardado/descarte/conflicto. Componentes: `TerminalViewComponent`, `TerminalAgentsComponent`, `AgentTerminalComponent`.
 
 ### App Angular Proyecto y Asistente
 
@@ -160,4 +174,4 @@ Inventario del 2026-12-17, conservado fuera del foco. Sus encabezados no declara
 - **Responsabilidad**: verificar comportamiento del servidor, de la SPA y de los contratos C1–C4 mediante pruebas unitarias/integración, BDD en español, umbrales de cobertura del 80 % de líneas y pipeline de CI.
 - **Archivos**: `server/tests/*.test.js`, `server/tests/coverage-redirect.cjs`, `server/tests/history-fixture.js`, `src/app/**/*.spec.ts`, `features/*.feature`, `features/steps/*.ts`, `karma.conf.cjs`, `cucumber.js`, `scripts/check-coverage.mjs`, `scripts/karma.ai-actions.conf.cjs`, `scripts/karma.terminal-desktop.conf.cjs`, `.github/workflows/ci.yml`.
 - **Dependencias**: `node:test`, Karma/Jasmine + ChromeHeadless, Cucumber + tsx, ESLint, Prettier, GitHub Actions.
-- **Notas**: 33 archivos de prueba de servidor; 19 features BDD con 19 steps; CI en Node 22 ejecuta `npm ci`, `lint`, `format:check:all`, `cucumber-js`, `ng test`, cobertura Angular + `verify:coverage`, cobertura de servidor, `build:app` y `build:css`.
+- **Notas**: 33 archivos de prueba de servidor; 23 features BDD con 22 steps; CI en Node 22 ejecuta `npm ci`, `lint`, `format:check:all`, `cucumber-js`, `ng test`, cobertura Angular + `verify:coverage`, cobertura de servidor, `build:app` y `build:css`.

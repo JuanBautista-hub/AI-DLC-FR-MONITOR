@@ -1,27 +1,43 @@
 # API Documentation
 
-## Contratos revalidados — retorno-terminal
+## Contratos revalidados — herramientas-terminal-vi (2026-12-30)
 
 | Método y ruta | Entrada y autorización | Respuesta / comportamiento | Evidencia |
 |---|---|---|---|
-| GET `/api/overview?edited=1` | `space` opcional; archivos Git solo GET mismo origen | JSON con proyecto, documentRoot, editContext, editedFiles, gitEditedFiles, intents, token solo mismo origen; espera consulta Git antes de listar intents | `workspace-routes.ts:72-99` |
-| GET `/api/ls?path=...` | `space` opcional; confinamiento a space si explícito | `{ items: [{name,dir}] }`; 400 espacio/ruta incompatible; 404 ruta inválida | `workspace-routes.ts:130-149` |
-| GET `/api/intent?name=...` | `space` opcional | detalle o 404 | `workspace-routes.ts:101-111` |
-| GET `/api/events` | mismo origen; `space` opcional resuelto por backend | stream SSE abierto, snapshot inicial, retry 3000 y heartbeat 25 s; close elimina suscriptor | `approval-routes.ts:39-72`; `store.ts:274-302` |
-| GET `/api/pre-construction/events?intent=...` | mismo origen + x-viewer-token, intent válido; `space` opcional | SSE persistente por fetch con estado reminders/artifacts, IDs y heartbeat; 400/403/404 y RFC 9457 | `pre-construction-routes.ts:179-192,273-342` |
-| GET `/api/pre-construction/reminders`, `/artifacts` | mismo origen + token; intent obligatorio | JSON estado o artefactos; errores RFC 9457 | mismo archivo `344-383,506-527` |
-| GET `/api/agent` | mismo origen | `{ info, buffer, files }`; no crea ni reinicia PTY | `terminal-routes.ts:26-34` |
-| POST `/api/agent/start`, `/input`, `/resize`, `/stop` | trustedLocal o mismo origen + token; cuerpos y límites históricos abajo | inicio/entrada/resize/parada explícitos; info y ok según operación | `terminal-routes.ts:36-65` |
-| GET `/api/workspaces` | mismo origen | `{project,root,space,active,workspaces}` | `workspace-routes.ts:210-236` |
-| POST `/api/workspaces/activate` | mismo origen + token; `{path}` | aplica proyecto y devuelve selección/lista; reinicia ediciones | `workspace-routes.ts:238-267` |
+| GET `/api/agent` | `sameOrigin(req)` | 200 `{ info, buffer, files }`; no crea ni reinicia PTY | `terminal-routes.ts:26-34` |
+| GET `/api/agent/files` | `sameOrigin(req)` | 200 `{ files }` con los archivos detectados en la salida | `terminal-routes.ts:26-34` |
+| POST `/api/agent/start` | `trustedLocal(req)` o (`sameOrigin(req)` + `x-viewer-token`); cuerpo JSON límite 64 KB `{ cwd?, cols?, rows?, command? }` | 200 `{ ok: true, info }`; 400 `JSON inválido`; 501 si `node-pty` no está disponible; 500/status del error de `agent.start`; **sin allowlist de `command` en servidor** | `terminal-routes.ts:36-65`; `agent.ts:210-272` |
+| POST `/api/agent/input` | igual autorización; cuerpo JSON límite 256 KB `{ data }` | 200 `{ ok: true }`; 400 JSON inválido; 409 si no hay sesión activa (`agent.write`) | `terminal-routes.ts:36-65`; `agent.ts:274-281` |
+| POST `/api/agent/resize` | igual autorización; cuerpo JSON límite 4 KB `{ cols, rows }` | 200 `{ info }`; acota cols 2-500 y rows 1-300; 400 JSON inválido | `terminal-routes.ts:36-65`; `agent.ts:283-296` |
+| POST `/api/agent/stop` | igual autorización; sin cuerpo | 200 `{ ok: true, info }`; 500 si falla el cierre | `terminal-routes.ts:41-48`; `agent.ts:298-325` |
+| POST `/api/agent/file` | `sameOrigin(req)` + `x-viewer-token`; cuerpo JSON límite `maxFile*6+16 KB` `{ action: 'read'\|'write'\|'preview', project, path, content?, version?, copy? }`; exige `body.project === config.projectRoot` | `read`: `{ path, content, version, location? }`; `write`: snapshot actualizado; `preview`: bytes con MIME, `nosniff` y CSP `sandbox`; 400/403/404/409/413/415/500 según `terminal-files.ts` | `terminal-file-routes.ts:8-60`; `terminal-files.ts:30-146` |
+| POST `/api/agent/edited` | `x-edit-session` validado por `edits.accepts(root, header)`; cuerpo JSON límite 16 KB `{ path }` | 200 `{ ok: true }`; verifica que el archivo es legible, registra edición y publica SSE `agent/edited`; 400/403 | `terminal-file-routes.ts:8-60` |
+| GET `/api/overview?edited=1` | `space` opcional; archivos Git solo GET mismo origen | JSON con proyecto, documentRoot, editContext, editedFiles, gitEditedFiles, intents, token solo mismo origen; espera consulta Git antes de listar intents | `workspace-routes.ts:72-99` (histórico, fuera del snapshot focal) |
+| POST `/api/agent/start` (contrato futuro de allowlist) | el intent exige rechazar lanzadores no permitidos con RFC 9457 | `send()` de `lib/http.ts` normaliza `{ error }` a `application/problem+json` con `type: about:blank`, `title`, `status`, `detail`; `sendProblem`/`sendFailure` permiten problemas específicos | `http.ts:29-79` |
 
-El cliente SSE general abre **una conexión por suscriptor** (`viewer-data.service.ts:116-148`), incluso cuando Activity/Approvals delegan en ese servicio. No hay WebSocket en el trayecto inspeccionado. Terminal escucha `agent/edited`, refresca overview al abrir SSE, y recupera árbol por `/api/ls`; xterm recibe `agent/data|state` por su propia suscripción. Inventario de conexiones en `component-inventory.md`.
+### Catálogo CLI (no conectado a terminal)
 
-No se cambiaron contratos ni permisos. `POST /api/agent/file`, Windows Terminal y otras superficies fuera del foco conservan documentación histórica, no revisión nueva de su implementación.
+`server/services/command-catalog.ts` expone `listRunners()`, `normalizeDescription(raw)` y `buildLaunchCommand(runnerId, description)`. Los runners allowlisted son `feature`, `bugfix`, `express`, `mvp`, `security-patch` y `compose`; los runners `scope` generan `/aidlc --scope <id> "<descripción>"` y `compose` genera `/aidlc compose "<descripción>"`. Las entradas inválidas lanzan error `{ status: 400, code: 'RUNNER_INVALID' | 'DESCRIPTION_INVALID' }`. `route-adapters.ts` y `cli-routes.ts` lo consumen (fuera del foco focal, referenciados por lectura de `routes.ts` y búsqueda).
+
+### Transporte SSE en cliente
+
+`ViewerDataService.subscribeEvents()` delega en una instancia única de `SharedEventStream` creada por el servicio (`viewer-data.service.ts:62-71`). `SharedEventStream` abre **un solo** `EventSource` por space mientras haya suscriptores, lo comparte entre todos, cierra la conexión al salir el último, ignora mensajes inválidos y no repite mensajes a nuevos consumidores (`shared-event-stream.ts:16-105`). `subscribeEventOpenings()` notifica apertura/reconexión (`{space, reconnected}`) sin replay. Esto sustituye la afirmación histórica de "una conexión por suscriptor".
+
+### Errores y autorización (revalidado en `lib/http.ts`)
+
+- `send()`: si `code >= 400` y el cuerpo es `{ error: string }`, responde problema RFC 9457 (`application/problem+json`) con `type: about:blank`, `title` según estado (400/401/403/404/409/500) y `detail` (sustituido por detalle genérico en 5xx).
+- `sendProblem()`: emite `problemBody()` con `type`, `title`, `status`, `detail?`, `instance?`.
+- `sendFailure()`: registra el mensaje interno en consola y responde `PROBLEMS.internal` 500 sin filtrar el detalle.
+- `hostAllowed()`: solo `localhost:<port>` o `127.0.0.1:<port>`.
+- `sameOrigin()`: host permitido y, si hay `Origin`, igual a `http://<host>`.
+- `trustedLocal()`: `sameOrigin()` y sin cabecera `Origin`.
+- `readBody(req, limit)`: rechaza cuerpos que superan el límite y los corta.
+
+No se cambiaron contratos ni permisos en este escaneo. Los endpoints de `workspace-routes.ts`, `approval-routes.ts`, `ai-routes.ts`, etc. conservan documentación histórica fuera del foco.
 
 ## Documentación histórica preservada
 
-Contenido del 2026-12-17: fuera del foco no se revalida. El soporte actual de `space` en rutas leídas y las nuevas superficies anteriores prevalecen sobre las omisiones históricas.
+Contenido del 2026-12-17/2026-12-29: fuera del foco no se revalida. El soporte actual de `space` en rutas leídas y las nuevas superficies anteriores prevalecen sobre las omisiones históricas. Las tablas siguientes se conservan como referencia del resto del visor.
 
 ## Contract Conventions
 
@@ -106,7 +122,7 @@ Eventos SSE emitidos por `store.ts` / servicios:
 |---|---|---|---|---|
 | GET | `/api/agent` | `sameOrigin` | — | 200 `{ info, buffer, files }` |
 | GET | `/api/agent/files` | `sameOrigin` | — | 200 `{ files }` (archivos detectados en la salida del PTY) |
-| POST | `/api/agent/start` | `trustedLocal` o `sameOrigin` + token | JSON `{ cwd?, cols?, rows?, command? }` (64 KB) | 200 `{ ok: true, info }`; 501 si node-pty no disponible; 500/status del error |
+| POST | `/api/agent/start` | `trustedLocal` o `sameOrigin` + token | JSON `{ cwd?, cols?, rows?, command? }` (64 KB) | 200 `{ ok: true, info }`; 501 si node-pty no disponible; 500/status del error; **hoy `command` es libre y no hay allowlist** |
 | POST | `/api/agent/input` | `trustedLocal` o `sameOrigin` + token | JSON `{ data }` (256 KB) | 200 `{ ok: true }`; 409 si no hay sesión activa |
 | POST | `/api/agent/resize` | `trustedLocal` o `sameOrigin` + token | JSON `{ cols, rows }` (4 KB) | 200 `{ info }` |
 | POST | `/api/agent/stop` | `trustedLocal` o `sameOrigin` + token | Sin cuerpo | 200 `{ ok: true, info }`; 500 si falla el cierre |
@@ -153,15 +169,17 @@ Endpoint Streamable HTTP: `/mcp` (JSON-RPC 2.0). Sesiones gestionadas con `mcp-s
 - `server/services/terminal-files.ts`: `terminalFiles(project, limit)` → `{ read, write, preview, modified }`.
 - `server/services/project.ts`: `createProjectService(deps)` → `{ getProjectInfo, listRoots, browseData, applyProjectRoot }`.
 - `server/services/agent.ts`: `createTerminalService(pty, publish, config, statFile)` → `{ info, start, write, resize, stop, getBuffer, getFiles, shutdown }`.
+- `server/services/command-catalog.ts`: `listRunners()`, `normalizeDescription(raw)`, `buildLaunchCommand(runnerId, description)` con runners allowlisted de `/aidlc` (flujo CLI).
 - `server/services/artifact-history.ts`: `ArtifactProblem`, `canonicalArtifact`, `runGit`, `ArtifactHistoryHandler` (`history`, `content`).
 - `server/adapters/ports.ts`: `HttpPort`, `SettingsPort`, `ProviderTransport`, `TerminalSession`, `PtyPort`.
 
 ## Frontend API Consumption (ACL)
 
-- `ViewerDataService`: `GET /api/overview`, `GET /api/intent`, `GET /api/stage`, `GET /api/file`, `PUT /api/file` (obtiene token de `/api/overview` y lo envía en `x-viewer-token`), `EventSource('/api/events')`.
+- `ViewerDataService`: `GET /api/spaces`, `GET /api/overview`, `GET /api/intent`, `GET /api/stage`, `GET /api/file`, `PUT /api/file` (obtiene token de `/api/overview` y lo envía en `x-viewer-token`), y `EventSource('/api/events')` a través de `SharedEventStream` (una conexión compartida por space).
 - `ApprovalsDataService`: `GET /api/approvals`, `GET /api/approvals/history`, reutiliza SSE de `ViewerDataService`.
 - `ActivityDataService`: `GET /api/activity` con fallback a `GET /api/notifications` ante 404/503/0.
 - `VersionHistoryClient`: `GET /api/artifact/history`, `GET /api/artifact/content`.
-- `TerminalViewComponent`: `GET /api/overview?edited=1`, `POST /api/agent/file`, `POST /api/windows-terminal`, `EventSource('/api/events')`.
+- `TerminalViewComponent`: `GET /api/overview?edited=1`, `GET /api/ls`, `POST /api/agent/file`, `POST /api/windows-terminal`, SSE compartido vía `ViewerDataService`.
+- `AgentTerminalComponent`: `GET /api/agent`, `POST /api/agent/start|input|resize|stop`, SSE compartido vía `ViewerDataService`.
 - `AiViewComponent`: `GET /api/ai/config`, `GET /api/overview`, `GET /api/ls`, `POST /api/ai/config`, `POST /api/ai/project-context`, `POST /api/ai/analyze` (fetch streaming).
 - `ProjectPickerComponent`: `GET /api/project`, `GET /api/overview`, `GET /api/fs`, `POST /api/root`.

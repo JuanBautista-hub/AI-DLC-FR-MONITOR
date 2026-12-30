@@ -1,67 +1,157 @@
 # Architecture
 
-## Actualización focalizada — retorno-terminal
+## Actualización focalizada — herramientas-terminal-vi (2026-12-30)
 
-El patrón sigue siendo SPA Angular sobre servidor HTTP local modular. La diferencia crítica para este intent es el ciclo de vida: shell y servicios root sobreviven a la navegación, pero las vistas Terminal/Intents y xterm se montan y destruyen. `provideRouter` no configura reutilización personalizada (`src/app/app.config.ts:7-12`); Terminal tiene guard de salida (`app.routes.ts:57-61`).
+El patrón sigue siendo SPA Angular standalone sobre servidor HTTP local modular (`node:http` + Express). En el área focalizada se comprobaron tres cambios respecto del conocimiento histórico:
 
-`ViewerDataService` root entrega observables fríos: cada suscripción a `subscribeEvents()` abre su propio EventSource (`viewer-data.service.ts:116-148`). Por tanto, las flechas «reutiliza SSE» de la síntesis histórica significan delegación de API, no multiplexación de conexión. La tabla vigente de propietarios está en `component-inventory.md`; H1 y sus límites probatorios, en `code-quality-assessment.md`.
+1. **Transporte SSE compartido**: `ViewerDataService` delega en una única instancia de `SharedEventStream` (`viewer-data.service.ts:62-71,127-135`). `SharedEventStream` abre un solo `EventSource` mientras haya consumidores, lo comparte entre ellos, cambia de URL (`/api/events?space=...`) al cambiar de space y lo cierra solo cuando se va el último (`shared-event-stream.ts:16-105`). Por tanto, la afirmación histórica de "una conexión por suscriptor" ya no es vigente.
+2. **Terminal partida en dos capas UI**: `TerminalViewComponent` (~2146 líneas) gestiona archivos, árbol del intent, pestañas, edición/borradores y acciones; `AgentTerminalComponent` (~882 líneas) es la ventana flotante de xterm con sesión PTY sobre `/api/agent/*`, comandos rápidos, Picture-in-Picture, arrastre y resize. La sesión PTY vive en el backend (`server/services/agent.ts`) y sobrevive al montaje/desmontaje de la vista.
+3. **Contratos backend de terminal**: `server/routes/terminal-routes.ts` expone `GET /api/agent`, `GET /api/agent/files` y `POST /api/agent/start|input|resize|stop`; `server/routes/terminal-file-routes.ts` expone `POST /api/agent/file` y `POST /api/agent/edited`; `server/services/agent.ts` usa `PtyPort` (`pty-adapter.ts`) y publica eventos `agent` en `store.publish`. **No existe allowlist de lanzadores en `/api/agent/start`**: `command` es texto libre y `agent.start` lo escribe en el shell a los 400 ms. `server/services/command-catalog.ts` define un catálogo allowlisted para runners `/aidlc` del flujo CLI, no para el PTY.
+4. **Errores y origen**: `server/lib/http.ts` normaliza respuestas `{ error }` a `application/problem+json` (RFC 9457) y expone `sendProblem`/`sendFailure`; `terminal-routes.ts` y `terminal-file-routes.ts` usan `send`/`sendFailure`, por lo que un rechazo futuro de allowlist puede seguir el mismo formato. `trustedLocal`/`sameOrigin` + `x-viewer-token` protegen las escrituras; `x-edit-session` autentica notificaciones de edición.
 
-La cadena estática después de Intents puede mantener cuatro streams root y sumar dos al volver a Terminal; el PTY opcional suma otro. El servidor se crea con `node:http` (`server/app.ts:3,25`) y ambos endpoints SSE mantienen la respuesta abierta. La posible saturación HTTP/1.1 es candidata, no medición ni reproducción.
+### Flujo actual del PTY (sin allowlist)
+
+```mermaid
+flowchart LR
+    UI["AgentTerminalComponent"] -->|POST start command libre| TR["terminal-routes.ts"]
+    TR -->|canWrite: trustedLocal o sameOrigin+token| AG["agent.ts start()"]
+    AG -->|pty.open cwd cols rows| PTY["pty-adapter.ts node-pty"]
+    AG -->|setTimeout 400ms term.write command+CR| PTY
+    PTY -->|onData append+throttle 25ms| ST["store.publish SSE agent"]
+    ST -->|/api/events| UI
+    TR -->|GET info buffer files| UI
+    UI -->|POST input / resize / stop| TR
+```
+
+<!-- Text fallback: la UI inicia el PTY con un comando arbitrario; el backend lo inyecta en el shell tras 400 ms. La salida se agrupa en un buffer de hasta 400 KB y se emite por SSE como evento `agent`; la UI consume estado/buffer por GET y entrada/acciones por POST. -->
+
+### Diagramas de interacción (transacciones del negocio)
+
+#### 1. Inicio de la terminal del agente con launcher (estado actual)
+
+```mermaid
+sequenceDiagram
+    participant U as Operador
+    participant AT as AgentTerminalComponent
+    participant API as terminal-routes.ts
+    participant AG as agent.ts
+    participant PTY as pty-adapter node-pty
+    participant SSE as store SSE
+    U->>AT: Clic en iniciar y elige launcher
+    AT->>API: POST /api/agent/start {cols, rows, command}
+    API->>API: verifica trustedLocal o sameOrigin+x-viewer-token
+    API->>AG: start(body)
+    AG->>AG: si hay sesión activa, stop()
+    AG->>PTY: open({cwd: projectRoot, cols, rows})
+    PTY-->>AG: sesión con pid
+    AG-->>API: info(cwd, pid, running)
+    API-->>AT: 200 {ok: true, info}
+    AT->>AT: applyInfo, fitToScreen y focus
+    AG->>PTY: 400 ms después escribe command + CR
+    PTY-->>AG: onData
+    AG->>SSE: publish {type: agent, event: data}
+    SSE-->>AT: evento data por /api/events
+    AT->>AT: terminal.write(data)
+```
+
+<!-- Text fallback: el operador elige un launcher de la lista estática de UI; la UI envía el comando literal a `/api/agent/start`. El backend autoriza por origen/token, detiene una sesión previa si existe, abre el PTY y devuelve el estado; a los 400 ms inyecta el comando en el shell. La salida vuelve por SSE y la UI la escribe en xterm. No hay validación backend de allowlist en este flujo. -->
+
+#### 2. Consumo compartido de eventos SSE al navegar
+
+```mermaid
+sequenceDiagram
+    participant T as TerminalView / AgentTerminal
+    participant V as ViewerDataService root
+    participant S as SharedEventStream
+    participant API as Express /api/events
+    T->>V: subscribeEvents()
+    V->>S: events
+    S->>API: EventSource /api/events (si es el primer consumidor)
+    API-->>S: snapshot y eventos change/agent
+    S-->>V: Subject.next(event)
+    V-->>T: entrega a todos los consumidores
+    T->>T: navigates fuera de Terminal
+    T->>S: unsubscribe (consumidores--)
+    S-->>API: close() solo si consumidores === 0
+```
+
+<!-- Text fallback: una sola conexión EventSource se comparte entre los componentes que llaman a ViewerDataService.subscribeEvents(). Al salir de Terminal, la suscripción de la vista se libera, pero la conexión permanece mientras queden consumidores root; se cierra al bajar a cero y se reabre al aparecer otro. -->
+
+#### 3. Abrir, editar y guardar un archivo de la terminal
+
+```mermaid
+sequenceDiagram
+    participant U as Operador
+    participant TV as TerminalViewComponent
+    participant FR as terminal-file-routes.ts
+    participant TF as terminal-files.ts
+    participant FS as Disco
+    U->>TV: Abre archivo de la lista/árbol
+    TV->>FR: POST /api/agent/file {action: read, project, path}
+    FR->>TF: terminalFiles(root, maxFile).read(path)
+    TF->>FS: open O_NOFOLLOW + fstat + read
+    TF-->>FR: {path, content, version, location?}
+    FR-->>TV: contenido y versión
+    U->>TV: Edita y guarda
+    TV->>FR: POST /api/agent/file {action: write, content, version}
+    FR->>TF: write(path, content, version, copy?)
+    TF->>FS: archivo temporal atómico + rename/link
+    TF-->>FR: {path, content, version nueva}
+    FR-->>TV: snapshot actualizado
+```
+
+<!-- Text fallback: leer y escribir archivos pasa siempre por `terminal-files.ts`, que confina la ruta al proyecto, rechaza symlinks, rutas restringidas y binarios, calcula versión SHA-256 y escribe de forma atómica; los conflictos devuelven 409. -->
 
 ## Interaction Diagrams
 
-### Retorno a Terminal y persistencia de servicios
+### Retorno a Terminal con transporte compartido (2026-12-30)
 
 ```mermaid
 sequenceDiagram
     participant U as Persona
     participant R as Router y shell
-    participant T as TerminalView y TerminalAgents
-    participant V as ViewerState root
-    participant P as Recordatorios root
+    participant T as TerminalView y AgentTerminal
+    participant S as SharedEventStream
     participant A as API HTTP y SSE
-    R->>A: Aprobaciones abre SSE root
     U->>R: Entrar en Terminal
     R->>T: Crear vista
-    T->>A: Overview y dos SSE de vista
+    T->>S: subscribeEvents / subscribeEventOpenings
+    S->>A: Abre un único EventSource si consumers=0
+    T->>A: GET /api/overview?edited=1
     U->>R: Navegar a Intents
-    R->>T: Destruir vista y cerrar sus SSE
-    R->>V: load y seleccionar intent
-    V->>A: Lista detalle y SSE root
-    R->>P: load del intent seleccionado
-    P->>A: SSE general y fetch SSE dedicado
+    R->>T: Destruir vista
+    T->>S: unsubscribe
+    Note over S: La conexión sigue si quedan consumidores root
     U->>R: Volver a Terminal
     R->>T: Crear nueva vista
-    T->>A: Overview y dos nuevos SSE
-    Note over V,P: Servicios root conservan sus streams
-    Note over T,A: Posible cola HTTP por conexiones ocupadas
+    T->>S: subscribeEvents (misma conexión física)
 ```
 
-<!-- Text fallback: el shell inicia aprobaciones; Terminal abre dos streams y los cierra al salir. Intents activa estado y recordatorios root, que mantienen tres streams adicionales. Volver a Terminal recrea sus dos streams mientras los cuatro root siguen vivos. El eventual bloqueo del HTTP es una inferencia pendiente de reproducción. -->
+<!-- Text fallback: TerminalView y AgentTerminal se suscriben al mismo SharedEventStream. Al salir de Terminal sus suscripciones se liberan, pero los servicios root mantienen la conexión; al volver no se abre un EventSource adicional mientras haya consumidores. -->
 
-### Reabrir panel de terminal del agente
+### Reabrir panel de terminal del agente (2026-12-30)
 
 ```mermaid
 sequenceDiagram
     participant UI as AgentTerminalComponent
     participant XT as xterm
     participant API as API agent
-    participant PTY as Sesion backend
-    UI->>XT: Crear y montar
-    UI->>API: GET estado y buffer
+    participant PTY as Sesión backend
+    UI->>XT: Crear y montar Terminal + FitAddon
+    UI->>API: GET /api/agent
     API->>PTY: info y getBuffer
     PTY-->>UI: Estado y salida acumulada
     UI->>XT: Escribir buffer
-    UI->>API: Suscribir eventos agent
-    Note over UI,PTY: Al destruir UI se cierra SSE y se dispone xterm
-    Note over UI,PTY: La sesion PTY no se detiene por navegar
+    UI->>API: Suscripción SSE vía ViewerDataService
+    Note over UI,PTY: Al destruir UI se cierra suscripción y se dispone xterm
+    Note over UI,PTY: La sesión PTY no se detiene por navegar
 ```
 
-<!-- Text fallback: cada montaje crea un xterm, consulta estado/buffer y escucha eventos. Destroy libera xterm, observer, frame y suscripción; solo una acción explícita detiene el PTY backend. Referencias: agent-terminal.component.ts:257-327 y server/services/agent.ts:298-349. -->
+<!-- Text fallback: cada montaje crea un xterm, consulta estado/buffer y consume eventos del stream compartido. Destroy libera xterm, observer, frame y suscripción; solo una acción explícita detiene el PTY backend. Referencias: agent-terminal.component.ts:406-485 y server/services/agent.ts:210-339. -->
 
 ## Síntesis histórica preservada
 
-Las secciones siguientes conservan prosa y diagramas del 2026-12-17 fuera del foco; no se revalidaron globalmente. Sus recuentos, líneas y afirmaciones de ausencia de funciones pueden haber quedado obsoletos. Las cuatro interacciones históricas complementan, no sustituyen, las actuales anteriores.
+Las secciones siguientes conservan prosa y diagramas del 2026-12-17 y 2026-12-29 fuera del foco; no se revalidaron globalmente. Sus recuentos, líneas y afirmaciones de ausencia de funciones pueden haber quedado obsoletos. Las interacciones históricas complementan, no sustituyen, las actuales anteriores.
 
 ## Architecture Analysis
 
@@ -129,7 +219,7 @@ flowchart TD
 2. **Artefactos y documentos**: `GET /api/stage` → `aidlc.stageFiles`; `GET /api/file` → `resolveSafe` + `readText`; `PUT /api/file` → `files.saveFile` → `file-service.ts` valida editabilidad y conflicto `baseMtime`, `files.ts` crea copia de seguridad en `backups/` y escribe atómicamente; `GET /raw/*` sirve binarios/HTML con CSP `sandbox`.
 3. **Cambios en vivo**: `server/services/watcher.ts` observa la raíz (cambio de `active-space`), el space activo de forma recursiva y `.aidlc-sessions/plan-approval`; con debounce publica `{type:'change'}` vía `store.publish`, sincroniza aprobaciones (`approvals.sync`) y actividad (`activity.sync`); `store.subscribe` envía snapshot inicial y heartbeats SSE.
 4. **Aprobaciones**: `approvals.collectPending` lee `plan-approval/ask-*.json`, ledgers `open-questions-<hash>.json` y `aidlc-state.md` en estado awaiting/revising; `approval-history.listApprovalHistory` traduce el audit completo de todos los intents a decisiones paginadas; `store.syncExternal` mantiene pendientes en memoria y los difunde por SSE.
-5. **Ediciones y terminal**: la terminal PTY (`services/agent.ts`) emite eventos `agent` por SSE; `scripts/terminal-edits.mjs` (plugin inyectado en `OPENCODE_CONFIG_CONTENT`) notifica `POST /api/agent/edited`; `session-edits.ts`, `edit-observer.ts` y `git-edited-files.ts` alimentan la lista de archivos editados en `/api/overview?edited=1`.
+5. **Ediciones y terminal**: la terminal PTY (`services/agent.ts`) emite eventos `agent` por SSE; `scripts/terminal-edits.mjs` (plugin inyectado en `OPENCODE_CONFIG_CONTENT`) notifica `POST /api/agent/edited`; `session-edits.ts`, `edit-observer.ts` y `git-edited-files.ts` alimentan la lista de archivos editados en `/api/overview?edited=1`. En el área focalizada, `terminal-file-routes.ts` sirve `POST /api/agent/file` y `POST /api/agent/edited` apoyándose en `terminal-files.ts` y `edit-observer.ts`.
 6. **Asistente IA**: `POST /api/ai/analyze` → `ai-routes.ts` abre SSE al primer evento → `ai.ts` valida el proyecto, arma contexto (`ai-context.ts`, `ai-project-context.ts`) y delega en `ai-providers.ts` (reintentos y streaming OpenAI/Gemini/Anthropic) → eventos `start/delta/usage/done/error` al cliente.
 7. **Historial Git**: `GET /api/artifact/history` y `/api/artifact/content` → `artifact-history-routes.ts` → `artifact-history.ts` (canonicalización realpath, `git log --raw`, `git cat-file`, timeouts y límites) → diff calculado en cliente por `DiffEngine` y `calculateDiff`.
 
@@ -145,12 +235,17 @@ flowchart TD
 - **Angular standalone + signals + ACL**: componentes `standalone: true`, estado con signals en servicios raíz (`ViewerStateService`, `ApprovalsStateService`), modelos y funciones puras separadas de Angular para poder probarse con BDD sin navegador.
 - **MCP como adaptador**: `adapters/mcp.ts` expone 9 herramientas reutilizando `store`, `aidlc` y `fs-utils`; autenticación opcional por `AIDLC_MCP_TOKEN` (Bearer o `x-mcp-token`) y host local.
 - **Migración incremental**: conviven la UI heredada vanilla (`public/`) y la SPA Angular (`src/`), con redirección de `/` y `/intents` a `/app/...`; `app.routes.ts` mantiene `/ai` redirigido a `/intents?assistant=1`.
+- **SSE compartido en cliente (2026-12-29/30)**: `SharedEventStream` concentra un `EventSource` por space en `ViewerDataService` y evita abrir conexiones duplicadas al navegar o suscribir varios componentes; `events` no hace replay de mensajes.
 
 ### Improvement Opportunities
 
+- Implementar la allowlist backend de lanzadores en `/api/agent/start` (y en `agent.start` como defensa en profundidad) reutilizando o creando un catálogo de launchers permitidos y devolviendo RFC 9457; `command-catalog.ts` hoy solo cubre runners de `/aidlc`.
+- Resolver la falta de observabilidad de sistema y de contexto AI-DLC en el header: endpoint/stream para CPU/RAM (`os`) y para chips de Gate/artefacto/aviso de espera.
+- Incorporar herramientas de xterm (búsqueda, enlaces de rutas, exportar buffer) con addons o serialización controlada; hoy solo `FitAddon`.
+- Persistir historial y último launcher en `localStorage` con aislamiento por proyecto/space, coherente con el patrón de borradores existente.
 - Unificar el estilo de módulos del servidor (todos los archivos `.ts` mezclan `import`/`require` y `export`/`module.exports`); activar `strict` en `tsconfig.server.json` de forma progresiva.
 - Retirar o aislar definitivamente la UI heredada (`public/index.html`, `public/viewer.html`) cuando el trabajo nuevo solo use Angular, y actualizar `README.md` (entrada `server.ts`, rutas Angular, módulos actuales).
-- Eliminar código muerto (`IntentDetailComponent`) y dividir archivos grandes (`terminal-view.component.ts` 1226 líneas, `intent-view.models.ts` 543, `tools-panel.component.ts` 459, `content-view.component.ts` 445, `ai-providers.ts` 447, `approval-history.ts` 425).
+- Eliminar código muerto (`IntentDetailComponent`) y dividir archivos grandes (`terminal-view.component.ts` 2146 líneas, `agent-terminal.component.ts` 882, `intent-view.models.ts` 543, `tools-panel.component.ts` 459, `content-view.component.ts` 445, `ai-providers.ts` 447, `approval-history.ts` 425).
 - Revisar `workflowOpen` en `aidlc.ts:394` (`Status === 'In Progress'`) frente a los valores reales de `aidlc-state.md` (`Status: Running`), que puede deshabilitar la etapa activa y el tiempo en curso.
 - Centralizar las listas de archivos de formato (`format:check` vs `format:check:all`) y extraer configuraciones de cobertura/harness a scripts reutilizables.
 - Añadir cifrado o abstracción de secretos para las claves de proveedores IA almacenadas en `data/`.

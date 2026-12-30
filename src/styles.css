@@ -294,6 +294,8 @@ app-terminal-view .file-viewer .viewer-tab-close:disabled {
 app-agent-terminal .agent-terminal-window {
   width: min(46rem, calc(100vw - 1.75rem));
   height: min(30rem, calc(100dvh - 4.5rem));
+  border-color: #312e81;
+  background: #0f172a;
 }
 app-agent-terminal .agent-terminal-window.is-minimized {
   width: min(32rem, calc(100vw - 1.75rem));
@@ -313,6 +315,28 @@ app-agent-terminal .agent-terminal-window.is-dragged {
   right: auto;
   bottom: auto;
 }
+body.agent-terminal-pip {
+  margin: 0;
+  overflow: hidden;
+  background: #0f172a;
+}
+body.agent-terminal-pip .agent-terminal-window.is-pip {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+body.agent-terminal-pip .agent-terminal-window.is-pip .agent-terminal-control-group[aria-label='Ventana'] {
+  display: none;
+}
+body.agent-terminal-pip .agent-terminal-window.is-pip .agent-terminal-resize {
+  display: none;
+}
 app-agent-terminal .agent-terminal-resize {
   position: absolute;
   right: 2px;
@@ -330,21 +354,193 @@ app-agent-terminal .agent-terminal-resize:hover {
   color: var(--color-ink);
   opacity: 1;
 }
+app-agent-terminal .agent-terminal-header {
+  border-color: rgba(165, 180, 252, 0.28);
+  background: linear-gradient(135deg, #3730a3 0%, #1e1b4b 100%);
+  color: #eef2ff;
+}
+app-agent-terminal .agent-terminal-header .fa-robot {
+  color: #c7d2fe;
+}
 app-agent-terminal .agent-terminal-status {
-  background: var(--color-panel-2);
-  color: var(--color-dim);
+  background: rgba(255, 255, 255, 0.16);
+  color: #e0e7ff;
 }
 app-agent-terminal .agent-terminal-status.is-running {
-  background: var(--color-green-soft);
-  color: var(--color-green);
+  background: rgba(74, 222, 128, 0.22);
+  color: #86efac;
 }
 app-agent-terminal .agent-terminal-status.is-busy {
-  background: var(--color-yellow-soft);
-  color: var(--color-yellow);
+  background: rgba(251, 191, 36, 0.22);
+  color: #fde68a;
 }
 app-agent-terminal .agent-terminal-status.is-offline {
-  background: var(--color-red-soft);
-  color: var(--color-red);
+  background: rgba(248, 113, 113, 0.24);
+  color: #fecaca;
+}
+app-terminal-view app-agent-terminal .agent-terminal-control-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+app-terminal-view app-agent-terminal .agent-terminal-controls-divider {
+  width: 1px;
+  height: 1.125rem;
+  background: rgba(224, 231, 255, 0.55);
+}
+app-terminal-view app-agent-terminal .agent-terminal-control {
+  width: 1.75rem;
+  height: 1.75rem;
+  min-height: 1.75rem;
+  padding: 0;
+  justify-content: center;
+  border-color: rgba(199, 210, 254, 0.32);
+  background: rgba(255, 255, 255, 0.1);
+  color: #e0e7ff;
+}
+app-terminal-view app-agent-terminal .agent-terminal-control i {
+  font-size: 0.75rem;
+  line-height: 1;
+}
+app-terminal-view app-agent-terminal .agent-terminal-control:hover:not(:disabled) {
+  color: #ffffff;
+  border-color: rgba(224, 231, 255, 0.6);
+  background: rgba(255, 255, 255, 0.22);
+}
+app-terminal-view app-agent-terminal .agent-terminal-control:focus-visible {
+  outline: 2px solid #c7d2fe;
+  outline-offset: 2px;
+}
+app-terminal-view app-agent-terminal .agent-terminal-control:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+app-terminal-view app-agent-terminal .agent-terminal-control.is-start:not(:disabled) {
+  color: #86efac;
+  border-color: rgba(134, 239, 172, 0.55);
+  background: rgba(34, 197, 94, 0.2);
+}
+app-terminal-view app-agent-terminal .agent-terminal-control.is-start:hover:not(:disabled) {
+  color: #bbf7d0;
+  border-color: rgba(134, 239, 172, 0.8);
+  background: rgba(34, 197, 94, 0.34);
+}
+app-terminal-view app-agent-terminal .agent-terminal-control.is-stop:not(:disabled) {
+  color: #fca5a5;
+  border-color: rgba(252, 165, 165, 0.55);
+  background: rgba(239, 68, 68, 0.2);
+}
+app-terminal-view app-agent-terminal .agent-terminal-control.is-stop:hover:not(:disabled) {
+  color: #fecaca;
+  border-color: rgba(252, 165, 165, 0.8);
+  background: rgba(239, 68, 68, 0.34);
+}
+app-terminal-view app-agent-terminal .agent-terminal-control.is-danger:hover:not(:disabled) {
+  color: #fecaca;
+  border-color: rgba(252, 165, 165, 0.7);
+  background: rgba(239, 68, 68, 0.32);
+}
+app-terminal-view app-agent-terminal .agent-terminal-start-group {
+  position: relative;
+}
+app-agent-terminal .agent-terminal-start-menu {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 11.5rem;
+  padding: 0.35rem;
+  border: 1px solid #4338ca;
+  border-radius: 0.65rem;
+  background: #1e1b4b;
+  box-shadow: 0 12px 32px rgb(2 6 23 / 45%);
+}
+app-terminal-view app-agent-terminal .agent-terminal-start-option {
+  width: 100%;
+  min-height: 1.75rem;
+  padding: 0.3rem 0.5rem;
+  justify-content: flex-start;
+  border-color: rgba(199, 210, 254, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e0e7ff;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+app-terminal-view app-agent-terminal .agent-terminal-start-option:hover:not(:disabled) {
+  color: #ffffff;
+  border-color: rgba(224, 231, 255, 0.6);
+  background: rgba(255, 255, 255, 0.2);
+}
+app-agent-terminal .agent-terminal-commands {
+  position: relative;
+  border-color: rgba(165, 180, 252, 0.25);
+  background: #1a1842;
+}
+app-terminal-view app-agent-terminal .agent-terminal-command {
+  min-height: 1.75rem;
+  padding-block: 0.25rem;
+  border-color: rgba(199, 210, 254, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e0e7ff;
+  font-size: 0.6875rem;
+  line-height: 1.25;
+}
+app-terminal-view app-agent-terminal .agent-terminal-command:hover:not(:disabled) {
+  color: #ffffff;
+  border-color: rgba(224, 231, 255, 0.6);
+  background: rgba(255, 255, 255, 0.2);
+}
+app-terminal-view app-agent-terminal .agent-terminal-command:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+app-agent-terminal .agent-terminal-command:focus-visible {
+  outline: 2px solid #c7d2fe;
+  outline-offset: 2px;
+}
+app-agent-terminal .agent-terminal-command.is-insert {
+  border-style: dashed;
+}
+app-agent-terminal .agent-terminal-commands-menu {
+  position: absolute;
+  top: 100%;
+  right: 0.5rem;
+  z-index: 10;
+  display: grid;
+  gap: 0.35rem;
+  min-width: 12rem;
+  max-height: 16rem;
+  overflow-y: auto;
+  padding: 0.5rem;
+  border: 1px solid #4338ca;
+  border-radius: 0.75rem;
+  background: #1e1b4b;
+  box-shadow: 0 12px 32px rgb(2 6 23 / 45%);
+}
+app-agent-terminal .agent-terminal-commands-menu .agent-terminal-command {
+  width: 100%;
+  justify-content: flex-start;
+}
+app-agent-terminal .agent-terminal-commands-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+app-agent-terminal .agent-terminal-commands-group-label {
+  padding: 0 0.15rem;
+  color: #a5b4fc;
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+app-terminal-view app-agent-terminal [data-testid='agent-terminal-error'] {
+  border-color: rgba(165, 180, 252, 0.25);
+  background: #1e1740;
+  color: #fecaca;
 }
 app-terminal-view .terminal-page .btn {
   min-height: 1.75rem;

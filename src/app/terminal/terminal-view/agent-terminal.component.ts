@@ -21,6 +21,30 @@ import { Subscription, firstValueFrom } from 'rxjs';
 import { ViewerDataService } from '../../intents/services/viewer-data.service';
 import { adaptTerminalInfo } from '../../cli/models/launch.models';
 import { ConfirmationDialogComponent } from '../../shared/confirmation-dialog/confirmation-dialog.component';
+import {
+  QUICK_COMMAND_GROUP_LABELS,
+  QUICK_COMMAND_GROUP_ORDER,
+  QUICK_COMMANDS,
+  QuickCommand,
+  QuickCommandGroup,
+} from './quick-commands';
+import { TERMINAL_LAUNCHERS, TerminalLauncher } from './terminal-launchers';
+
+interface QuickCommandGroupView {
+  readonly id: QuickCommandGroup;
+  readonly label: string;
+  readonly commands: readonly QuickCommand[];
+}
+
+interface DocumentPictureInPictureApi {
+  readonly window: Window | null;
+  requestWindow(options?: { width?: number; height?: number }): Promise<Window>;
+}
+
+function documentPictureInPictureApi(): DocumentPictureInPictureApi | undefined {
+  if (typeof window === 'undefined') return undefined;
+  return (window as unknown as { documentPictureInPicture?: DocumentPictureInPictureApi }).documentPictureInPicture;
+}
 
 /**
  * Terminal embebida del agente sobre el PTY del backend (`/api/agent/*`).
@@ -37,20 +61,21 @@ import { ConfirmationDialogComponent } from '../../shared/confirmation-dialog/co
       class="agent-terminal-window fixed start-3.5 bottom-3.5 z-50 flex min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-panel shadow-[0_12px_32px_rgb(16_24_40/20%)]"
       [class.is-minimized]="minimized()"
       [class.is-maximized]="maximized()"
-      [class.is-dragged]="!maximized() && !!position()"
-      [style.left.px]="maximized() ? null : position()?.x"
-      [style.top.px]="maximized() ? null : position()?.y"
-      [style.width.px]="maximized() ? null : size()?.width"
-      [style.height.px]="maximized() || minimized() ? null : size()?.height"
+      [class.is-pip]="poppedOut()"
+      [class.is-dragged]="!maximized() && !poppedOut() && !!position()"
+      [style.left.px]="maximized() || poppedOut() ? null : position()?.x"
+      [style.top.px]="maximized() || poppedOut() ? null : position()?.y"
+      [style.width.px]="maximized() || poppedOut() ? null : size()?.width"
+      [style.height.px]="maximized() || minimized() || poppedOut() ? null : size()?.height"
       data-testid="agent-terminal"
       role="dialog"
       aria-labelledby="agent-terminal-heading"
       aria-modal="false"
     >
       <div
-        class="flex min-w-0 flex-wrap items-center gap-2 border-b border-border bg-panel px-3 py-2 select-none"
-        [class.cursor-move]="!maximized()"
-        [class.cursor-default]="maximized()"
+        class="agent-terminal-header flex min-w-0 flex-wrap items-center gap-2 border-b border-border bg-panel px-3 py-2 select-none"
+        [class.cursor-move]="!maximized() && !poppedOut()"
+        [class.cursor-default]="maximized() || poppedOut()"
         data-testid="agent-terminal-header"
         (pointerdown)="startDrag($event)"
       >
@@ -67,86 +92,185 @@ import { ConfirmationDialogComponent } from '../../shared/confirmation-dialog/co
           role="status"
           >{{ statusLabel() }}</span
         >
-        <button
-          type="button"
-          class="btn px-2! text-[11px]!"
-          data-testid="agent-terminal-doctor"
-          aria-label="Ejecutar aidlc --doctor"
-          [attr.title]="doctorTitle()"
-          [disabled]="!available() || !running() || busy() || !token()"
-          (click)="runDoctor()"
-        >
-          <i class="fa-solid fa-stethoscope" aria-hidden="true"></i>
-          aidlc --doctor
-        </button>
-        <div class="ms-auto flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            class="btn px-2!"
-            data-testid="agent-terminal-start"
-            aria-label="Iniciar terminal del agente"
-            title="Iniciar terminal del agente"
-            [disabled]="!available() || running() || busy() || !token()"
-            (click)="start()"
-          >
-            <i class="fa-solid fa-play" aria-hidden="true"></i>
-          </button>
-          <button
-            type="button"
-            class="btn px-2!"
-            data-testid="agent-terminal-stop"
-            aria-label="Detener terminal del agente"
-            title="Detener terminal del agente"
-            [disabled]="!running() || busy() || !token()"
-            (click)="stop()"
-          >
-            <i class="fa-solid fa-stop" aria-hidden="true"></i>
-          </button>
-          <span class="h-5 w-px bg-border" aria-hidden="true"></span>
-          <button
-            type="button"
-            class="btn px-2!"
-            data-testid="agent-terminal-minimize"
-            [attr.aria-label]="minimized() ? 'Restaurar terminal del agente' : 'Minimizar terminal del agente'"
-            [attr.title]="minimized() ? 'Restaurar terminal del agente' : 'Minimizar terminal del agente'"
-            (click)="toggleMinimized()"
-          >
-            <i
-              class="fa-solid"
-              [class.fa-chevron-up]="minimized()"
-              [class.fa-minus]="!minimized()"
-              aria-hidden="true"
-            ></i>
-          </button>
-          <button
-            type="button"
-            class="btn px-2!"
-            data-testid="agent-terminal-maximize"
-            [attr.aria-label]="
-              maximized() ? 'Restaurar tamaño de la terminal del agente' : 'Maximizar terminal del agente'
-            "
-            [attr.title]="maximized() ? 'Restaurar tamaño de la terminal del agente' : 'Maximizar terminal del agente'"
-            (click)="toggleMaximized()"
-          >
-            <i
-              class="fa-solid"
-              [class.fa-compress]="maximized()"
-              [class.fa-expand]="!maximized()"
-              aria-hidden="true"
-            ></i>
-          </button>
-          <button
-            type="button"
-            class="btn px-2!"
-            data-testid="agent-terminal-close"
-            aria-label="Cerrar terminal del agente"
-            title="Cerrar terminal del agente"
-            (click)="requestClose()"
-          >
-            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-          </button>
+        <div class="agent-terminal-controls ms-auto flex flex-wrap items-center gap-1.5">
+          <div class="agent-terminal-control-group agent-terminal-start-group" role="group" aria-label="Sesión">
+            <button
+              type="button"
+              class="btn agent-terminal-control is-start"
+              data-testid="agent-terminal-start"
+              aria-label="Iniciar terminal del agente"
+              title="Elegir programa e iniciar la terminal del agente"
+              aria-haspopup="menu"
+              [attr.aria-expanded]="startMenuOpen()"
+              [disabled]="!available() || running() || busy() || !token()"
+              (click)="toggleStartMenu()"
+            >
+              <i class="fa-solid fa-play fa-fw" aria-hidden="true"></i>
+            </button>
+            @if (startMenuOpen()) {
+              <div
+                class="agent-terminal-start-menu"
+                role="menu"
+                aria-label="Programa para iniciar la terminal"
+                data-testid="agent-terminal-start-menu"
+                data-no-drag
+              >
+                @for (launcher of launchers; track launcher.id) {
+                  <button
+                    type="button"
+                    class="btn agent-terminal-start-option"
+                    role="menuitem"
+                    [attr.data-testid]="'agent-terminal-start-' + launcher.id"
+                    [attr.title]="launcher.title"
+                    (click)="startWith(launcher)"
+                  >
+                    <i [class]="'fa-solid fa-fw ' + launcher.icon" aria-hidden="true"></i>
+                    {{ launcher.label }}
+                  </button>
+                }
+              </div>
+            }
+            <button
+              type="button"
+              class="btn agent-terminal-control is-stop"
+              data-testid="agent-terminal-stop"
+              aria-label="Detener terminal del agente"
+              title="Detener terminal del agente"
+              [disabled]="!running() || busy() || !token()"
+              (click)="requestStop()"
+            >
+              <i class="fa-solid fa-stop fa-fw" aria-hidden="true"></i>
+            </button>
+          </div>
+          <span class="agent-terminal-controls-divider" aria-hidden="true"></span>
+          <div class="agent-terminal-control-group" role="group" aria-label="Ventana">
+            <button
+              type="button"
+              class="btn agent-terminal-control"
+              data-testid="agent-terminal-minimize"
+              [attr.aria-label]="minimized() ? 'Restaurar terminal del agente' : 'Minimizar terminal del agente'"
+              [attr.title]="minimized() ? 'Restaurar terminal del agente' : 'Minimizar terminal del agente'"
+              (click)="toggleMinimized()"
+            >
+              <i
+                class="fa-solid fa-fw"
+                [class.fa-chevron-up]="minimized()"
+                [class.fa-chevron-down]="!minimized()"
+                aria-hidden="true"
+              ></i>
+            </button>
+            <button
+              type="button"
+              class="btn agent-terminal-control"
+              data-testid="agent-terminal-maximize"
+              [attr.aria-label]="
+                maximized() ? 'Restaurar tamaño de la terminal del agente' : 'Maximizar terminal del agente'
+              "
+              [attr.title]="
+                maximized() ? 'Restaurar tamaño de la terminal del agente' : 'Maximizar terminal del agente'
+              "
+              (click)="toggleMaximized()"
+            >
+              <i
+                class="fa-solid fa-fw"
+                [class.fa-compress]="maximized()"
+                [class.fa-expand]="!maximized()"
+                aria-hidden="true"
+              ></i>
+            </button>
+            <button
+              type="button"
+              class="btn agent-terminal-control"
+              data-testid="agent-terminal-pip"
+              [attr.aria-label]="pipTitle()"
+              [attr.title]="pipTitle()"
+              [disabled]="!pictureInPictureAvailable()"
+              (click)="togglePictureInPicture()"
+            >
+              <i
+                class="fa-solid fa-fw"
+                [class.fa-clone]="!poppedOut()"
+                [class.fa-window-restore]="poppedOut()"
+                aria-hidden="true"
+              ></i>
+            </button>
+            <button
+              type="button"
+              class="btn agent-terminal-control is-danger"
+              data-testid="agent-terminal-close"
+              aria-label="Cerrar terminal del agente"
+              title="Cerrar terminal del agente"
+              (click)="requestClose()"
+            >
+              <i class="fa-solid fa-xmark fa-fw" aria-hidden="true"></i>
+            </button>
+          </div>
         </div>
       </div>
+      @if (!minimized()) {
+        <div
+          class="agent-terminal-commands flex min-w-0 flex-wrap items-center gap-1 border-b border-border bg-panel px-2 py-1.5 select-none"
+          role="toolbar"
+          aria-label="Comandos rápidos"
+          data-testid="agent-terminal-commands"
+        >
+          @for (command of primaryCommands; track command.id) {
+            <button
+              type="button"
+              class="btn agent-terminal-command px-2! text-[11px]!"
+              [class.is-insert]="command.mode === 'insert'"
+              [attr.data-testid]="command.testId ?? 'agent-terminal-cmd-' + command.id"
+              [attr.aria-label]="command.label"
+              [attr.title]="commandTitle(command)"
+              [disabled]="commandsDisabled()"
+              (click)="runQuickCommand(command)"
+            >
+              <i [class]="'fa-solid ' + command.icon" aria-hidden="true"></i>
+              {{ command.label }}
+            </button>
+          }
+          <button
+            type="button"
+            class="btn agent-terminal-command ms-auto px-2! text-[11px]!"
+            data-testid="agent-terminal-commands-more"
+            aria-label="Más comandos"
+            title="Más comandos"
+            aria-haspopup="menu"
+            [attr.aria-expanded]="commandsMenuOpen()"
+            (click)="toggleCommandsMenu()"
+          >
+            <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
+          </button>
+          @if (commandsMenuOpen()) {
+            <div class="agent-terminal-commands-menu" role="menu" data-testid="agent-terminal-commands-menu">
+              @for (group of overflowGroups; track group.id) {
+                <div
+                  class="agent-terminal-commands-group"
+                  [attr.data-testid]="'agent-terminal-command-group-' + group.id"
+                >
+                  <span class="agent-terminal-commands-group-label">{{ group.label }}</span>
+                  @for (command of group.commands; track command.id) {
+                    <button
+                      type="button"
+                      class="btn agent-terminal-command justify-start px-2! text-[11px]!"
+                      role="menuitem"
+                      [class.is-insert]="command.mode === 'insert'"
+                      [attr.data-testid]="command.testId ?? 'agent-terminal-cmd-' + command.id"
+                      [attr.aria-label]="command.label"
+                      [attr.title]="commandTitle(command)"
+                      [disabled]="commandsDisabled()"
+                      (click)="runQuickCommand(command)"
+                    >
+                      <i [class]="'fa-solid ' + command.icon" aria-hidden="true"></i>
+                      {{ command.label }}
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
       @if (!minimized() && error()) {
         <p
           role="alert"
@@ -183,6 +307,15 @@ import { ConfirmationDialogComponent } from '../../shared/confirmation-dialog/co
           (confirmed)="confirmClose()"
         />
       }
+      @if (stopConfirmOpen()) {
+        <app-confirmation-dialog
+          title="Detener terminal del agente"
+          [message]="stopConfirmMessage()"
+          confirmLabel="Detener"
+          (cancelled)="cancelStop()"
+          (confirmed)="confirmStop()"
+        />
+      }
     </section>
   `,
 })
@@ -207,6 +340,7 @@ export class AgentTerminalComponent implements AfterViewInit, OnDestroy {
   private readonly sizeState = signal<{ width: number; height: number } | null>(null);
   readonly error = signal('');
   protected readonly closeConfirmOpen = signal(false);
+  protected readonly stopConfirmOpen = signal(false);
   protected readonly available = this.availableState.asReadonly();
   protected readonly running = this.runningState.asReadonly();
   protected readonly busy = this.busyState.asReadonly();
@@ -232,10 +366,22 @@ export class AgentTerminalComponent implements AfterViewInit, OnDestroy {
     }
     return `Estado: ${status}. La sesión está detenida; puedes cerrar el panel o volver a abrirlo desde la barra de herramientas.`;
   });
-  protected readonly doctorTitle = computed(() =>
-    this.running()
-      ? 'Ejecutar aidlc --doctor en la terminal'
-      : 'Inicia la terminal del agente para ejecutar aidlc --doctor',
+  protected readonly stopConfirmMessage = computed(
+    () =>
+      `Estado: ${this.statusLabel()}. Se cerrará la sesión PTY en ejecución y se perderá la salida en curso; podrás volver a iniciarla cuando quieras.`,
+  );
+  protected readonly commandsMenuOpen = signal(false);
+  protected readonly startMenuOpen = signal(false);
+  protected readonly poppedOut = signal(false);
+  protected readonly launchers = TERMINAL_LAUNCHERS;
+  protected readonly primaryCommands = QUICK_COMMANDS.filter((command) => command.primary);
+  protected readonly overflowGroups: readonly QuickCommandGroupView[] = QUICK_COMMAND_GROUP_ORDER.map((group) => ({
+    id: group,
+    label: QUICK_COMMAND_GROUP_LABELS[group],
+    commands: QUICK_COMMANDS.filter((command) => !command.primary && command.group === group),
+  })).filter((group) => group.commands.length > 0);
+  protected readonly commandsDisabled = computed(
+    () => !this.available() || !this.running() || this.busy() || !this.token(),
   );
 
   private terminal?: Terminal;
@@ -244,6 +390,9 @@ export class AgentTerminalComponent implements AfterViewInit, OnDestroy {
   private events?: Subscription;
   private inputChain: Promise<unknown> = Promise.resolve();
   private fitFrame: number | undefined;
+  private pipWindow: Window | null = null;
+  private pipAnchor: Comment | null = null;
+  private readonly pipResizeHandler = (): void => this.scheduleFit();
   private dragState: { pointerId: number; offsetX: number; offsetY: number; width: number; height: number } | null =
     null;
   private resizeState: {
@@ -297,6 +446,15 @@ export class AgentTerminalComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (this.pipWindow) {
+      const pipWindow = this.pipWindow;
+      this.leavePictureInPicture();
+      try {
+        pipWindow.close();
+      } catch {
+        /* el navegador puede rechazar el cierre */
+      }
+    }
     this.stopDrag();
     this.stopResize();
     if (this.fitFrame !== undefined && typeof cancelAnimationFrame === 'function') {
@@ -330,6 +488,7 @@ export class AgentTerminalComponent implements AfterViewInit, OnDestroy {
     const info = adaptTerminalInfo(raw);
     this.availableState.set(info.available);
     this.runningState.set(info.running);
+    if (info.running) this.startMenuOpen.set(false);
     if (!info.available && info.ptyError) {
       this.error.set(`node-pty no está disponible: ${info.ptyError}`);
     }
@@ -337,6 +496,7 @@ export class AgentTerminalComponent implements AfterViewInit, OnDestroy {
 
   protected toggleMinimized(): void {
     this.maximizedState.set(false);
+    this.commandsMenuOpen.set(false);
     this.minimizedState.update((value) => !value);
     this.scheduleFit();
   }
@@ -348,7 +508,7 @@ export class AgentTerminalComponent implements AfterViewInit, OnDestroy {
   }
 
   protected startDrag(event: PointerEvent): void {
-    if (event.button !== 0 || this.maximized()) return;
+    if (event.button !== 0 || this.maximized() || this.poppedOut()) return;
     const target = event.target as HTMLElement | null;
     if (target?.closest('button, a, input, select, textarea, [data-no-drag]')) return;
     const element = this.windowEl()?.nativeElement;
@@ -392,7 +552,7 @@ export class AgentTerminalComponent implements AfterViewInit, OnDestroy {
   }
 
   protected startResize(event: PointerEvent): void {
-    if (event.button !== 0 || this.maximized() || this.minimized()) return;
+    if (event.button !== 0 || this.maximized() || this.minimized() || this.poppedOut()) return;
     const element = this.windowEl()?.nativeElement;
     if (!element) return;
     const rect = element.getBoundingClientRect();
@@ -445,7 +605,7 @@ export class AgentTerminalComponent implements AfterViewInit, OnDestroy {
 
   private clampPosition(): void {
     const current = this.positionState();
-    if (!current || this.maximized()) return;
+    if (!current || this.maximized() || this.poppedOut()) return;
     const element = this.windowEl()?.nativeElement;
     if (!element) return;
     const rect = element.getBoundingClientRect();
@@ -457,11 +617,152 @@ export class AgentTerminalComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  protected runDoctor(): void {
-    if (!this.token() || !this.running() || this.busy() || !this.available()) return;
+  protected commandTitle(command: QuickCommand): string {
+    if (this.commandsDisabled()) {
+      return `Inicia la terminal del agente para ejecutar ${command.label}`;
+    }
+    return command.mode === 'insert'
+      ? `Insertar ${command.label} en la terminal`
+      : `Ejecutar ${command.label} en la terminal`;
+  }
+
+  protected toggleCommandsMenu(): void {
+    this.startMenuOpen.set(false);
+    this.commandsMenuOpen.update((open) => !open);
+  }
+
+  protected toggleStartMenu(): void {
+    if (!this.token() || !this.available() || this.running() || this.busy()) return;
+    this.commandsMenuOpen.set(false);
+    this.startMenuOpen.update((open) => !open);
+  }
+
+  protected startWith(launcher: TerminalLauncher): void {
+    this.startMenuOpen.set(false);
+    this.start(launcher.command);
+  }
+
+  protected pictureInPictureAvailable(): boolean {
+    return !!documentPictureInPictureApi();
+  }
+
+  protected pipTitle(): string {
+    if (!this.pictureInPictureAvailable()) {
+      return 'Picture-in-Picture no está disponible en este navegador';
+    }
+    return this.poppedOut()
+      ? 'Devolver la terminal a la página'
+      : 'Abrir la terminal en una ventana flotante (Picture-in-Picture)';
+  }
+
+  protected async togglePictureInPicture(): Promise<void> {
+    if (this.poppedOut()) {
+      const pipWindow = this.pipWindow;
+      try {
+        pipWindow?.close();
+      } catch {
+        /* el navegador puede rechazar el cierre */
+      }
+      if (this.pipWindow) this.onPipClosed();
+      return;
+    }
+    const api = documentPictureInPictureApi();
+    const section = this.windowEl()?.nativeElement;
+    if (!api || !section) return;
+    try {
+      const pipWindow = await api.requestWindow({ width: 560, height: 380 });
+      this.enterPictureInPicture(pipWindow, section);
+    } catch {
+      this.error.set('No se pudo abrir la terminal en una ventana flotante.');
+    }
+  }
+
+  private enterPictureInPicture(pipWindow: Window, section: HTMLElement): void {
+    this.copyStylesTo(pipWindow.document);
+    pipWindow.document.documentElement.className = document.documentElement.className;
+    pipWindow.document.title = 'Terminal del agente';
+    pipWindow.document.body.classList.add('agent-terminal-pip');
+    const anchor = document.createComment('agent-terminal-pip-anchor');
+    section.parentNode?.insertBefore(anchor, section);
+    this.pipAnchor = anchor;
+    this.pipWindow = pipWindow;
+    pipWindow.document.body.append(section);
+    pipWindow.addEventListener('pagehide', this.onPipClosed);
+    pipWindow.addEventListener('resize', this.pipResizeHandler);
+    this.minimizedState.set(false);
+    this.commandsMenuOpen.set(false);
+    this.startMenuOpen.set(false);
+    this.poppedOut.set(true);
+    this.scheduleFit();
+  }
+
+  private leavePictureInPicture(): void {
+    const pipWindow = this.pipWindow;
+    const section = this.windowEl()?.nativeElement;
+    if (pipWindow) {
+      pipWindow.removeEventListener('pagehide', this.onPipClosed);
+      pipWindow.removeEventListener('resize', this.pipResizeHandler);
+    }
+    if (section) {
+      if (this.pipAnchor?.parentNode) {
+        this.pipAnchor.parentNode.insertBefore(section, this.pipAnchor);
+      } else if (section.ownerDocument !== document && section.parentNode) {
+        section.parentNode.removeChild(section);
+      }
+    }
+    this.pipAnchor?.remove();
+    this.pipAnchor = null;
+    this.pipWindow = null;
+    this.poppedOut.set(false);
+  }
+
+  private readonly onPipClosed = (): void => {
+    this.leavePictureInPicture();
+    this.scheduleFit();
+  };
+
+  private copyStylesTo(targetDoc: Document): void {
+    for (const node of Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))) {
+      if (node.tagName === 'LINK') {
+        const link = targetDoc.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = (node as HTMLLinkElement).href;
+        targetDoc.head.append(link);
+      } else {
+        const style = targetDoc.createElement('style');
+        style.textContent = node.textContent;
+        targetDoc.head.append(style);
+      }
+    }
+  }
+
+  protected runQuickCommand(command: QuickCommand): void {
+    if (this.commandsDisabled()) return;
     this.error.set('');
+    this.commandsMenuOpen.set(false);
     this.terminal?.focus();
-    this.queueInput('aidlc --doctor\r');
+    if (command.mode === 'insert') {
+      this.queueInput(command.text);
+      return;
+    }
+    this.queueInput(`${command.text}\r`);
+  }
+
+  @HostListener('document:click', ['$event'])
+  protected onDocumentClick(event: MouseEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (this.commandsMenuOpen() && !target?.closest('[data-testid="agent-terminal-commands"]')) {
+      this.commandsMenuOpen.set(false);
+    }
+    if (this.startMenuOpen() && !target?.closest('.agent-terminal-start-group')) {
+      this.startMenuOpen.set(false);
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    this.commandsMenuOpen.set(false);
+    this.startMenuOpen.set(false);
   }
 
   protected requestClose(): void {
@@ -471,6 +772,20 @@ export class AgentTerminalComponent implements AfterViewInit, OnDestroy {
   protected confirmClose(): void {
     this.closeConfirmOpen.set(false);
     this.closed.emit();
+  }
+
+  protected requestStop(): void {
+    if (!this.token() || !this.running() || this.busy()) return;
+    this.stopConfirmOpen.set(true);
+  }
+
+  protected cancelStop(): void {
+    this.stopConfirmOpen.set(false);
+  }
+
+  protected confirmStop(): void {
+    this.stopConfirmOpen.set(false);
+    this.stop();
   }
 
   private scheduleFit(): void {
@@ -487,15 +802,16 @@ export class AgentTerminalComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  protected start(): void {
-    if (!this.token() || this.busy()) return;
+  protected start(command = ''): void {
+    if (!this.token() || this.busy() || this.running()) return;
+    this.startMenuOpen.set(false);
     this.busyState.set(true);
     this.error.set('');
     this.terminal?.reset();
     this.http
       .post<{ info?: unknown }>(
         '/api/agent/start',
-        { cols: this.terminal?.cols ?? 100, rows: this.terminal?.rows ?? 30 },
+        { cols: this.terminal?.cols ?? 100, rows: this.terminal?.rows ?? 30, command },
         { headers: { 'x-viewer-token': this.token() } },
       )
       .pipe(takeUntilDestroyed(this.destroyRef))

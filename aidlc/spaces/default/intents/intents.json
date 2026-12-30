@@ -110,5 +110,12 @@
     "scope": "bugfix",
     "status": "complete",
     "request": "021c3f48"
+  },
+  {
+    "uuid": "01a2c523-9b90-764f-aa2b-70b2144edc38",
+    "slug": "herramientas-terminal-vi",
+    "dirName": "261230-herramientas-terminal-vi",
+    "scope": "feature",
+    "status": "in-flight"
   }
 ]

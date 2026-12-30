@@ -10,7 +10,7 @@ import { AfterViewInit, Component, ElementRef, EventEmitter, Input, OnDestroy, O
       aria-modal="true"
       aria-labelledby="confirmation-title"
       aria-describedby="confirmation-message"
-      class="w-[min(90vw,28rem)] rounded-lg border border-border bg-panel p-6 text-inherit shadow-lg"
+      class="m-auto max-h-[calc(100dvh-2rem)] w-[min(90vw,28rem)] overflow-y-auto rounded-lg border border-border bg-panel p-6 text-inherit shadow-lg backdrop:bg-[rgb(15_23_42/45%)]"
       (cancel)="cancelDialog($event)"
     >
       <h2 id="confirmation-title" class="text-lg font-semibold">{{ title }}</h2>
