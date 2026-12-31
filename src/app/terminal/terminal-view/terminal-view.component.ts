@@ -190,7 +190,12 @@ import { MermaidRendererComponent } from '../../pre-construction/mermaid-rendere
         </div>
       </div>
       @if (showAgentTerminal()) {
-        <app-agent-terminal id="agent-terminal-panel" [token]="token" (closed)="showAgentTerminal.set(false)" />
+        <app-agent-terminal
+          id="agent-terminal-panel"
+          [token]="token"
+          [projectRoot]="project"
+          (closed)="showAgentTerminal.set(false)"
+        />
       }
 
       @if (project) {

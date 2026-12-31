@@ -38,6 +38,7 @@ require.cache[ptyPath] = {
     },
   },
 };
+const path = require('node:path');
 const serverBuild = process.env.AIDLC_TEST_SERVER || '../../dist/server/services';
 const agent = require(`${serverBuild}/agent`);
 const store = require(`${serverBuild}/store`);
@@ -93,4 +94,35 @@ test('un fallo al redimensionar se propaga sin cambiar las dimensiones publicada
   assert.equal(agent.info().cols, 120);
   assert.equal(agent.info().rows, 40);
   await agent.stop();
+});
+
+test('start revalida la allowlist y un lanzador rechazado no abre ni modifica la sesión previa', async () => {
+  await agent.start({ command: 'opencode' });
+  const session = sessions.at(-1);
+  const countBefore = sessions.length;
+  for (const command of ['OpenCode', 'claude; algo', ' opencode ', '   ', 42]) {
+    await assert.rejects(() => agent.start({ command }), { status: 400 });
+  }
+  assert.equal(sessions.length, countBefore);
+  assert.equal(session.killed, undefined);
+  assert.equal(agent.info().running, true);
+  assert.equal(agent.info().command, 'opencode');
+  await agent.stop();
+});
+
+test('start con command vacío o ausente abre solo el shell sin inyectar comandos', async () => {
+  await agent.start({});
+  const session = sessions.at(-1);
+  assert.equal(agent.info().running, true);
+  assert.equal(agent.info().command, '');
+  await new Promise((resolve) => setTimeout(resolve, 450));
+  assert.deepEqual(session.writes, []);
+  await agent.stop();
+});
+
+test('start rechaza cwd fuera de projectRoot sin abrir el PTY', async () => {
+  const outside = path.resolve(process.cwd(), '..', '..');
+  const countBefore = sessions.length;
+  await assert.rejects(() => agent.start({ cwd: outside }), { status: 400 });
+  assert.equal(sessions.length, countBefore);
 });

@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 import { createNodePty } from '../adapters/pty-adapter';
 import type { PtyPort, TerminalSession } from '../adapters/ports';
+import { validateLauncher } from './terminal-launcher-policy';
 const { config } = require('../infra/config');
 const store = require('./store');
 
@@ -208,6 +209,13 @@ export function createTerminalService(
   }
 
   async function start(opts: { cwd?: string; cols?: number; rows?: number; command?: string } = {}) {
+    const options = opts || {};
+    // Revalidación de defensa en profundidad: un lanzador no permitido no abre ni
+    // modifica la sesión PTY previa.
+    const decision = validateLauncher(options.command);
+    if (!decision.ok) {
+      throw Object.assign(new Error('lanzador no permitido'), { status: 400 });
+    }
     if (!pty.available) {
       const e = Object.assign(new Error('node-pty no está disponible: ' + (pty.error || 'módulo no instalado')), {
         status: 501,
@@ -216,10 +224,17 @@ export function createTerminalService(
     }
     if (term) await stop();
 
-    const cwd = typeof opts.cwd === 'string' && opts.cwd.trim() ? path.resolve(opts.cwd) : config.projectRoot;
-    const cols = clampInt(opts.cols, 2, 500, 100);
-    const rows = clampInt(opts.rows, 1, 300, 30);
-    const command = typeof opts.command === 'string' ? opts.command.trim() : '';
+    const requestedCwd =
+      typeof options.cwd === 'string' && options.cwd.trim() ? path.resolve(options.cwd) : config.projectRoot;
+    const projectRoot = path.resolve(config.projectRoot);
+    const relativeCwd = path.relative(projectRoot, requestedCwd);
+    if (relativeCwd.startsWith('..') || path.isAbsolute(relativeCwd)) {
+      throw Object.assign(new Error('cwd fuera del proyecto'), { status: 400 });
+    }
+    const cwd = requestedCwd;
+    const cols = clampInt(options.cols, 2, 500, 100);
+    const rows = clampInt(options.rows, 1, 300, 30);
+    const command = decision.command;
 
     const session = pty.open({ cwd, cols, rows });
 

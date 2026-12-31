@@ -12,7 +12,7 @@ El DAG ya fija U1 `u1-terminal-skeleton` como walking skeleton (backend completo
 - D. No definido; que lo decida el plan.
 - X. Other (please specify)
 
-[Answer]:
+[Answer]: A (Walking-skeleton-first: U1 primero como slice mínimo integrado y verificado; después el resto con un orden equilibrado entre valor y reducción de riesgo).
 
 ## Q2. [Secuenciación] ¿Usamos un modelo formal de puntuación para ordenar los Bolts?
 
@@ -22,7 +22,7 @@ El DAG ya fija U1 `u1-terminal-skeleton` como walking skeleton (backend completo
 - D. No definido; que lo decida el plan.
 - X. Other (please specify)
 
-[Answer]:
+[Answer]: A (WSJF ligero documentado: valor 40 %, riesgo 40 %, urgencia 20 %, usado para ordenar los Bolts posteriores al walking skeleton).
 
 ## Q3. [Secuenciación] ¿Cuántas Units de trabajo debe agrupar cada Bolt?
 
@@ -32,7 +32,7 @@ El DAG ya fija U1 `u1-terminal-skeleton` como walking skeleton (backend completo
 - D. No definido; que lo decida el plan.
 - X. Other (please specify)
 
-[Answer]:
+[Answer]: A (Un Bolt por Unit: 4 Bolts — U1 walking skeleton, U2 header/contexto/feedback, U3 herramientas de ventana/xterm y U4 base E2E).
 
 ## Q4. [Secuenciación] ¿Los Bolts se construyen en serie o en paralelo?
 
@@ -44,7 +44,7 @@ El equipo es una sola persona full-stack y `team-formation` se omitió; el estad
 - D. No definido; que lo decida el plan.
 - X. Other (please specify)
 
-[Answer]:
+[Answer]: A (En serie, un Bolt después de otro; el paralelismo U3/U4 del DAG queda como oportunidad futura si hubiera más de un ejecutor).
 
 ## Q5. [Dependencias externas] ¿Qué dependencias externas pueden bloquear la entrega?
 
@@ -56,7 +56,7 @@ No hay APIs externas, equipos externos, aprobaciones regulatorias ni ventanas de
 - D. No definido; que lo decida el plan.
 - X. Other (please specify)
 
-[Answer]:
+[Answer]: A (Ninguna dependencia externa bloqueante; solo el servidor local y el navegador local para la base E2E de U4, que no bloquea los Bolts runtime).
 
 ## Q6. [Riesgos] ¿Qué es lo que más te preocupa de esta construcción?
 
@@ -66,4 +66,20 @@ No hay APIs externas, equipos externos, aprobaciones regulatorias ni ventanas de
 - D. No definido; que lo decida el plan.
 - X. Other (please specify)
 
-[Answer]:
+[Answer]: A (La integración del walking skeleton PTY ↔ xterm ↔ API/SSE y la claridad del contrato interactivo de xterm/sesión; U1 debe demostrarlo primero con una ejecución real).
+
+## Consolidated Summary Confirmation
+
+- Q1: Walking-skeleton-first — U1 primero como slice mínimo integrado y verificado; el resto en un orden equilibrado entre valor y reducción de riesgo.
+- Q2: WSJF ligero documentado (valor 40 %, riesgo 40 %, urgencia 20 %) para ordenar los Bolts posteriores al walking skeleton.
+- Q3: Un Bolt por Unit (4 Bolts): U1 walking skeleton, U2 header/contexto/feedback, U3 herramientas de ventana/xterm y U4 base E2E.
+- Q4: Bolts en serie, uno después de otro; el paralelismo U3/U4 queda como oportunidad futura.
+- Q5: Ninguna dependencia externa bloqueante; solo el servidor local y el navegador local para la base E2E de U4.
+- Q6: Mayor preocupación: la integración del walking skeleton PTY ↔ xterm ↔ API/SSE y la claridad del contrato interactivo de xterm/sesión.
+
+Does this all look correct before I generate the artifact?
+
+- Looks correct
+- Request changes
+
+[Answer]: Looks correct

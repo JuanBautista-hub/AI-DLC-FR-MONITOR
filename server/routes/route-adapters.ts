@@ -18,6 +18,9 @@ import * as aidlc from '../services/aidlc';
 import * as filesystem from '../lib/fs-utils';
 import * as ai from '../services/ai';
 import * as agent from '../services/agent';
+import * as terminalPolicy from '../services/terminal-launcher-policy';
+import { createSystemMetricsProvider } from '../services/terminal-metrics';
+import { createTerminalContextProvider } from '../services/terminal-context';
 import * as approvals from '../services/approvals';
 import * as approvalHistory from '../services/approval-history';
 import * as activity from '../services/activity';
@@ -34,7 +37,14 @@ import * as liveFs from '../services/live-fs';
 const config = configModule.config;
 
 export const handleAi = createAiHandler(config, http, ai);
-export const handleTerminal = createTerminalHandler({ config, http, terminal: agent });
+export const handleTerminal = createTerminalHandler({
+  config,
+  http,
+  terminal: agent,
+  policy: terminalPolicy,
+  metrics: createSystemMetricsProvider(),
+  context: createTerminalContextProvider({ root: config.root, projectRoot: config.projectRoot }),
+});
 export const handleCli = createCliHandler({
   config,
   http,
