@@ -1,0 +1,37 @@
+{
+  "stage": "nfr-design",
+  "unit": "u4-e2e-playwright",
+  "upstream_ids": ["NFR2.1", "NFR2.5", "NFR2.2", "NFR2.3", "NFR2.4", "NFR6.2"],
+  "coverage": [
+    {
+      "id": "NFR2.1",
+      "status": "OK",
+      "target": "security-design.md + logical-components.md: e2e/ y playwright.config.ts fuera del bundle, @playwright/test solo devDependency, sin URLs externas ni playwright install; src/server sin referencias"
+    },
+    {
+      "id": "NFR2.5",
+      "status": "OK",
+      "target": "security-design.md + logical-components.md: solo alta @playwright/test devDependency + script local test:e2e; CI intacto; canal Chrome/Edge del sistema sin descargas; npm ci/lockfile"
+    },
+    {
+      "id": "NFR2.2",
+      "status": "OK",
+      "target": "security-design.md + logical-components.md: fixture sintético en e2e/fixtures/project con ## Stage Progress/### Inception PHASE/- [?] requirements-analysis y artefacto inception/requirements-analysis/requirements.md; AIDLC_DATA_DIR=dist/e2e-data/<run>, PROJECT_ROOT/AIDLC_ROOT del fixture, AIDLC_NO_WATCH=1; sin data/ ni aidlc/ reales"
+    },
+    {
+      "id": "NFR2.3",
+      "status": "OK",
+      "target": "security-design.md: alcance sin cambios en src/server/api/file/allowlist/CI; flujo crítico solo UI y selectores C6; servidor aislado conserva auth existente"
+    },
+    {
+      "id": "NFR2.4",
+      "status": "OK",
+      "target": "security-design.md + logical-components.md: contexto limpio por test, outputDir dist/e2e-test-results, reporter list, teardown del servidor y limpieza de dist/e2e-data/<run>; sin tocar .gitignore"
+    },
+    {
+      "id": "NFR6.2",
+      "status": "OK",
+      "target": "logical-components.md: playwright.config.ts raíz + e2e/ con helpers/fixture/specs, @playwright/test devDependency, script local test:e2e, sin cambios de runtime ni de configuraciones existentes"
+    }
+  ]
+}

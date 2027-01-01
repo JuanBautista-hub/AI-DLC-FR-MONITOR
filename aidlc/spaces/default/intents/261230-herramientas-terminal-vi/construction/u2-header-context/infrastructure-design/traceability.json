@@ -1,0 +1,40 @@
+{
+  "stage": "infrastructure-design",
+  "unit": "u2-header-context",
+  "upstream_ids": [
+    "NFR5.1",
+    "NFR5.4",
+    "NFR2.1",
+    "NFR2.7",
+    "NFR6.2",
+    "NFR6.4",
+    "NFR5.2",
+    "NFR5.3",
+    "NFR3.5",
+    "NFR4.5",
+    "NFR6.3",
+    "NFR2.2",
+    "NFR2.3",
+    "NFR2.4",
+    "NFR2.5",
+    "NFR2.6"
+  ],
+  "coverage": [
+    { "id": "NFR5.1", "status": "OK", "target": "SPA Angular existente servida en /app/: componentes presentacionales OnPush y derivaciones computed/signals en TerminalWindow; sin recurso de infraestructura nuevo" },
+    { "id": "NFR5.4", "status": "OK", "target": "SPA Angular existente: un único ResizeObserver sobre la ventana en TerminalWindow (señal widthClass) y clases Tailwind existentes; sin recurso nuevo" },
+    { "id": "NFR2.1", "status": "N/A", "target": "Confinamiento de apertura en código de U2 y del visor (/api/file); sin recurso de infraestructura nuevo" },
+    { "id": "NFR2.7", "status": "N/A", "target": "Comandos rápidos acotados en código (catálogo fijo quick-commands.ts); sin recurso de infraestructura nuevo" },
+    { "id": "NFR6.2", "status": "OK", "target": "SPA Angular 20 standalone + signals, Tailwind 4 y Font Awesome local existentes; sin dependencias runtime ni recursos nuevos" },
+    { "id": "NFR6.4", "status": "N/A", "target": "Responsive por ancho de ventana en cliente (widthClass + clases Tailwind); sin recurso de infraestructura nuevo" },
+    { "id": "NFR5.2", "status": "OK", "target": "Proceso local Node/Express existente y canal SSE /api/events (store) reutilizados; sin endpoints, polling ni conexiones SSE nuevas" },
+    { "id": "NFR5.3", "status": "N/A", "target": "Aviso de 5 s y reintento manual en cliente sobre componentes existentes de U1; sin infraestructura de reintentos" },
+    { "id": "NFR3.5", "status": "N/A", "target": "Accesibilidad del chip en cliente (tabindex/aria-describedby según widthClass) sobre la SPA existente; sin recurso nuevo" },
+    { "id": "NFR4.5", "status": "N/A", "target": "Gestión de foco y navegación en cliente con el Router existente del visor; sin recurso de infraestructura nuevo" },
+    { "id": "NFR6.3", "status": "OK", "target": "Servidor local Node/Express, SPA /app/ y visor /workspace existentes; cambios solo en frontend y en WorkspaceViewComponent.returnToList (returnTo=/terminal); sin cambios en backend ni /api/file" },
+    { "id": "NFR2.2", "status": "N/A", "target": "Copy fijo seguro y ausencia de detail crudo en componentes UI; sin recurso de infraestructura nuevo" },
+    { "id": "NFR2.3", "status": "OK", "target": "localStorage del navegador existente vía TerminalPreferencesStore de U1 (namespace aidlc-viewer:terminal:<space>:<projectKey>); sin almacenamiento ni telemetría propios de U2" },
+    { "id": "NFR2.4", "status": "OK", "target": "Mismo proceso local y autorización sameOrigin/x-viewer-token existentes de U1/visor; sin endpoints nuevos" },
+    { "id": "NFR2.5", "status": "N/A", "target": "Interpolación Angular y catálogo fijo de comandos en código; sin recurso de infraestructura nuevo" },
+    { "id": "NFR2.6", "status": "OK", "target": "Router interno del visor /workspace y allowlist returnTo en WorkspaceViewComponent.returnToList (/pipeline, /codekb, /terminal, /intents); sin recurso de red nuevo" }
+  ]
+}

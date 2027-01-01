@@ -204,6 +204,61 @@ describe('Terminal y eventos compartidos', () => {
     fixture.destroy();
     persistent.unsubscribe();
   });
+
+  it('al cerrar la ventana del agente enfoca el botón robot y al reabrir enfoca Iniciar', async () => {
+    const idleState = {
+      info: {
+        available: true,
+        running: false,
+        cwd: 'C:\\Proyectos\\Alfa',
+        pid: null,
+        cols: 100,
+        rows: 30,
+        command: '',
+        startedAt: null,
+        exitCode: null,
+        error: null,
+        ptyError: null,
+      },
+      buffer: '',
+      files: [],
+      metrics: null,
+      context: { intent: null, phase: null, stage: null, status: null, contextState: 'no-intent' },
+      gates: [],
+      gateState: 'manual',
+    };
+    const fixture = TestBed.createComponent(TerminalViewComponent);
+    const root = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    http.expectOne('/api/overview?edited=1').flush({ token: 'local', project: 'C:\\Proyectos\\Alfa', editedFiles: [] });
+    http.expectOne('/api/activity').flush({ events: [], dropped: 0 });
+    const toggle = root.querySelector<HTMLButtonElement>('[data-testid="agent-terminal-toggle"]')!;
+    toggle.click();
+    fixture.detectChanges();
+    http.expectOne('/api/agent').flush(idleState);
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="agent-terminal"]')).not.toBeNull();
+    root.querySelector<HTMLButtonElement>('[data-testid="agent-terminal-close"]')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="agent-terminal"]')).toBeNull();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggle);
+
+    toggle.click();
+    fixture.detectChanges();
+    http.expectOne('/api/agent').flush(idleState);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(root.querySelector('[data-testid="agent-terminal-start"]'));
+    http
+      .match((request) => request.url === '/api/overview')
+      .forEach((request) => request.flush({ token: 'local', project: 'C:\\Proyectos\\Alfa', editedFiles: [] }));
+    fixture.destroy();
+  }, 15000);
 });
 
 describe('TerminalViewComponent', () => {

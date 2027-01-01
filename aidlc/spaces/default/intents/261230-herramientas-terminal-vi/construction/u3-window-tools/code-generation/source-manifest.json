@@ -1,0 +1,33 @@
+{
+  "stage": "code-generation",
+  "unit": "u3-window-tools",
+  "version": 1,
+  "writes": [
+    { "path": "src/app/terminal/terminal-view/terminal-window-tools.models.ts" },
+    { "path": "src/app/terminal/terminal-view/terminal-window-tools.models.spec.ts" },
+    { "path": "src/app/terminal/terminal-view/terminal-search-bar.component.ts" },
+    { "path": "src/app/terminal/terminal-view/terminal-search-bar.component.spec.ts" },
+    { "path": "src/app/terminal/terminal-view/window-menu.component.ts" },
+    { "path": "src/app/terminal/terminal-view/window-menu.component.spec.ts" },
+    { "path": "src/app/terminal/terminal-view/more-commands-menu.component.ts" },
+    { "path": "src/app/terminal/terminal-view/more-commands-menu.component.spec.ts" },
+    { "path": "src/app/shared/confirmation-dialog/confirmation-dialog.component.ts" },
+    { "path": "src/app/shared/confirmation-dialog/confirmation-dialog.component.spec.ts" },
+    { "path": "src/app/terminal/terminal-view/agent-terminal-header.component.ts" },
+    { "path": "src/app/terminal/terminal-view/agent-terminal-header.component.spec.ts" },
+    { "path": "src/app/terminal/terminal-view/quick-command-bar.component.ts" },
+    { "path": "src/app/terminal/terminal-view/quick-command-bar.component.spec.ts" },
+    { "path": "src/app/terminal/terminal-view/terminal-xterm-area.component.ts" },
+    { "path": "src/app/terminal/terminal-view/terminal-xterm-area.component.spec.ts" },
+    { "path": "src/app/terminal/terminal-view/terminal-window.component.ts" },
+    { "path": "src/app/terminal/terminal-view/terminal-window.component.spec.ts" },
+    { "path": "src/app/terminal/terminal-view/terminal-view.component.ts" },
+    { "path": "src/app/terminal/terminal-view/terminal-view.component.spec.ts" },
+    { "path": "features/terminal-window-tools.feature" },
+    { "path": "features/steps/terminal-window-tools.steps.ts" },
+    { "path": "package.json" },
+    { "path": "package-lock.json" },
+    { "path": "public/tailwind.css" },
+    { "path": "src/styles.css" }
+  ]
+}

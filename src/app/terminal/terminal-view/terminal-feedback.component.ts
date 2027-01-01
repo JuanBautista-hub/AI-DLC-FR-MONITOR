@@ -65,7 +65,14 @@ export class TerminalFeedbackComponent {
 
   protected actionLabel(problem: TerminalProblem): string | null {
     if (problem.type === 'allowlist') return TERMINAL_COPY.chooseLauncher;
-    if (problem.type === 'connection' || problem.type === 'session-start') return TERMINAL_COPY.retry;
+    if (
+      problem.type === 'connection' ||
+      problem.type === 'session-start' ||
+      problem.type === 'state-load' ||
+      problem.type === 'metrics-load'
+    ) {
+      return TERMINAL_COPY.retry;
+    }
     return null;
   }
 

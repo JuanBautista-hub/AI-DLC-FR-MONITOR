@@ -133,6 +133,35 @@ describe('WorkspaceViewComponent', () => {
     expect(navigate).toHaveBeenCalledWith('/intents');
   });
 
+  it('acepta /terminal como destino de retorno al abrir un artefacto desde la terminal', () => {
+    data.response = { path: 'aidlc/a.md', content: '# Uno', kind: 'markdown' };
+    fixture.componentRef.setInput('returnTo', '/terminal');
+    load('aidlc/a.md');
+    const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+    fixture.nativeElement.querySelector('[data-testid="workspace-return"]').click();
+    expect(navigate).toHaveBeenCalledWith('/terminal');
+  });
+
+  it('rechaza cualquier returnTo fuera de la allowlist interna y cae a /intents', () => {
+    const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+    for (const returnTo of ['https://evil.example', '//evil.example', '/terminal/otro', 'javascript:alert(1)']) {
+      navigate.calls.reset();
+      fixture.componentRef.setInput('returnTo', returnTo);
+      fixture.componentInstance.returnToList();
+      expect(navigate).toHaveBeenCalledOnceWith('/intents');
+    }
+  });
+
+  it('mantiene los destinos internos previos /pipeline, /codekb e /intents', () => {
+    const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+    for (const allowed of ['/pipeline', '/codekb', '/intents']) {
+      navigate.calls.reset();
+      fixture.componentRef.setInput('returnTo', allowed);
+      fixture.componentInstance.returnToList();
+      expect(navigate).toHaveBeenCalledOnceWith(allowed);
+    }
+  });
+
   it('muestra error cuando la carga falla', () => {
     data.error = new ViewerProblemError({ type: 'about:blank', title: 'Ruta inválida', status: 400 });
     load('malo.md');

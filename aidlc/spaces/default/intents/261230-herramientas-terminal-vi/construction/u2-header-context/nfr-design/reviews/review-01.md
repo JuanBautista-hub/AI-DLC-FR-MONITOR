@@ -1,0 +1,31 @@
+## Review
+
+**Verdict:** READY
+**Reviewer:** aidlc-architecture-reviewer-agent
+**Date:** 2026-12-31T15:45:03Z
+**Iteration:** 1
+**Verdict Dictated:** no
+
+### Findings
+
+| ID | Severity | Location | Finding | Required action | Status |
+|---|---|---|---|---|---|
+| R-01 | Minor | aidlc/spaces/default/intents/261230-herramientas-terminal-vi/construction/u2-header-context/nfr-design/security-design.md > Controles de diseño por requisito > fila NFR2.5 | La fila NFR2.5 contiene una barra vertical sin escapar dentro de un code span (el texto de ejemplo con `<script>`, comillas o `\|`), lo que parte la celda en dos: la fila queda con 7 celdas frente a las 6 del encabezado y del resto de filas de esa tabla. | Escapar la barra vertical como `\|` dentro del code span para que la fila conserve sus columnas. | New |
+| R-02 | Minor | aidlc/spaces/default/intents/261230-herramientas-terminal-vi/construction/u2-header-context/nfr-design/logical-components.md > Inventario de componentes lógicos de U2 > fila TerminalApiClient | La ruta `POST /api/agent/start\|resize` lleva una barra vertical sin escapar en una tabla Markdown; la fila queda partida (7 celdas frente a 6 en el resto de filas del inventario). | Escapar la barra como `POST /api/agent/start\|resize` o escribir los dos endpoints separados por coma. | New |
+| R-03 | Minor | aidlc/spaces/default/intents/261230-herramientas-terminal-vi/construction/u2-header-context/nfr-design/security-design.md > Controles de diseño por requisito > fila NFR2.4 | La verificación de NFR2.4 pide «prueba de `returnToList` con `/terminal` y con valor no permitido (`/intents`)», pero `/intents` es un destino permitido y además el fallback según la fila NFR2.6 del mismo artefacto y según `WorkspaceViewComponent.returnToList()` (allowlist `/pipeline`, `/codekb`, `/intents`, más `/terminal` aditivo). La misma tabla da dos lecturas contradictorias de qué valor no está permitido. | Sustituir el ejemplo de valor no permitido por uno ajeno a la allowlist (por ejemplo `https://evil.example` o `/admin`) y dejar `/intents` documentado solo como destino de fallback esperado. | New |
+| R-04 | Minor | aidlc/spaces/default/intents/261230-herramientas-terminal-vi/construction/u2-header-context/nfr-design/logical-components.md > Inventario de componentes lógicos de U2 (AgentTerminalHeaderComponent, SystemStatusChipComponent) y Acoplamiento entre unidades | El diseño Q1 = A introduce `widthClass` como entrada de `AgentTerminalHeaderComponent` y `SystemStatusChipComponent` (y performance-design lo lista como aplicado también en `ReviewArtifactButtonComponent`, cuyos inputs no lo incluyen), pero el contrato compartido C4 (`contract-summary.md`) declara `SystemStatusChip.inputs: [loading, metrics]` y `AgentTerminalHeader.inputs` sin `widthClass`, y la frase «Acoplamiento entre unidades» afirma que U2 solo añade de forma aditiva `TerminalErrorType`/`actionLabel()` y la allowlist de `returnTo`. Un consumidor de C4 (la `TerminalWindow` final de U3) que acepte esa lista de entradas tal cual no pasaría `widthClass` y el chip/encabezado quedarían por defecto en `wide`. | Declarar `widthClass` como entrada opcional aditiva en los componentes de C4 afectados (`AgentTerminalHeader`, `SystemStatusChip` y, si aplica, `ReviewArtifactButton` o retirarlo de su columna «Dónde se aplica»), indicar su valor por defecto `wide` y registrar que el contrato C4/`contract-summary.md` se actualiza en consecuencia. | New |
+
+### Validation Tool Results
+
+| Tool | Result | Interpretation |
+|---|---|---|
+| sensor-traceability (`aidlc engine sensor-traceability --stage nfr-design --output-path .../nfr-design/traceability.json`) | PASS: `pass: true`, `gaps: []`, `orphans: []`, `missing_from_table: []`, `missing_from_upstream_ids: []`, `invalid_entries: []`, `invalid_targets: []`, `findings_count: 0` | Confirma que los 11 IDs `NFRx.y` derivados de los artefactos de NFR Requirements (`NFR5.1–NFR5.4`, `NFR2.1–NFR2.7`) están declarados y mapeados a soluciones de diseño con destino no vacío. |
+| sensor-required-sections (`--stage nfr-design`) sobre performance-design.md, security-design.md y logical-components.md | PASS en los tres | Encabezados obligatorios presentes. |
+| sensor-upstream-coverage (`--stage nfr-design`) sobre performance-design.md, security-design.md y logical-components.md | PASS en los tres | Los tres artefactos referencian los artefactos upstream requeridos por la etapa. |
+| sensor-linter / sensor-type-check | No aplica | Los artefactos de diseño no contienen bloques de código TS/JS (solo diagramas Mermaid y code spans en línea); no hay fragmentos que lintar o tipar. |
+| Comprobación de claims contra código existente | OK | Verificados en el workspace: `TerminalApiClient` (`auditTime(150)`, deduplicación en vuelo, `scheduleSlowNotice`, `x-viewer-token`), `TerminalFeedbackComponent.actionLabel()` y `TerminalErrorType` base, `quick-commands.ts` (literales `Approve`, `Looks correct`, `continue`, `Request Changes: `), `TerminalXtermAreaComponent.insertCommand()/focusTerminal()/commandSubmitted`, `WorkspaceViewComponent.returnToList()` (allowlist sin `/terminal` hoy) y `isSafeDocumentPath` en `intent-view.models.ts`. Todos los puntos de integración citados existen con la forma descrita. |
+| Comprobación de tablas Markdown (conteo de celdas por fila) | 2 filas con una celda extra | Confirma los dos hallazgos Minor de barras verticales sin escapar (security-design.md fila NFR2.5; logical-components.md fila TerminalApiClient). |
+
+### Summary
+
+El diseño NFR cubre los 11 requisitos `NFRx.y` con soluciones concretas, respeta la aplicabilidad de kind `ui` (sin artefactos solo-service), la decisión Q1 = A está integrada de forma coherente entre performance-design, security-design y logical-components, y todas las referencias al código existente y a los contratos compartidos resuelven correctamente; el sensor de trazabilidad y los sensores de secciones y cobertura upstream pasan. Los únicos hallazgos son cuatro defectos Minor (dos filas de tabla rotas por una barra vertical sin escapar, una verificación con ejemplo contradictorio sobre `/intents` y la falta de registro de `widthClass` como entrada aditiva de los componentes de C4), ninguno bloqueante para implementar.

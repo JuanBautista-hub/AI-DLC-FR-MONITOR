@@ -273,7 +273,10 @@ export class WorkspaceViewComponent implements OnChanges, OnDestroy {
 
   returnToList(): void {
     const destination =
-      this.returnTo === '/pipeline' || this.returnTo === '/codekb' || this.returnTo === '/intents'
+      this.returnTo === '/pipeline' ||
+      this.returnTo === '/codekb' ||
+      this.returnTo === '/terminal' ||
+      this.returnTo === '/intents'
         ? this.returnTo
         : '/intents';
     void this.router.navigateByUrl(destination);

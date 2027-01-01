@@ -1,0 +1,32 @@
+{
+  "stage": "nfr-design",
+  "unit": "u3-window-tools",
+  "upstream_ids": [
+    "NFR5.1",
+    "NFR5.2",
+    "NFR5.3",
+    "NFR5.4",
+    "NFR2.1",
+    "NFR2.2",
+    "NFR2.3",
+    "NFR2.4",
+    "NFR2.5",
+    "NFR2.6",
+    "NFR2.7",
+    "NFR2.8"
+  ],
+  "coverage": [
+    { "id": "NFR5.1", "status": "OK", "target": "performance-design.md: estado derivado en TerminalWindow y componentes nuevos OnPush; render en el mismo ciclo de estado; overlay/PiP/menús sin trabajo pesado en plantilla" },
+    { "id": "NFR5.2", "status": "OK", "target": "performance-design.md: red existente de U1 (stop/input; resize preexistente de U1 al cambiar dimensiones); 0 endpoints/polling/EventSource nuevos; 0 peticiones en búsqueda/menús/PiP/herramientas" },
+    { "id": "NFR5.3", "status": "OK", "target": "performance-design.md: @xterm/addon-search sobre buffer acotado, 1 serialize() de @xterm/addon-serialize por export, clear con API xterm + lastBuffer, copia única, PiP con el mismo estado/SSE; sin temporizadores de polling/debounce/autoborrado" },
+    { "id": "NFR5.4", "status": "OK", "target": "performance-design.md: señal widthClass/ResizeObserver de U2; minimizar/maximizar sin desmontar xterm; FitAddon/resized de U1; PiP sin impacto en layout; foco diferido one-shot con afterNextRender/microtarea" },
+    { "id": "NFR2.1", "status": "OK", "target": "security-design.md: confinamiento en dos capas con helpers puros + TerminalXtermArea/openProjectPath, validación con projectRoot/isSafeDocumentPath, membresía en AgentState.files (file.path), navegación Router a /workspace con returnTo=/terminal y /api/file del visor" },
+    { "id": "NFR2.2", "status": "OK", "target": "security-design.md: salida solo en xterm; overlay/PiP con interpolación/textContent y nodos DOM; búsqueda literal en SearchAddon; nombre de export fijo; sin innerHTML/bypassSecurityTrust/eval" },
+    { "id": "NFR2.3", "status": "OK", "target": "security-design.md: export Blob/anchor local, copy solo con clipboard.writeText, clear en API xterm, PiP en memoria sin almacenamiento/red/telemetría; historial solo por TerminalPreferencesStore (U1)" },
+    { "id": "NFR2.4", "status": "OK", "target": "security-design.md: TerminalApiClient de U1 (stop/input/estado/SSE) sin HttpClient/fetch directo; resize preexistente de U1; navegación Router interna a /workspace; documentPictureInPicture local" },
+    { "id": "NFR2.5", "status": "OK", "target": "security-design.md: ConfirmationDialog nativo modal con confirmación explícita y error solo dentro del diálogo; PiP solo por gesto con documento local sin scripts/iframes/URLs externas y limpieza en pagehide/cierre/desmontaje" },
+    { "id": "NFR2.6", "status": "OK", "target": "security-design.md: copy fijo en español y campos seguros; sin detail/title crudos, tokens, stack traces ni salida en mensajes/aria/consola; acción/resultados traducidos a textos fijos" },
+    { "id": "NFR2.7", "status": "OK", "target": "security-design.md: lista blanca de textos ejecutables del catálogo quick-commands.ts en MoreCommandsMenu/runCommand; búsqueda/rutas/herramientas no escriben en PTY; acciones deshabilitadas sin sesión; historial solo en envíos correctos" },
+    { "id": "NFR2.8", "status": "OK", "target": "security-design.md: solo @xterm/addon-search y @xterm/addon-serialize como altas runtime en package.json/package-lock.json (Q1 = A), sin @xterm/addon-web-links ni CDN; imports locales; npm ci/build verificados o brecha reportada" }
+  ]
+}

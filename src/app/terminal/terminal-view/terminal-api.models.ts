@@ -49,7 +49,8 @@ export interface AgentState {
   readonly gateState: 'ok' | 'manual' | 'unreadable';
 }
 
-export type TerminalErrorType = 'allowlist' | 'connection' | 'session-start' | 'unknown';
+export type TerminalErrorType =
+  'allowlist' | 'connection' | 'session-start' | 'unknown' | 'state-load' | 'metrics-load';
 
 export interface TerminalProblem {
   readonly type: TerminalErrorType;

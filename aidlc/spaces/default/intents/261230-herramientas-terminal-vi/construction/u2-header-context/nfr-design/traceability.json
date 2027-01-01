@@ -1,0 +1,30 @@
+{
+  "stage": "nfr-design",
+  "unit": "u2-header-context",
+  "upstream_ids": [
+    "NFR5.1",
+    "NFR5.2",
+    "NFR5.3",
+    "NFR5.4",
+    "NFR2.1",
+    "NFR2.2",
+    "NFR2.3",
+    "NFR2.4",
+    "NFR2.5",
+    "NFR2.6",
+    "NFR2.7"
+  ],
+  "coverage": [
+    { "id": "NFR5.1", "status": "OK", "target": "performance-design.md: derivación computed/signals en TerminalWindow y componentes OnPush; render en el mismo ciclo de estado" },
+    { "id": "NFR5.2", "status": "OK", "target": "performance-design.md: reutilización de TerminalApiClient/SSE compartido de U1; 0 endpoints/polling/EventSource nuevos; 1 POST /api/agent/input por respuesta" },
+    { "id": "NFR5.3", "status": "OK", "target": "performance-design.md: retryStateLoad manual para state-load/metrics-load y aviso de 5 s de U1; sin bucles ni temporizadores nuevos" },
+    { "id": "NFR5.4", "status": "OK", "target": "performance-design.md: señal única widthClass con ResizeObserver sobre la ventana (Q1 = A); computed puros y sin listeners de viewport" },
+    { "id": "NFR2.1", "status": "OK", "target": "security-design.md: apertura solo del artifactPath confinado del Gate seleccionado, validación de ruta de documento y confinamiento en /api/file" },
+    { "id": "NFR2.2", "status": "OK", "target": "security-design.md: copy fijo seguro sin detail crudo ni tokens; interpolación Angular y sin console de estado" },
+    { "id": "NFR2.3", "status": "OK", "target": "security-design.md: cero localStorage/cookies/telemetría propias; solo historial de TerminalPreferencesStore de U1" },
+    { "id": "NFR2.4", "status": "OK", "target": "security-design.md: reutilización de TerminalApiClient y autorización existente de U1/visor; sin endpoints nuevos" },
+    { "id": "NFR2.5", "status": "OK", "target": "security-design.md: interpolación Angular escapada, sin innerHTML/bypassSecurityTrust y comandos desde quick-commands.ts" },
+    { "id": "NFR2.6", "status": "OK", "target": "security-design.md: navegación Router a /workspace con returnTo allowlist interna en WorkspaceViewComponent.returnToList" },
+    { "id": "NFR2.7", "status": "OK", "target": "security-design.md: comandos rápidos solo con literales fijos del catálogo y prefijo Request Changes sin envío" }
+  ]
+}

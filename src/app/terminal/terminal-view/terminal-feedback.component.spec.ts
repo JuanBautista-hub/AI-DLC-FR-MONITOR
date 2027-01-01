@@ -84,6 +84,38 @@ describe('TerminalFeedbackComponent', () => {
     expect(alert.textContent).toContain('<img src="x" onerror="alert(1)"><b>crudo</b>');
   });
 
+  it('usa Reintentar en los tipos aditivos state-load y metrics-load', () => {
+    const retry = jasmine.createSpy('retry');
+    fixture.componentInstance.retry.subscribe(retry);
+    setProblem({ type: 'state-load', message: 'No se pudo cargar el estado de la terminal.', status: 500 });
+    expect(page.querySelector('[data-testid="terminal-alert-message"]')?.textContent).toContain(
+      'No se pudo cargar el estado de la terminal.',
+    );
+    const stateAction = page.querySelector<HTMLButtonElement>('[data-testid="terminal-alert-action"]')!;
+    expect(stateAction.textContent?.trim()).toBe(TERMINAL_COPY.retry);
+    stateAction.click();
+    expect(retry).toHaveBeenCalledTimes(1);
+
+    setProblem({ type: 'metrics-load', message: 'No se pudieron leer las métricas de CPU y RAM.', status: 200 });
+    const metricsAction = page.querySelector<HTMLButtonElement>('[data-testid="terminal-alert-action"]')!;
+    expect(metricsAction.textContent?.trim()).toBe(TERMINAL_COPY.retry);
+    metricsAction.click();
+    expect(retry).toHaveBeenCalledTimes(2);
+  });
+
+  it('conserva la acción base de U1 en allowlist, connection, session-start y unknown', () => {
+    setProblem({ type: 'allowlist', message: TERMINAL_COPY.allowlist, status: 400 });
+    expect(page.querySelector('[data-testid="terminal-alert-action"]')?.textContent?.trim()).toBe(
+      TERMINAL_COPY.chooseLauncher,
+    );
+    setProblem({ type: 'connection', message: TERMINAL_COPY.connection, status: 0 });
+    expect(page.querySelector('[data-testid="terminal-alert-action"]')?.textContent?.trim()).toBe(TERMINAL_COPY.retry);
+    setProblem({ type: 'session-start', message: TERMINAL_COPY.sessionStart, status: 501 });
+    expect(page.querySelector('[data-testid="terminal-alert-action"]')?.textContent?.trim()).toBe(TERMINAL_COPY.retry);
+    setProblem({ type: 'unknown', message: TERMINAL_COPY.unknown, status: 500 });
+    expect(page.querySelector('[data-testid="terminal-alert-action"]')).toBeNull();
+  });
+
   it('no mueve el foco ajeno al emitir retry y no renderiza nada sin estado', () => {
     fixture.detectChanges();
     expect(page.querySelector('[role="alert"]')).toBeNull();

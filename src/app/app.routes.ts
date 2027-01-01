@@ -10,8 +10,7 @@ export const routes: Routes = [
   },
   {
     path: 'live',
-    loadComponent: () =>
-      import('./live/live-view/live-view.component').then((module) => module.LiveViewComponent),
+    loadComponent: () => import('./live/live-view/live-view.component').then((module) => module.LiveViewComponent),
   },
   {
     path: 'pipeline',

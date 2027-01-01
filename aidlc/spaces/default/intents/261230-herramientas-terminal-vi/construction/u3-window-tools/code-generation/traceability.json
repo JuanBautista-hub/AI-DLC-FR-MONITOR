@@ -1,0 +1,242 @@
+{
+  "stage": "code-generation",
+  "unit": "u3-window-tools",
+  "upstream_ids": [
+    "AC5.1.1",
+    "AC5.1.2",
+    "AC5.1.3",
+    "AC5.2.1",
+    "AC5.2.2",
+    "AC5.2.3",
+    "AC5.3.1",
+    "AC5.3.2",
+    "AC5.3.3",
+    "AC7.1.1",
+    "AC7.1.2",
+    "AC7.1.3",
+    "AC7.1.4",
+    "AC7.1.5",
+    "AC7.2.1",
+    "AC7.2.2",
+    "AC7.2.3",
+    "AC7.2.4",
+    "AC7.2.5",
+    "AC7.2.6",
+    "AC7.3.1",
+    "AC7.3.2",
+    "AC7.4.1",
+    "AC7.4.2",
+    "AC7.4.3",
+    "AC7.5.1",
+    "AC7.5.2",
+    "NFR5.1",
+    "NFR5.2",
+    "NFR5.3",
+    "NFR5.4",
+    "NFR2.1",
+    "NFR2.2",
+    "NFR2.3",
+    "NFR2.4",
+    "NFR2.5",
+    "NFR2.6",
+    "NFR2.7",
+    "NFR2.8"
+  ],
+  "coverage": [
+    {
+      "id": "AC5.1.1",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-xterm-area.component.ts"
+    },
+    {
+      "id": "AC5.1.2",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-search-bar.component.ts"
+    },
+    {
+      "id": "AC5.1.3",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-search-bar.component.ts"
+    },
+    {
+      "id": "AC5.2.1",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-xterm-area.component.ts"
+    },
+    {
+      "id": "AC5.2.2",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-window-tools.models.ts"
+    },
+    {
+      "id": "AC5.2.3",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-window.component.ts"
+    },
+    {
+      "id": "AC5.3.1",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-xterm-area.component.ts"
+    },
+    {
+      "id": "AC5.3.2",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-window.component.ts"
+    },
+    {
+      "id": "AC5.3.3",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-search-bar.component.ts"
+    },
+    {
+      "id": "AC7.1.1",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/agent-terminal-header.component.ts"
+    },
+    {
+      "id": "AC7.1.2",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-window.component.ts"
+    },
+    {
+      "id": "AC7.1.3",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-window.component.ts"
+    },
+    {
+      "id": "AC7.1.4",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-window.component.ts"
+    },
+    {
+      "id": "AC7.1.5",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/agent-terminal-header.component.ts"
+    },
+    {
+      "id": "AC7.2.1",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/window-menu.component.ts"
+    },
+    {
+      "id": "AC7.2.2",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/window-menu.component.ts"
+    },
+    {
+      "id": "AC7.2.3",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-xterm-area.component.ts"
+    },
+    {
+      "id": "AC7.2.4",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-xterm-area.component.ts"
+    },
+    {
+      "id": "AC7.2.5",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-xterm-area.component.ts"
+    },
+    {
+      "id": "AC7.2.6",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-xterm-area.component.ts"
+    },
+    {
+      "id": "AC7.3.1",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/more-commands-menu.component.ts"
+    },
+    {
+      "id": "AC7.3.2",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-window.component.ts"
+    },
+    {
+      "id": "AC7.4.1",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-window.component.ts"
+    },
+    {
+      "id": "AC7.4.2",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-window.component.ts"
+    },
+    {
+      "id": "AC7.4.3",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-window.component.ts"
+    },
+    {
+      "id": "AC7.5.1",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-window.component.ts"
+    },
+    {
+      "id": "AC7.5.2",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/agent-terminal-header.component.ts"
+    },
+    {
+      "id": "NFR5.1",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-window.component.ts"
+    },
+    {
+      "id": "NFR5.2",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-window.component.ts"
+    },
+    {
+      "id": "NFR5.3",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-xterm-area.component.ts"
+    },
+    {
+      "id": "NFR5.4",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-window.component.ts"
+    },
+    {
+      "id": "NFR2.1",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-window-tools.models.ts"
+    },
+    {
+      "id": "NFR2.2",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-xterm-area.component.ts"
+    },
+    {
+      "id": "NFR2.3",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-xterm-area.component.ts"
+    },
+    {
+      "id": "NFR2.4",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-window.component.ts"
+    },
+    {
+      "id": "NFR2.5",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-window.component.ts"
+    },
+    {
+      "id": "NFR2.6",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-window-tools.models.ts"
+    },
+    {
+      "id": "NFR2.7",
+      "status": "OK",
+      "target": "src/app/terminal/terminal-view/terminal-window.component.ts"
+    },
+    {
+      "id": "NFR2.8",
+      "status": "OK",
+      "target": "package.json"
+    }
+  ]
+}

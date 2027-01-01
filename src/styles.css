@@ -323,16 +323,19 @@ body.agent-terminal-pip {
 body.agent-terminal-pip .agent-terminal-window.is-pip {
   position: fixed;
   inset: 0;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
   width: auto;
   height: auto;
   max-width: none;
   max-height: none;
+  margin: 0;
   border: 0;
   border-radius: 0;
+  background: #0f172a;
   box-shadow: none;
-}
-body.agent-terminal-pip .agent-terminal-window.is-pip .agent-terminal-control-group[aria-label='Ventana'] {
-  display: none;
 }
 body.agent-terminal-pip .agent-terminal-window.is-pip .agent-terminal-resize {
   display: none;
@@ -354,13 +357,64 @@ app-agent-terminal .agent-terminal-resize:hover {
   color: var(--color-ink);
   opacity: 1;
 }
-app-agent-terminal .agent-terminal-header {
-  border-color: rgba(165, 180, 252, 0.28);
-  background: linear-gradient(135deg, #3730a3 0%, #1e1b4b 100%);
-  color: #eef2ff;
+.agent-terminal-header {
+  position: relative;
+  top: auto;
+  z-index: auto;
+  align-items: stretch;
+  gap: 0;
+  height: auto;
+  max-height: none;
+  padding: 0;
+  border-color: var(--color-border);
+  background: var(--color-panel);
+  color: var(--color-ink);
+  backdrop-filter: none;
 }
-app-agent-terminal .agent-terminal-header .fa-robot {
+.agent-terminal-header .fa-robot {
   color: #c7d2fe;
+}
+.agent-terminal-header [data-testid='system-status-chip'] {
+  border-color: #cbd5e1;
+  background: #ffffff;
+  color: #101828;
+  white-space: nowrap;
+}
+.agent-terminal-header [data-testid='compact-gate-indicator'] {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+.agent-terminal-header [data-testid='agent-terminal-context-primary'] {
+  color: #1e293b;
+}
+.agent-terminal-header [data-testid='agent-terminal-context-secondary'] {
+  color: #475569;
+}
+.agent-terminal-header
+  [data-testid='agent-terminal-header-row2']
+  :is([data-testid='gate-none'], [data-testid='gate-loading']) {
+  border-color: #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+}
+.agent-terminal-header [data-testid='agent-terminal-header-row2'] [data-testid='gate-chip'] {
+  background: #ffffff;
+  color: #334155;
+}
+.agent-terminal-header [data-testid='agent-terminal-header-row2'] [data-testid='gate-chip']:not(.border-brand) {
+  border-color: #cbd5e1;
+}
+.agent-terminal-header [data-testid='agent-terminal-header-row2'] [data-testid='review-artifact-button'] {
+  border-color: #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+}
+.agent-terminal-header
+  [data-testid='agent-terminal-header-row2']
+  [data-testid='review-artifact-button']:hover:not(:disabled) {
+  background: #f1f5f9;
+  color: #1e293b;
 }
 app-agent-terminal .agent-terminal-status {
   background: rgba(255, 255, 255, 0.16);
@@ -415,6 +469,14 @@ app-terminal-view app-agent-terminal .agent-terminal-control:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
+app-terminal-view app-agent-terminal .agent-terminal-control.is-start {
+  width: auto;
+  min-width: 0;
+  height: auto;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
 app-terminal-view app-agent-terminal .agent-terminal-control.is-start:not(:disabled) {
   color: #86efac;
   border-color: rgba(134, 239, 172, 0.55);
@@ -439,6 +501,92 @@ app-terminal-view app-agent-terminal .agent-terminal-control.is-danger:hover:not
   color: #fecaca;
   border-color: rgba(252, 165, 165, 0.7);
   background: rgba(239, 68, 68, 0.32);
+}
+body.agent-terminal-pip .agent-terminal-window.is-pip .agent-terminal-control-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+body.agent-terminal-pip .agent-terminal-window.is-pip .agent-terminal-controls-divider {
+  width: 1px;
+  height: 1.125rem;
+  background: rgba(224, 231, 255, 0.55);
+}
+body.agent-terminal-pip .agent-terminal-window.is-pip .agent-terminal-control {
+  width: 1.75rem;
+  height: 1.75rem;
+  min-height: 1.75rem;
+  padding: 0;
+  justify-content: center;
+  border-color: rgba(199, 210, 254, 0.32);
+  background: rgba(255, 255, 255, 0.1);
+  color: #e0e7ff;
+}
+body.agent-terminal-pip .agent-terminal-window.is-pip .agent-terminal-control i {
+  font-size: 0.75rem;
+  line-height: 1;
+}
+body.agent-terminal-pip .agent-terminal-window.is-pip .agent-terminal-control:hover:not(:disabled) {
+  color: #ffffff;
+  border-color: rgba(224, 231, 255, 0.6);
+  background: rgba(255, 255, 255, 0.22);
+}
+body.agent-terminal-pip .agent-terminal-window.is-pip .agent-terminal-control:focus-visible {
+  outline: 2px solid #c7d2fe;
+  outline-offset: 2px;
+}
+body.agent-terminal-pip .agent-terminal-window.is-pip .agent-terminal-control:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+body.agent-terminal-pip .agent-terminal-window.is-pip .agent-terminal-control.is-start {
+  width: auto;
+  min-width: 0;
+  height: auto;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+body.agent-terminal-pip .agent-terminal-window.is-pip .agent-terminal-control.is-start:not(:disabled) {
+  color: #86efac;
+  border-color: rgba(134, 239, 172, 0.55);
+  background: rgba(34, 197, 94, 0.2);
+}
+body.agent-terminal-pip .agent-terminal-window.is-pip .agent-terminal-control.is-start:hover:not(:disabled) {
+  color: #bbf7d0;
+  border-color: rgba(134, 239, 172, 0.8);
+  background: rgba(34, 197, 94, 0.34);
+}
+body.agent-terminal-pip .agent-terminal-window.is-pip .agent-terminal-control.is-stop:not(:disabled) {
+  color: #fca5a5;
+  border-color: rgba(252, 165, 165, 0.55);
+  background: rgba(239, 68, 68, 0.2);
+}
+body.agent-terminal-pip .agent-terminal-window.is-pip .agent-terminal-control.is-stop:hover:not(:disabled) {
+  color: #fecaca;
+  border-color: rgba(252, 165, 165, 0.8);
+  background: rgba(239, 68, 68, 0.34);
+}
+body.agent-terminal-pip .agent-terminal-window.is-pip .agent-terminal-control.is-danger:hover:not(:disabled) {
+  color: #fecaca;
+  border-color: rgba(252, 165, 165, 0.7);
+  background: rgba(239, 68, 68, 0.32);
+}
+body.agent-terminal-pip .agent-terminal-window.is-pip .agent-terminal-status {
+  background: rgba(255, 255, 255, 0.16);
+  color: #e0e7ff;
+}
+body.agent-terminal-pip .agent-terminal-window.is-pip .agent-terminal-status.is-running {
+  background: rgba(74, 222, 128, 0.22);
+  color: #86efac;
+}
+body.agent-terminal-pip .agent-terminal-window.is-pip .agent-terminal-status.is-busy {
+  background: rgba(251, 191, 36, 0.22);
+  color: #fde68a;
+}
+body.agent-terminal-pip .agent-terminal-window.is-pip .agent-terminal-status.is-offline {
+  background: rgba(248, 113, 113, 0.24);
+  color: #fecaca;
 }
 app-terminal-view app-agent-terminal .agent-terminal-start-group {
   position: relative;

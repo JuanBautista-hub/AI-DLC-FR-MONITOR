@@ -1,0 +1,32 @@
+{
+  "stage": "code-generation",
+  "unit": "u2-header-context",
+  "version": 1,
+  "writes": [
+    { "path": "src/app/terminal/terminal-view/terminal-header.models.ts" },
+    { "path": "src/app/terminal/terminal-view/terminal-header.models.spec.ts" },
+    { "path": "src/app/terminal/terminal-view/system-status-chip.component.ts" },
+    { "path": "src/app/terminal/terminal-view/system-status-chip.component.spec.ts" },
+    { "path": "src/app/terminal/terminal-view/gate-chip-group.component.ts" },
+    { "path": "src/app/terminal/terminal-view/gate-chip-group.component.spec.ts" },
+    { "path": "src/app/terminal/terminal-view/review-artifact-button.component.ts" },
+    { "path": "src/app/terminal/terminal-view/review-artifact-button.component.spec.ts" },
+    { "path": "src/app/terminal/terminal-view/quick-command-bar.component.ts" },
+    { "path": "src/app/terminal/terminal-view/quick-command-bar.component.spec.ts" },
+    { "path": "src/app/terminal/terminal-view/waiting-notice-bar.component.ts" },
+    { "path": "src/app/terminal/terminal-view/waiting-notice-bar.component.spec.ts" },
+    { "path": "src/app/terminal/terminal-view/agent-terminal-header.component.ts" },
+    { "path": "src/app/terminal/terminal-view/agent-terminal-header.component.spec.ts" },
+    { "path": "src/app/terminal/terminal-view/terminal-window.component.ts" },
+    { "path": "src/app/terminal/terminal-view/terminal-window.component.spec.ts" },
+    { "path": "src/app/terminal/terminal-view/terminal-feedback.component.ts" },
+    { "path": "src/app/terminal/terminal-view/terminal-feedback.component.spec.ts" },
+    { "path": "src/app/terminal/terminal-view/terminal-api.models.ts" },
+    { "path": "src/app/terminal/terminal-view/terminal-api.models.spec.ts" },
+    { "path": "src/app/terminal/terminal-view/agent-terminal.component.spec.ts" },
+    { "path": "src/app/workspace/workspace-view/workspace-view.component.ts" },
+    { "path": "src/app/workspace/workspace-view/workspace-view.component.spec.ts" },
+    { "path": "features/terminal-header-context.feature" },
+    { "path": "features/steps/terminal-header-context.steps.ts" }
+  ]
+}

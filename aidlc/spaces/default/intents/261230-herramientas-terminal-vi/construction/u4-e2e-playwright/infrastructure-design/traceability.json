@@ -1,0 +1,32 @@
+{
+  "stage": "infrastructure-design",
+  "unit": "u4-e2e-playwright",
+  "upstream_ids": ["NFR2.1", "NFR2.5", "NFR2.2", "NFR2.3", "NFR2.4"],
+  "coverage": [
+    {
+      "id": "NFR2.1",
+      "status": "OK",
+      "target": "cicd-pipeline.md: workflow CI existente sin pasos de Playwright; e2e/ y playwright.config.ts fuera del bundle; @playwright/test solo devDependency; sin CDN/red externa; verificación local"
+    },
+    {
+      "id": "NFR2.5",
+      "status": "OK",
+      "target": "cicd-pipeline.md: package.json/package-lock.json solo alta @playwright/test devDependency + script local test:e2e; npm ci existente sin descargar navegadores; sin secretos nuevos; .github/workflows/ci.yml intacto"
+    },
+    {
+      "id": "NFR2.2",
+      "status": "OK",
+      "target": "cicd-pipeline.md: fixture sintético e2e/fixtures/project y servidor local aislado con PROJECT_ROOT/AIDLC_ROOT del fixture, AIDLC_DATA_DIR=dist/e2e-data/<run>, AIDLC_NO_WATCH=1; sin data/ ni aidlc/ reales; sin secretos"
+    },
+    {
+      "id": "NFR2.3",
+      "status": "OK",
+      "target": "cicd-pipeline.md: sin cambios en src/server/api/file/allowlist/CI; flujo crítico por UI/selectores C6 contra servidor local aislado; auth existente intacta"
+    },
+    {
+      "id": "NFR2.4",
+      "status": "OK",
+      "target": "cicd-pipeline.md: artefactos en dist/e2e-test-results o reporter list; datos temporales bajo dist/e2e-data/<run>; teardown limpia proceso/datos; sin tocar .gitignore ni versionar artefactos"
+    }
+  ]
+}

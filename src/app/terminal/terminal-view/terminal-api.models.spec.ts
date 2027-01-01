@@ -4,6 +4,8 @@ import {
   adaptTerminalFile,
   adaptTerminalSessionInfo,
   classifyTerminalError,
+  type TerminalErrorType,
+  type TerminalProblem,
 } from './terminal-api.models';
 
 describe('terminal-api.models', () => {
@@ -133,6 +135,24 @@ describe('terminal-api.models', () => {
     const empty = classifyTerminalError({ status: 502, error: null }, 'start');
     expect(empty.type).toBe('session-start');
     expect(empty.message).toBe(TERMINAL_COPY.sessionStart);
+  });
+
+  it('admite los tipos aditivos state-load y metrics-load sin cambiar la clasificación base', () => {
+    const stateLoad: TerminalProblem = {
+      type: 'state-load',
+      message: 'No se pudo cargar el estado de la terminal.',
+      status: 500,
+    };
+    const metricsLoad: TerminalProblem = {
+      type: 'metrics-load',
+      message: 'No se pudieron leer las métricas de CPU y RAM.',
+      status: 200,
+    };
+    expect(stateLoad.type).toBe('state-load');
+    expect(metricsLoad.type).toBe('metrics-load');
+    const baseTypes: TerminalErrorType[] = ['allowlist', 'connection', 'session-start', 'unknown'];
+    expect(baseTypes.length).toBe(4);
+    expect(classifyTerminalError({ status: 500, error: { detail: 'x' } }, 'state').type).toBe('unknown');
   });
 
   it('normaliza {error} legado y usa el copy genérico para errores desconocidos o cuerpos crudos', () => {

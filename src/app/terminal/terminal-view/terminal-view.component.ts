@@ -11,6 +11,7 @@ import {
   effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
@@ -88,6 +89,7 @@ import { MermaidRendererComponent } from '../../pre-construction/mermaid-rendere
                 <i class="fa-solid fa-terminal" aria-hidden="true"></i> Terminal
               </h2>
               <button
+                #agentTerminalToggle
                 type="button"
                 class="btn"
                 data-testid="agent-terminal-toggle"
@@ -194,7 +196,7 @@ import { MermaidRendererComponent } from '../../pre-construction/mermaid-rendere
           id="agent-terminal-panel"
           [token]="token"
           [projectRoot]="project"
-          (closed)="showAgentTerminal.set(false)"
+          (closed)="onAgentTerminalClosed()"
         />
       }
 
@@ -1205,6 +1207,17 @@ export class TerminalViewComponent implements OnInit {
   protected readonly externalPending = signal(false);
   protected readonly showTerminalOptions = signal(false);
   protected readonly showAgentTerminal = signal(false);
+  private readonly agentTerminalToggle = viewChild<ElementRef<HTMLButtonElement>>('agentTerminalToggle');
+
+  protected onAgentTerminalClosed(): void {
+    this.showAgentTerminal.set(false);
+    afterNextRender(
+      () => {
+        this.agentTerminalToggle()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
+  }
   protected readonly externalError = signal('');
   protected readonly fileQuery = signal('');
   protected readonly showFileTypes = signal(false);

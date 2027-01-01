@@ -1,0 +1,140 @@
+{
+  "stage": "code-generation",
+  "unit": "u4-e2e-playwright",
+  "upstream_ids": [
+    "AC8.1.1",
+    "AC8.1.2",
+    "AC8.1.3",
+    "AC8.1.4",
+    "NFR2.1",
+    "NFR2.5",
+    "NFR2.2",
+    "NFR2.3",
+    "NFR2.4",
+    "NFR6.2",
+    "BR1.1",
+    "BR1.2",
+    "BR1.3",
+    "BR2.1",
+    "BR2.2",
+    "BR2.3",
+    "BR3.1",
+    "BR3.2",
+    "BR3.3",
+    "BR3.4",
+    "BR4.1",
+    "BR4.2"
+  ],
+  "coverage": [
+    {
+      "id": "AC8.1.1",
+      "status": "OK",
+      "target": "e2e/tests/terminal-critical-flow.spec.ts"
+    },
+    {
+      "id": "AC8.1.2",
+      "status": "OK",
+      "target": "e2e/helpers/prerequisites.ts"
+    },
+    {
+      "id": "AC8.1.3",
+      "status": "OK",
+      "target": "playwright.config.ts"
+    },
+    {
+      "id": "AC8.1.4",
+      "status": "OK",
+      "target": "package.json"
+    },
+    {
+      "id": "NFR2.1",
+      "status": "OK",
+      "target": "playwright.config.ts"
+    },
+    {
+      "id": "NFR2.5",
+      "status": "OK",
+      "target": "package.json"
+    },
+    {
+      "id": "NFR2.2",
+      "status": "OK",
+      "target": "e2e/scripts/global-setup.ts"
+    },
+    {
+      "id": "NFR2.3",
+      "status": "OK",
+      "target": "e2e/tests/terminal-critical-flow.spec.ts"
+    },
+    {
+      "id": "NFR2.4",
+      "status": "OK",
+      "target": "playwright.config.ts"
+    },
+    {
+      "id": "NFR6.2",
+      "status": "OK",
+      "target": "e2e/helpers/environment.ts"
+    },
+    {
+      "id": "BR1.1",
+      "status": "OK",
+      "target": "e2e/scripts/global-setup.ts"
+    },
+    {
+      "id": "BR1.2",
+      "status": "OK",
+      "target": "e2e/helpers/prerequisites.ts"
+    },
+    {
+      "id": "BR1.3",
+      "status": "OK",
+      "target": "package.json"
+    },
+    {
+      "id": "BR2.1",
+      "status": "OK",
+      "target": "e2e/helpers/fixture.ts"
+    },
+    {
+      "id": "BR2.2",
+      "status": "OK",
+      "target": "e2e/scripts/global-setup.ts"
+    },
+    {
+      "id": "BR2.3",
+      "status": "OK",
+      "target": "playwright.config.ts"
+    },
+    {
+      "id": "BR3.1",
+      "status": "OK",
+      "target": "e2e/tests/terminal-critical-flow.spec.ts"
+    },
+    {
+      "id": "BR3.2",
+      "status": "OK",
+      "target": "e2e/tests/terminal-critical-flow.spec.ts"
+    },
+    {
+      "id": "BR3.3",
+      "status": "OK",
+      "target": "e2e/tests/terminal-critical-flow.spec.ts"
+    },
+    {
+      "id": "BR3.4",
+      "status": "OK",
+      "target": "package.json"
+    },
+    {
+      "id": "BR4.1",
+      "status": "OK",
+      "target": "playwright.config.ts"
+    },
+    {
+      "id": "BR4.2",
+      "status": "OK",
+      "target": "e2e/README.md"
+    }
+  ]
+}

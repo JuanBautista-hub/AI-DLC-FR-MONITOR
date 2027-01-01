@@ -1,0 +1,24 @@
+{
+  "stage": "code-generation",
+  "unit": "u4-e2e-playwright",
+  "version": 1,
+  "writes": [
+    { "path": "package.json" },
+    { "path": "package-lock.json" },
+    { "path": "playwright.config.ts" },
+    { "path": "e2e/README.md" },
+    { "path": "e2e/tsconfig.json" },
+    { "path": "e2e/helpers/environment.ts" },
+    { "path": "e2e/helpers/prerequisites.ts" },
+    { "path": "e2e/helpers/fixture.ts" },
+    { "path": "e2e/helpers/prerequisites.test.js" },
+    { "path": "e2e/scripts/global-setup.ts" },
+    { "path": "e2e/scripts/global-teardown.ts" },
+    { "path": "e2e/tests/terminal-critical-flow.spec.ts" },
+    { "path": "e2e/fixtures/project/aidlc/spaces/default/intents/active-intent" },
+    { "path": "e2e/fixtures/project/aidlc/spaces/default/intents/e2e-terminal-fixture/aidlc-state.md" },
+    {
+      "path": "e2e/fixtures/project/aidlc/spaces/default/intents/e2e-terminal-fixture/inception/requirements-analysis/requirements.md"
+    }
+  ]
+}
